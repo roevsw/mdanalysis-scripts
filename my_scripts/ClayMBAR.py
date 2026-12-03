@@ -98,8 +98,8 @@ class ClayMBAR:
     xi_max : float or None
         Upper bound for the PMF r-grid [nm].  Defaults to 1.05 × max |z|.
     bulk_fraction : float
-        Fraction of the r range (high-r end) used as the bulk reference in
-        ``reference_to_bulk()``.  Default 0.2.
+        Fraction of the r range (low-r end: r near 0 is the pore centre, the bulk) used as the
+        bulk reference in ``reference_to_bulk()``.  Default 0.2.
     """
 
     K_B = _K_B
@@ -635,7 +635,7 @@ class ClayMBAR:
             w_n  ∝  1 / Σ_k  N_k · exp(f_k − u_kn)
 
         which is then used as a probability weight in ``np.histogram2d``.
-        W(r, θ) = −kT ln ρ(r, θ) is zero-referenced at the high-r bulk region.
+        W(r, θ) = −kT ln ρ(r, θ) is zero-referenced at the low-r bulk region (pore centre).
 
         Requires ``run_mbar()`` to have been called on the *same* object
         (i.e. ``self._x_all`` and ``self._u_kn`` must still be in memory).
@@ -669,7 +669,7 @@ class ClayMBAR:
         theta_range : tuple of (float, float)
             (θ_min, θ_max) in degrees.  Default (0.0, 90.0).
         bulk_fraction : float or None
-            Fraction of the r range (high-r) averaged for the zero
+            Fraction of the r range (low-r end, the pore centre) averaged for the zero
             reference.  Defaults to ``self.bulk_fraction``.
         chunk_size : int
             Number of samples processed per iteration when building the
@@ -1016,10 +1016,10 @@ class ClayMBAR:
 
     def reference_to_bulk_2d(self, bulk_fraction=None):
         """
-        Re-zero the 2-D MBAR PMF at the high-r bulk plateau.
+        Re-zero the 2-D MBAR PMF at the low-r bulk plateau (pore centre).
 
         The reference is the mean W(r, θ) over all θ values in the
-        ``bulk_fraction`` high-r slice of the r grid, consistent with
+        ``bulk_fraction`` low-r slice of the r grid, consistent with
         ``reference_to_bulk()`` for the 1-D PMF.
 
         Parameters
@@ -1062,15 +1062,15 @@ class ClayMBAR:
         """
         Zero-reference the MBAR PMF at the bulk plateau.
 
-        The bulk region is the HIGH-r fraction of the r grid
-        (large r = far from clay = pore interior), consistent with
+        The bulk region is the LOW-r fraction of the r grid
+        (r near 0 = pore centre, far from the clay; large r = clay surface), consistent with
         ``ClayPMF.get_adsorption_energy()`` and
         ``ClayMeanForce.reference_to_bulk()``.
 
         Parameters
         ----------
         bulk_fraction : float or None
-            Fraction of the r range (high-r end) to use as bulk.
+            Fraction of the r range (low-r end) to use as bulk.
             Defaults to ``self.bulk_fraction``.
 
         Returns

@@ -40,6 +40,7 @@ import warnings
 import tempfile
 
 import numpy as np
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz   # np.trapz was removed in NumPy 2.4
 
 try:
     from scipy.interpolate import RectBivariateSpline
@@ -7072,11 +7073,11 @@ class ClayKdImproved(ClayKd):
         # theta_integrand[i_r] = ∫ exp(-W(r_i,θ)) sin(θ) dθ
         boltz          = np.exp(-pmf_bound / RT)          # (n_r_bound, n_theta)
         sin_w          = np.sin(theta_rad)                 # (n_theta,)
-        theta_integrand = np.trapz(boltz * sin_w[np.newaxis, :],
+        theta_integrand = _trapezoid(boltz * sin_w[np.newaxis, :],
                                    theta_rad, axis=1)      # (n_r_bound,)
 
         # --- r integration ---
-        I_bound_2D = float(np.trapz(theta_integrand, r_bound))  # nm·rad
+        I_bound_2D = float(_trapezoid(theta_integrand, r_bound))  # nm·rad
 
         dG_2D = float(-RT * np.log(self.c_std * A_site_nm2 * I_bound_2D))
         Kd_2D = float(np.exp(dG_2D / RT))   # Kd_M = exp(ΔG/RT)
@@ -8145,7 +8146,7 @@ class ClayKd1D:
             Kd_pf_M = np.nan
             dG_pf   = np.nan
 
-        H_A = float(np.trapz(np.exp(-w_b / self._RT) - 1.0, d_b)) if len(d_b) >= 2 else np.nan
+        H_A = float(_trapezoid(np.exp(-w_b / self._RT) - 1.0, d_b)) if len(d_b) >= 2 else np.nan
         Kd_henry = float(self.S_m_m2g * H_A * 1e-4) if (np.isfinite(H_A) and H_A > 0) else np.nan
 
         wlt0 = w_b < 0.0

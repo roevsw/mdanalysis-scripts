@@ -314,7 +314,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         # Generate colors if not provided
         if colors is None:
-            cmap = plt.cm.get_cmap(colormap)
+            cmap = plt.get_cmap(colormap)
             colors = [cmap(i % cmap.N) for i in range(len(rdf_dict))]
         elif isinstance(colors, dict):
             # Convert dictionary to list in the order of rdf_dict
@@ -570,7 +570,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         """
         import matplotlib.pyplot as plt
         import matplotlib.colors as mcolors
-        from matplotlib.cm import get_cmap
+        from matplotlib.pyplot import get_cmap
         
         # Separate grouped and individual RDFs
         grouped_rdfs = {}
@@ -6508,7 +6508,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                         vmin_color = colorbar_vmin if colorbar_vmin is not None else (vmin_to_use if vmin_to_use is not None else np.min(scaled_heights))
                         vmax_color = colorbar_vmax if colorbar_vmax is not None else (vmax_to_use if vmax_to_use is not None else np.max(scaled_heights))
                         
-                        colors = plt.cm.get_cmap(colormap)(
+                        colors = plt.get_cmap(colormap)(
                             (scaled_heights - vmin_color) / (vmax_color - vmin_color) 
                             if vmax_color > vmin_color else np.zeros_like(original_heights)
                         )
@@ -6603,7 +6603,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                     surf = ax.plot_surface(X, Y, smoothed_grid_shifted,
                                         cmap=surface_cmap, alpha=surface_alpha,
                                         vmin=vmin_color, vmax=vmax_color,
-                                        facecolors=plt.cm.get_cmap(surface_cmap)((smoothed_grid_scaled - vmin_color) / (vmax_color - vmin_color)),
+                                        facecolors=plt.get_cmap(surface_cmap)((smoothed_grid_scaled - vmin_color) / (vmax_color - vmin_color)),
                                         rstride=surface_rstride, cstride=surface_cstride,
                                         linewidth=surface_linewidth,
                                         antialiased=surface_antialiased,

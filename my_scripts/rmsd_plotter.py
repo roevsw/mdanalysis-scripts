@@ -4933,7 +4933,7 @@ class RMSDPlotter:
         # Handle colors
         if colors is None:
             # Use colormap
-            cmap = plt.cm.get_cmap(colormap)
+            cmap = plt.get_cmap(colormap)
             # Normalize by energy values
             if len(delta_Gs) > 1:
                 norm_values = np.array(delta_Gs) / max(delta_Gs)
@@ -7586,7 +7586,7 @@ class RMSDPlotter:
         
         # Set up colors
         if colors is None:
-            cmap = plt.cm.get_cmap(colormap)
+            cmap = plt.get_cmap(colormap)
             colors_list = [cmap(i / max(n_clusters - 1, 1)) for i in range(n_clusters)]
         elif isinstance(colors, dict):
             colors_list = [colors.get(cid, 'gray') for cid in cluster_ids]
@@ -8270,7 +8270,7 @@ class RMSDPlotter:
         
         # Set up colors for clusters
         if colors is None:
-            cmap = plt.cm.get_cmap(colormap)
+            cmap = plt.get_cmap(colormap)
             colors_list = [cmap(i / max(n_clusters - 1, 1)) for i in range(n_clusters)]
         else:
             colors_list = list(colors)[:n_clusters]
@@ -13816,7 +13816,7 @@ class RMSDPlotter:
             
             # Get colors for clusters
             if colors is None:
-                cmap = plt.cm.get_cmap('tab10')
+                cmap = plt.get_cmap('tab10')
                 colors = {}
                 for i, cluster_id in enumerate(cluster_ids):
                     colors[cluster_id] = cmap(i % 10)
@@ -13827,7 +13827,7 @@ class RMSDPlotter:
             
             # Get colors for moieties
             if colors is None:
-                cmap = plt.cm.get_cmap('tab10')
+                cmap = plt.get_cmap('tab10')
                 colors = {}
                 for i, name in enumerate(selection_names):
                     colors[name] = cmap(i % 10)
@@ -15756,7 +15756,7 @@ class RMSDPlotter:
                 pairs.append((sn, cid))
 
         if colors_per_system is None:
-            cmap10 = plt.cm.get_cmap('tab10')
+            cmap10 = plt.get_cmap('tab10')
             auto_colors: Dict = {}
             for i, sn in enumerate(system_names):
                 n_c = len(systems_data[sn]['cluster_ids'])

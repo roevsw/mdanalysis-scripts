@@ -132,7 +132,7 @@ class ClayConvergence:
     max_iter : int
         Maximum WHAM iterations.  Default 50000.
     bulk_fraction : float
-        Fraction of the r-range (from the far end) used as the zero-reference
+        Fraction of the r-range (from the low-r end, the pore centre) used as the zero-reference
         for all PMF comparisons.  Default 0.2.
     """
 
@@ -253,7 +253,7 @@ class ClayConvergence:
         """
         Shift *pmf* so that its mean over the bulk region is zero.
 
-        The bulk region is defined as r > (1 − bulk_fraction) × r_max.
+        The bulk region is r <= r_min + bulk_fraction × (r_max − r_min), the pore centre.
         Falls back to min-referencing if no valid (non-NaN) bulk bins exist.
 
         Parameters

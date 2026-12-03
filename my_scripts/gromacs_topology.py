@@ -1,20 +1,31 @@
 # Classes for reading a Gromacs topology file
 
+import os
 import numpy as np
 
 class AtomType:
     '''Class to store atom type information'''
     def __init__(self, line):
 
-        l = line.split()
+        # GROMACS allows 6, 7 or 8 columns: name [bonding type] [atomic number] mass charge ptype sigma epsilon
+        l = line.split(';')[0].split()
+        n = len(l)
         self.type = l[0]
-        self.bondingtype = l[1]
-        self.atomic_number = int(l[2])
-        self.mass = float(l[3])
-        self.charge = float(l[4])
-        self.ptype = l[5]
-        self.sigma = float(l[6])   # nm
-        self.epsilon = float(l[7]) # kJ/mol
+        prefix = l[1:n-5]
+        self.bondingtype = l[0]
+        self.atomic_number = 0
+        if len(prefix) == 2:
+            self.bondingtype, self.atomic_number = prefix[0], int(prefix[1])
+        elif len(prefix) == 1:
+            if prefix[0].lstrip('-').isdigit():
+                self.atomic_number = int(prefix[0])
+            else:
+                self.bondingtype = prefix[0]
+        self.mass = float(l[n-5])
+        self.charge = float(l[n-4])
+        self.ptype = l[n-3]
+        self.sigma = float(l[n-2])   # nm
+        self.epsilon = float(l[n-1]) # kJ/mol
 
 
     def __repr__(self):
@@ -189,15 +200,16 @@ class Atom:
         self.idx = idx
 
         # save all topology information
-        l = line.split()
+        l = line.split(';')[0].split()
         self.num = int(l[0])
         self.type = l[1]
         self.resnum = int(l[2])
         self.resname = l[3]
         self.atomname = l[4]
         self.cgnr = int(l[5])
-        self.charge = float(l[6])
-        self.mass = float(l[7])
+        # charge and mass are optional in [ atoms ]; None means "take it from the atom type"
+        self.charge = float(l[6]) if len(l) > 6 else None
+        self.mass = float(l[7]) if len(l) > 7 else None
 
         # create lists for bonds, angles, dihedrals, etc.
         self.bonds = []
@@ -253,17 +265,11 @@ class GromacsTopology:
         tmp = [line for line in self.original if not line.startswith(';')]
         self.cleaned = [line for line in tmp if not len(line.split()) == 0]
 
-        # read included files and add to self.cleaned
-        incl_idx = [i for i,line in enumerate(self.cleaned) if line.startswith('#include')]
-        tmp_cleaned = self.cleaned[:incl_idx[0]]
-        for idx in incl_idx:
-            incl_file = self.cleaned[idx].split('"')[1]
-            incl = open(incl_file, 'r').readlines()
-            tmp = [line for line in incl if not line.startswith(';')]
-            incl_clean = [line for line in tmp if not len(line.split()) == 0]
-            tmp_cleaned += incl_clean
-
-        self.cleaned = tmp_cleaned + self.cleaned[incl_idx[-1]+1:]
+        # expand #include lines in place (recursively) and apply #define/#ifdef/#ifndef/#else/#endif,
+        # so that a topology without includes is read as it is and a pdb2gmx topology that includes
+        # a force field from the GROMACS share folder can be read too
+        self.defines = set()
+        self.cleaned = self._preprocess(self.cleaned, os.path.dirname(os.path.abspath(top_file)))
 
         # initialize some objects to store data
         self.n_atoms = 0
@@ -277,10 +283,21 @@ class GromacsTopology:
         self.read_defaults()
         self.read_atomtypes()
         self.read_molecules()
+        if '[ system ]\n' in self.cleaned:   # read directly: it need not follow a molecule that is used
+            i = self.cleaned.index('[ system ]\n')
+            self._parse_system(self.cleaned[i+1:i+2])
+        else:
+            self.system = ''
     
         # read in each molecule
         for mol in self.molecules:
-            idx = [i for i,line in enumerate(self.cleaned) if line.startswith(mol.name)][0]
+            # the name line directly after a [ moleculetype ] header, matched on the whole first word
+            # (a bare startswith could hit an atom type of the same name, e.g. NA)
+            matches = [i+1 for i,line in enumerate(self.cleaned[:-1])
+                       if line.startswith('[ moleculetype ]') and self.cleaned[i+1].split()[0] == mol.name]
+            if not matches:
+                raise ValueError(f'No [ moleculetype ] named {mol.name} in {top_file}')
+            idx = matches[0]
             self.read_moleculetype(mol, idx)
 
         # convert lists into numpy arrays to access with indices
@@ -300,6 +317,10 @@ class GromacsTopology:
             self.n_atoms += 1
             atom = Atom(self.n_atoms - 1, line)
             atom.atomtype = self.atomtypes[atom.type]
+            if atom.charge is None:
+                atom.charge = atom.atomtype.charge
+            if atom.mass is None:
+                atom.mass = atom.atomtype.mass
             atom.molecule = molecule
             self.atoms.append(atom)
             molecule.atoms.append(atom)
@@ -452,6 +473,57 @@ class GromacsTopology:
             print(f'\nFinished reading topology of system: {self.system}')
 
 
+    @staticmethod
+    def _include_dirs(current_dir):
+        '''Folders searched for an #include file, in order'''
+        dirs = [current_dir, os.getcwd()]
+        dirs += [d for d in os.environ.get('GMXLIB', '').split(os.pathsep) if d]
+        if os.environ.get('GMXDATA'):
+            dirs.append(os.path.join(os.environ['GMXDATA'], 'top'))
+        return dirs
+
+
+    def _preprocess(self, lines, current_dir):
+        '''Expand #include and evaluate #ifdef blocks in already cleaned topology lines'''
+        out = []
+        active = [True]   # stack: is the current conditional branch kept
+        for line in lines:
+            words = line.split()
+            key = words[0]
+            if key in ('#ifdef', '#ifndef'):
+                cond = (words[1] in self.defines) == (key == '#ifdef')
+                active.append(active[-1] and cond)
+                continue
+            if key == '#else':
+                parent = active[-2] if len(active) > 1 else True
+                active[-1] = parent and not active[-1]
+                continue
+            if key == '#endif':
+                if len(active) > 1:
+                    active.pop()
+                continue
+            if not active[-1]:
+                continue
+            if key == '#define':
+                self.defines.add(words[1])
+                continue
+            if key == '#include':
+                incl_file = line.split('"')[1]
+                for d in self._include_dirs(current_dir):
+                    path = os.path.join(d, incl_file)
+                    if os.path.exists(path):
+                        break
+                else:
+                    raise FileNotFoundError(f'#include "{incl_file}" not found in '
+                                            f'{self._include_dirs(current_dir)}')
+                incl = [l.split(';')[0].rstrip() + '\n' for l in open(path, 'r').readlines()]
+                incl = [l for l in incl if l.split()]
+                out += self._preprocess(incl, os.path.dirname(os.path.abspath(path)))
+                continue
+            out.append(line)
+        return out
+
+
     def read_defaults(self):
         '''Read [ defaults ] directive from top file'''
     
@@ -511,10 +583,10 @@ class GromacsTopology:
 
         # get indices of directives
         dir_idx = [i for i,line in enumerate(my_lines) if line.startswith('[ ')]
-        dir_idx.append(len(my_lines)-1)
+        dir_idx.append(len(my_lines))   # end marker: the last directive runs to the end of the block
 
         # add directives to molecule
-        for i,d in enumerate(dir_idx):
+        for i,d in enumerate(dir_idx[:-1]):
             if my_lines[d].startswith('[ atoms ]'):
                 self._parse_atoms(molecule, my_lines[d+1:dir_idx[i+1]])
             elif my_lines[d].startswith('[ bonds ]'):
@@ -528,7 +600,7 @@ class GromacsTopology:
             elif my_lines[d].startswith('[ exclusions ]'):
                 self._parse_exclusions(molecule, my_lines[d+1:dir_idx[i+1]])
             elif my_lines[d].startswith('[ system ]'):
-                self._parse_system(my_lines[d+1:dir_idx[i+1]+1])
+                self._parse_system(my_lines[d+1:dir_idx[i+1]])
             elif '[' in my_lines[d]:
                 dir_type = my_lines[d].split('[ ')[1].split(' ]')[0]
                 raise TypeError(f'Cannot parse directive type [ {dir_type} ]')
@@ -550,7 +622,7 @@ class GromacsTopology:
         directive = ['[ atomtypes ]\n']
         for a in self.atomtypes:
             at = self.atomtypes[a]
-            directive += f'{at.type:4s} {at.bondingtype:4s}\t{at.atomic_number:.0f}\t{at.mass:.8f}\t{at.charge:.8f}\tA\t{at.sigma:.8e}\t{at.epsilon:.8e}\n'
+            directive += f'{at.type:4s} {at.bondingtype:4s}\t{at.atomic_number:.0f}\t{at.mass:.8f}\t{at.charge:.8f}\t{at.ptype}\t{at.sigma:.8e}\t{at.epsilon:.8e}\n'
 
         directive += '\n'
         out.writelines(directive)
@@ -601,4 +673,5 @@ class GromacsTopology:
             directive += f'{molecule.name}\t{molecule.n_mols}\n'
 
         out.writelines(directive)
+        out.close()
         print(f'Finished writing topology to {filename}!')

@@ -10306,7 +10306,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if show_energy_scale and energy_values:
                 # Create custom colorbar
                 norm = plt.Normalize(vmin=min(energy_values), vmax=max(energy_values))
-                cmap = plt.cm.get_cmap('viridis_r')  # Lower energy = warmer colors
+                cmap = plt.get_cmap('viridis_r')  # Lower energy = warmer colors
                 sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
                 sm.set_array([])
                 
@@ -11219,7 +11219,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         coord_normalized = norm(coordination_for_coloring)
                         
                         # Use coordination-appropriate colormap (viridis good for continuous coordination values)
-                        facecolors = plt.cm.get_cmap(surface_cmap)(coord_normalized)
+                        facecolors = plt.get_cmap(surface_cmap)(coord_normalized)
                         color = None
                         print(f"      Applied coordination gradient coloring (range: {coord_min:.3f} to {coord_max:.3f})")
                     else:
@@ -11250,7 +11250,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             color = ion_color
                         else:
                             # Use the EXACT same facecolors pattern as the working method
-                            facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
+                            facecolors = plt.get_cmap(surface_cmap)(pmf_normalized)
                             color = None
                             print(f"      Applied PMF gradient coloring (range: {surf_colorbar_vmin:.3f} to {surf_colorbar_vmax:.3f})")
                     else:
@@ -11264,7 +11264,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         from matplotlib.colors import Normalize
                         norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                         height_normalized = norm(Z)
-                        facecolors = plt.cm.get_cmap(surface_cmap)(height_normalized)
+                        facecolors = plt.get_cmap(surface_cmap)(height_normalized)
                         color = None
                         print(f"      Applied height gradient coloring")
                     else:
@@ -11639,7 +11639,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 pmf_normalized = norm(pmf_for_coloring)
                                 
                                 # Use the EXACT same facecolors pattern as the working method
-                                facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
+                                facecolors = plt.get_cmap(surface_cmap)(pmf_normalized)
                                 color = None
                             else:
                                 facecolors = None
@@ -11651,7 +11651,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 from matplotlib.colors import Normalize
                                 norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                                 height_normalized = norm(Z)
-                                facecolors = plt.cm.get_cmap(surface_cmap)(height_normalized)
+                                facecolors = plt.get_cmap(surface_cmap)(height_normalized)
                                 color = None
                             else:
                                 facecolors = None
@@ -12020,7 +12020,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 pmf_normalized = norm(pmf_for_coloring)
                                 
                                 # Use the EXACT same facecolors pattern as the working method
-                                facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
+                                facecolors = plt.get_cmap(surface_cmap)(pmf_normalized)
                                 color = None
                             else:
                                 facecolors = None
@@ -12032,7 +12032,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 from matplotlib.colors import Normalize
                                 norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                                 height_normalized = norm(Z)
-                                facecolors = plt.cm.get_cmap(surface_cmap)(height_normalized)
+                                facecolors = plt.get_cmap(surface_cmap)(height_normalized)
                                 color = None
                             else:
                                 facecolors = None
@@ -12909,12 +12909,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     # 🆕 NEW: Handle different NaN visualization modes
     #                     if handling_nan == 'mask':
     #                         # Use custom colormap that shows NaN regions distinctly
-    #                         surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.cm.get_cmap(colormap)(pmf_normalized),
+    #                         surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.get_cmap(colormap)(pmf_normalized),
     #                                                 alpha=alpha_surfaces, linewidth=0, antialiased=True,
     #                                                 label=label)
     #                     else:
     #                         # Standard surface plotting
-    #                         surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.cm.get_cmap(colormap)(pmf_normalized),
+    #                         surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.get_cmap(colormap)(pmf_normalized),
     #                                                 alpha=alpha_surfaces, linewidth=0, antialiased=True,
     #                                                 label=label)
                         
@@ -14029,7 +14029,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if plot_type in ['3d_surface', 'combined']:
                         valid_mask = ~np.isnan(pmf_masked)
                         if np.any(valid_mask):
-                            individual_ax.plot_surface(X, Y, Z, facecolors=plt.cm.get_cmap(colormap)(pmf_normalized),
+                            individual_ax.plot_surface(X, Y, Z, facecolors=plt.get_cmap(colormap)(pmf_normalized),
                                                     alpha=alpha_surfaces, linewidth=0, antialiased=True)
                     
                     if plot_type in ['3d_contour', 'combined']:
@@ -14258,12 +14258,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         # Handle different NaN visualization modes
                         if handling_nan == 'mask':
                             # Use custom colormap that shows NaN regions distinctly
-                            surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.cm.get_cmap(colormap)(pmf_normalized),
+                            surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.get_cmap(colormap)(pmf_normalized),
                                                     alpha=alpha_surfaces, linewidth=0, antialiased=True,
                                                     label=label)
                         else:
                             # Standard surface plotting
-                            surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.cm.get_cmap(colormap)(pmf_normalized),
+                            surface = ax.plot_surface(X_plot, Y_plot, Z, facecolors=plt.get_cmap(colormap)(pmf_normalized),
                                                     alpha=alpha_surfaces, linewidth=0, antialiased=True,
                                                     label=label)
                         
@@ -14781,7 +14781,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Plot based on plot_type
                 if plot_type in ['3d_surface', 'combined']:
                     # Create 3D surface
-                    surface = ax.plot_surface(X, Y, Z, facecolors=plt.cm.get_cmap(colormap)(pmf_masked),
+                    surface = ax.plot_surface(X, Y, Z, facecolors=plt.get_cmap(colormap)(pmf_masked),
                                             alpha=alpha_surfaces, linewidth=0, antialiased=True,
                                             label=label)
                     plot_info['surfaces'][ion_type].append(surface)
@@ -16280,7 +16280,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             if discrete_colors and n_color_levels > 1:
                                 # Create a discrete version of the colormap
                                 import matplotlib.colors as mcolors
-                                base_cmap = plt.cm.get_cmap(current_cmap_name)
+                                base_cmap = plt.get_cmap(current_cmap_name)
                                 colors = base_cmap(np.linspace(0, 1, n_color_levels))
                                 discrete_cmap = mcolors.ListedColormap(colors)
                                 
@@ -16291,7 +16291,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 # Use the discrete colormap
                                 cmap_to_use = discrete_cmap
                             else:
-                                cmap_to_use = plt.cm.get_cmap(current_cmap_name)
+                                cmap_to_use = plt.get_cmap(current_cmap_name)
                             
                             # Store colorbar info for this shell (for per_shell_colorbars)
                             shell_colorbar_info[shell_name] = {
@@ -16611,14 +16611,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 # Create discrete colormap if requested
                                 if discrete_colors and n_color_levels > 1:
                                     import matplotlib.colors as mcolors
-                                    base_cmap = plt.cm.get_cmap(current_cmap_name)
+                                    base_cmap = plt.get_cmap(current_cmap_name)
                                     colors = base_cmap(np.linspace(0, 1, n_color_levels))
                                     discrete_cmap = mcolors.ListedColormap(colors)
                                     boundaries = np.linspace(vmin, vmax, n_color_levels + 1)
                                     norm = mcolors.BoundaryNorm(boundaries, n_color_levels)
                                     cmap_to_use = discrete_cmap
                                 else:
-                                    cmap_to_use = plt.cm.get_cmap(current_cmap_name)
+                                    cmap_to_use = plt.get_cmap(current_cmap_name)
                                 
                                 # Store colorbar info for per-shell colorbars
                                 shell_colorbar_info_ind[shell_name] = {
@@ -16890,14 +16890,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 
                                 if discrete_colors and n_color_levels > 1:
                                     import matplotlib.colors as mcolors
-                                    base_cmap = plt.cm.get_cmap(current_cmap_name)
+                                    base_cmap = plt.get_cmap(current_cmap_name)
                                     colors = base_cmap(np.linspace(0, 1, n_color_levels))
                                     discrete_cmap = mcolors.ListedColormap(colors)
                                     boundaries = np.linspace(vmin, vmax, n_color_levels + 1)
                                     norm = mcolors.BoundaryNorm(boundaries, n_color_levels)
                                     cmap_to_use = discrete_cmap
                                 else:
-                                    cmap_to_use = plt.cm.get_cmap(current_cmap_name)
+                                    cmap_to_use = plt.get_cmap(current_cmap_name)
                                 
                                 shell_colorbar_info_ind[shell_name] = {
                                     'cmap': cmap_to_use,
@@ -19661,7 +19661,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 alpha=bar_alpha, cmap=colormap)
                     
                     # Set color mapping
-                    colors = plt.cm.get_cmap(colormap)(
+                    colors = plt.get_cmap(colormap)(
                         (heights[mask] - vmin) / (vmax - vmin) if vmax > vmin else np.zeros_like(heights[mask])
                     )
                     
@@ -20706,7 +20706,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # 🆕 Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -21806,7 +21806,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -22756,7 +22756,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -23789,7 +23789,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -24879,7 +24879,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     # Set color mapping using ORIGINAL data range (not scaled heights)
                     original_heights = potential_grid_display.flatten()[mask]
-                    colors = plt.cm.get_cmap(colormap)(
+                    colors = plt.get_cmap(colormap)(
                         (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
                         if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
                     )
@@ -25972,7 +25972,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     # Set color mapping using ORIGINAL data range (not scaled heights)
                     original_heights = potential_grid_display.flatten()[mask]
-                    colors = plt.cm.get_cmap(colormap)(
+                    colors = plt.get_cmap(colormap)(
                         (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
                         if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
                     )
@@ -26901,7 +26901,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # 🆕 Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual) 
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -27996,7 +27996,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # 🆕 Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual) 
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -29062,7 +29062,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     # Set color mapping using ORIGINAL data range (not scaled heights)
                     original_heights = potential_grid_display.flatten()[mask]
-                    colors = plt.cm.get_cmap(colormap)(
+                    colors = plt.get_cmap(colormap)(
                         (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual) 
                         if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
                     )
@@ -30205,7 +30205,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     # Set color mapping using ORIGINAL data range (not scaled heights)
                     original_heights = potential_grid_display.flatten()[mask]
-                    colors = plt.cm.get_cmap(colormap)(
+                    colors = plt.get_cmap(colormap)(
                         (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual) 
                         if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
                     )
@@ -31382,7 +31382,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     # Set color mapping using ORIGINAL data range (not scaled heights)
                     original_heights = potential_grid_display.flatten()[mask]
-                    colors = plt.cm.get_cmap(colormap)(
+                    colors = plt.get_cmap(colormap)(
                         (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
                         if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
                     )
@@ -32555,7 +32555,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # Set color mapping using ORIGINAL data range (not scaled heights)
     #                 original_heights = potential_grid_display.flatten()[mask]
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (original_heights - colorbar_vmin_actual) / (colorbar_vmax_actual - colorbar_vmin_actual)
     #                     if colorbar_vmax_actual > colorbar_vmin_actual else np.zeros_like(original_heights)
     #                 )
@@ -33281,7 +33281,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             alpha=bar_alpha, cmap=colormap)
                     
     #                 # Set color mapping
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (heights[mask] - vmin) / (vmax - vmin) if vmax > vmin else np.zeros_like(heights[mask])
     #                 )
                     
@@ -33761,7 +33761,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             alpha=bar_alpha, cmap=colormap)
                     
     #                 # Set color mapping
-    #                 colors = plt.cm.get_cmap(colormap)(
+    #                 colors = plt.get_cmap(colormap)(
     #                     (heights[mask] - vmin) / (vmax - vmin) if vmax > vmin else np.zeros_like(heights[mask])
     #                 )
                     
@@ -43841,7 +43841,7 @@ Generated: {current_time}"""
         )
 
         # ---- colourmap -----------------------------------------------
-        cmap_obj = cm.get_cmap(dipole_cmap)
+        cmap_obj = plt.get_cmap(dipole_cmap)
         if color_arrows_by_angle:
             def _arrow_c(ang):
                 return cmap_obj(

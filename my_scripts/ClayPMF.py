@@ -257,8 +257,8 @@ class ClayPMF:
         Returns
         -------
         time : np.ndarray  (ps)
-        z1   : np.ndarray  (nm) – pull coord 1 (CIP1, positive-z side)
-        z2   : np.ndarray  (nm) – pull coord 2 (CIP2, negative-z side)
+        z1   : np.ndarray  (nm) – pull coord 1 (CIP1, negative-z side, z1 < 0)
+        z2   : np.ndarray  (nm) – pull coord 2 (CIP2, positive-z side, z2 > 0)
         """
         data = np.loadtxt(filepath, comments=['#', '@'])
         if data.ndim < 2 or data.shape[0] == 0:
@@ -565,6 +565,14 @@ class ClayPMF:
                 bias[pseudo_idx]  = 0.5 * k_i * (self.bin_centers - rc2) ** 2
                 nsn[pseudo_idx]   = float(np.sum(mask2))
                 pseudo_idx += 1
+
+        empty = np.flatnonzero(nsn[:pseudo_idx] == 0)
+        if empty.size:
+            warnings.warn(
+                f"{empty.size} of {pseudo_idx} window histograms are empty. Pull coordinate 1 must "
+                "be on the negative-z side (z1 < 0) and coordinate 2 on the positive side (z2 > 0); "
+                "data with the opposite sign give empty histograms and a NaN PMF.",
+                RuntimeWarning)
 
         self.histograms  = hists
         self.biases      = bias

@@ -14,6 +14,7 @@ import warnings
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz   # np.trapz was removed in NumPy 2.4
 import pandas as pd
 import networkx as nx
 
@@ -405,7 +406,8 @@ class ClayOrganicIonWaterAnalysis:
         self.organics = {organic_name: self.u.select_atoms(solute_sel)}
         self.water = self.u.select_atoms(solvent_sel)
         
-        # Handle clay selection
+        # Handle clay selection; the string is kept for methods that select clay atoms by name
+        self._clay_sel_str = clay_sel
         if clay_sel is not None:
             self.clay = self.u.select_atoms(clay_sel)
         else:
@@ -2487,10 +2489,36 @@ class ClayOrganicIonWaterAnalysis:
         self.results['exchange_kinetics'] = results
         return results
     
-    def calculate_selectivity_coefficients(self):
+    def _surface_contacts(self, adsorption_data, kind, contact_range=None):
+        """Mean number of surface contacts per species, from analyze_competitive_adsorption results.
+
+        A contact is a count in ``contact_range`` (default: the first, closest distance range of
+        the analysis, for example 'CIP'), summed over all targets. ``kind`` is 'ions' or
+        'organics'. Returns {name: {'mean': value}}.
+        """
+        labels = list(adsorption_data.get('metadata', {}).get('distance_ranges', {}).keys())
+        if not labels:
+            return {}
+        label = contact_range if contact_range is not None else labels[0]
+        contacts = {}
+        for name, targets in adsorption_data.get(kind, {}).items():
+            total = 0.0
+            for ranges in targets.values():
+                stats = ranges.get(label) if isinstance(ranges, dict) else None
+                if isinstance(stats, dict) and 'mean' in stats:
+                    total += float(stats['mean'])
+            contacts[name] = {'mean': total}
+        return contacts
+
+    def calculate_selectivity_coefficients(self, contact_range=None):
         """
         Calculate selectivity coefficients for competitive binding.
-        
+
+        The coefficient of A against B is the ratio of their mean surface contacts, where a contact
+        is a count in ``contact_range`` (default: the closest distance range of
+        analyze_competitive_adsorption, for example 'CIP'), summed over all targets.
+        Requires analyze_competitive_adsorption() to have been run.
+
         Returns:
         --------
         dict : Selectivity coefficient results
@@ -2498,32 +2526,34 @@ class ClayOrganicIonWaterAnalysis:
         print("Calculating selectivity coefficients...")
         
         if 'competitive_adsorption' not in self.results:
-            print("  Running competitive adsorption analysis first...")
-            self.analyze_competitive_adsorption()
+            raise ValueError("Run analyze_competitive_adsorption(target_sel, distance_cutoff=...) "
+                             "before calculate_selectivity_coefficients().")
         
         adsorption_data = self.results['competitive_adsorption']
+        ion_contacts = self._surface_contacts(adsorption_data, 'ions', contact_range)
+        organic_contacts = self._surface_contacts(adsorption_data, 'organics', contact_range)
         
         selectivity_coefficients = {}
         
         # Calculate ion vs ion selectivity
-        ion_names = list(adsorption_data['ion_surface_contacts'].keys())
+        ion_names = list(ion_contacts.keys())
         for i, ion1 in enumerate(ion_names):
             for j, ion2 in enumerate(ion_names):
                 if i < j:
-                    contact1 = adsorption_data['ion_surface_contacts'][ion1]['mean']
-                    contact2 = adsorption_data['ion_surface_contacts'][ion2]['mean']
+                    contact1 = ion_contacts[ion1]['mean']
+                    contact2 = ion_contacts[ion2]['mean']
                     
                     if contact2 > 0:
                         selectivity = contact1 / contact2
                         selectivity_coefficients[f'{ion1}_vs_{ion2}'] = selectivity
         
         # Calculate organic vs organic selectivity
-        org_names = list(adsorption_data['organic_surface_contacts'].keys())
+        org_names = list(organic_contacts.keys())
         for i, org1 in enumerate(org_names):
             for j, org2 in enumerate(org_names):
                 if i < j:
-                    contact1 = adsorption_data['organic_surface_contacts'][org1]['mean']
-                    contact2 = adsorption_data['organic_surface_contacts'][org2]['mean']
+                    contact1 = organic_contacts[org1]['mean']
+                    contact2 = organic_contacts[org2]['mean']
                     
                     if contact2 > 0:
                         selectivity = contact1 / contact2
@@ -2532,8 +2562,8 @@ class ClayOrganicIonWaterAnalysis:
         # Calculate ion vs organic selectivity
         for ion_name in ion_names:
             for org_name in org_names:
-                contact_ion = adsorption_data['ion_surface_contacts'][ion_name]['mean']
-                contact_org = adsorption_data['organic_surface_contacts'][org_name]['mean']
+                contact_ion = ion_contacts[ion_name]['mean']
+                contact_org = organic_contacts[org_name]['mean']
                 
                 if contact_org > 0:
                     selectivity = contact_ion / contact_org
@@ -3181,7 +3211,7 @@ class ClayOrganicIonWaterAnalysis:
             ion_charge_densities[ion_name] = ion_charge_density
             
             # Calculate statistics
-            integrated_charge = np.trapz(ion_charge_density, dx=z_bin_width)
+            integrated_charge = _trapezoid(ion_charge_density, dx=z_bin_width)
             max_charge_density = np.max(np.abs(ion_charge_density))
             
             mobile_breakdown_table.append({
@@ -3367,7 +3397,7 @@ class ClayOrganicIonWaterAnalysis:
             poisson_charge_density = charge_density
         
         # Check charge neutrality — include clay to assess full-system balance
-        total_charge = np.trapz(poisson_charge_density, dx=z_bin_width)
+        total_charge = _trapezoid(poisson_charge_density, dx=z_bin_width)
         xy_area = box_x * box_y
 
         # Get clay charge for the neutrality check (use already-computed value if available,
@@ -4126,7 +4156,7 @@ class ClayOrganicIonWaterAnalysis:
                 ion_charge_densities[ion_name] = ion_charge_density
                 
                 # Calculate statistics
-                integrated_charge = np.trapz(ion_charge_density, dx=z_bin_width)
+                integrated_charge = _trapezoid(ion_charge_density, dx=z_bin_width)
                 max_charge_density = np.max(np.abs(ion_charge_density))
                 
                 mobile_breakdown_table.append({
@@ -4244,7 +4274,7 @@ class ClayOrganicIonWaterAnalysis:
                 print(f"  ({len(z_centers)} z-positions, columns: z_position, {', '.join([f'{ion}_charge_density' for ion in ion_charge_densities.keys()])}, Total)")
             
             # Check charge neutrality
-            total_charge = np.trapz(charge_density, dx=z_bin_width)
+            total_charge = _trapezoid(charge_density, dx=z_bin_width)
             xy_area = box_x * box_y
             print(f"\nCharge neutrality check:")
             print(f"  Total integrated charge: {total_charge:.6f} e·Å")
@@ -7652,7 +7682,7 @@ class ClayOrganicIonWaterAnalysis:
         # Calculate cumulative charge from surface
         sigma_cumulative = np.zeros_like(charge_density)
         for i in range(surface_idx, len(z_centers)):
-            sigma_cumulative[i] = np.trapz(charge_density[surface_idx:i+1], dx=dz)
+            sigma_cumulative[i] = _trapezoid(charge_density[surface_idx:i+1], dx=dz)
         
         # Differential capacitance: C = dσ/dψ
         # Use numerical differentiation
@@ -7777,15 +7807,17 @@ class ClayOrganicIonWaterAnalysis:
         # Extract key findings from each analysis
         if 'competitive_adsorption' in self.results:
             ca_data = self.results['competitive_adsorption']
+            ion_contacts = self._surface_contacts(ca_data, 'ions')
+            organic_contacts = self._surface_contacts(ca_data, 'organics')
             summary['key_findings']['most_adsorbed_ion'] = max(
-                ca_data['ion_surface_contacts'].items(),
+                ion_contacts.items(),
                 key=lambda x: x[1]['mean']
-            )[0] if ca_data['ion_surface_contacts'] else None
+            )[0] if ion_contacts else None
             
             summary['key_findings']['most_adsorbed_organic'] = max(
-                ca_data['organic_surface_contacts'].items(),
+                organic_contacts.items(),
                 key=lambda x: x[1]['mean']
-            )[0] if ca_data['organic_surface_contacts'] else None
+            )[0] if organic_contacts else None
         
         if 'three_component_bridges' in self.results:
             bridge_data = self.results['three_component_bridges']
@@ -7803,7 +7835,8 @@ class ClayOrganicIonWaterAnalysis:
         
         return summary
     
-    def run_full_analysis(self, save_results=True, output_file=None):
+    def run_full_analysis(self, save_results=True, output_file=None, target_sel=None,
+                          distance_cutoff=None):
         """
         Run all analysis methods in sequence.
         
@@ -7813,6 +7846,9 @@ class ClayOrganicIonWaterAnalysis:
             Whether to save results to file
         output_file : str, optional
             Output file path for results
+        target_sel, distance_cutoff : optional
+            Passed to analyze_competitive_adsorption(). When either is None, the competitive
+            adsorption and the selectivity coefficients are skipped.
         
         Returns:
         --------
@@ -7824,13 +7860,18 @@ class ClayOrganicIonWaterAnalysis:
         
         # Run all analyses
         self.calculate_multi_component_rdfs()
-        self.analyze_competitive_adsorption()
+        run_adsorption = target_sel is not None and distance_cutoff is not None
+        if run_adsorption:
+            self.analyze_competitive_adsorption(target_sel, distance_cutoff=distance_cutoff)
+        else:
+            print("Skipping competitive adsorption and selectivity: pass target_sel and distance_cutoff")
         self.analyze_organic_conformations()
         self.analyze_three_component_bridges()
         self.analyze_hydration_shell_competition()
         self.analyze_stratified_adsorption()
         self.analyze_exchange_kinetics()
-        self.calculate_selectivity_coefficients()
+        if run_adsorption:
+            self.calculate_selectivity_coefficients()
         
         # Create summary
         summary = self.create_comprehensive_summary()
@@ -8130,7 +8171,7 @@ class ClayOrganicIonWaterAnalysis:
         if z_slice_centers is None:
             # Get Si z-positions from first frame
             self.u.trajectory[0]
-            si_atoms = self.clay.select_atoms('name Si or name SI')
+            si_atoms = self.clay.select_atoms('name Si or name SI or name Sio or name SIO or name Sit or name SIT')
             si_z_raw = si_atoms.positions[:, 2]
             # Apply centering offset
             si_z = si_z_raw - z_offset
@@ -8272,7 +8313,7 @@ class ClayOrganicIonWaterAnalysis:
             print(f"   Z-slices: {len(z_slice_centers)}")
         
         self.u.trajectory[0]
-        si_atoms = self.clay.select_atoms('name Si or name SI')
+        si_atoms = self.clay.select_atoms('name Si or name SI or name Sio or name SIO or name Sit or name SIT')
         
         for z_center in z_slice_centers:
             # Select Si atoms in this z-slice (apply z-offset to raw positions)
@@ -8806,7 +8847,7 @@ class ClayOrganicIonWaterAnalysis:
         # Auto-detect z-slices if not provided (same logic as ion binding)
         if z_slice_centers is None:
             self.u.trajectory[0]
-            si_atoms = self.clay.select_atoms('name Si or name SI')
+            si_atoms = self.clay.select_atoms('name Si or name SI or name Sio or name SIO or name Sit or name SIT')
             si_z_raw = si_atoms.positions[:, 2]
             si_z = si_z_raw - z_offset
             
@@ -8949,7 +8990,7 @@ class ClayOrganicIonWaterAnalysis:
             print(f"   Z-slices: {len(z_slice_centers)}")
         
         self.u.trajectory[0]
-        si_atoms = self.clay.select_atoms('name Si or name SI')
+        si_atoms = self.clay.select_atoms('name Si or name SI or name Sio or name SIO or name Sit or name SIT')
         
         for z_center in z_slice_centers:
             si_z_centered = si_atoms.positions[:, 2] - z_offset
@@ -9837,11 +9878,11 @@ class ClayOrganicIonWaterAnalysis:
         # Get clay atoms
         try:
             # Mg atoms
-            mg_atoms = self.u.select_atoms("resname MMT and (name Mgo or name MGO)")
+            mg_atoms = self.u.select_atoms(f"({self._clay_sel_str or 'resname MMT'}) and (name Mgo or name MGO)")
             print(f"Found {len(mg_atoms)} Mg atoms")
             
             # Si atoms  
-            si_atoms = self.u.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
+            si_atoms = self.u.select_atoms(f"({self._clay_sel_str or 'resname MMT'}) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
             print(f"Found {len(si_atoms)} Si atoms")
             
             if len(mg_atoms) == 0 and len(si_atoms) == 0:
@@ -10119,10 +10160,10 @@ class ClayOrganicIonWaterAnalysis:
                 self.u.trajectory[frame_idx]
                 
                 # Get Si atoms (always split between upper/lower in cleaved systems)
-                si_atoms = self.u.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
+                si_atoms = self.u.select_atoms(f"({self._clay_sel_str or 'resname MMT'}) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
                 
                 # Get Mg atoms (variable distribution between frames)
-                mg_atoms = self.u.select_atoms("resname MMT and (name Mgo or name MGO)")
+                mg_atoms = self.u.select_atoms(f"({self._clay_sel_str or 'resname MMT'}) and (name Mgo or name MGO)")
                 
                 if len(si_atoms) > 0:
                     si_z = si_atoms.positions[:, 2].copy()
@@ -10150,8 +10191,8 @@ class ClayOrganicIonWaterAnalysis:
             if len(si_positions) == 0 and len(mg_positions) == 0:
                 print("CLAY DETECTION FAILED: No Si or Mg atoms found")
                 print("   Checked atom selections:")
-                print("   - Si: 'resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)'")
-                print("   - Mg: 'resname MMT and (name Mgo or name MGO)'")
+                print(f"   - Si: '({self._clay_sel_str or 'resname MMT'}) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)'")
+                print(f"   - Mg: '({self._clay_sel_str or 'resname MMT'}) and (name Mgo or name MGO)'")
                 return None
             
             print(f"Found clay atoms:")

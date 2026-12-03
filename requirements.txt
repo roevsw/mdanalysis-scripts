@@ -26,6 +26,9 @@ lxml
 # 0.4.1 or later: the 0.3.x releases import scipy.signal.gaussian, which SciPy 1.13 removed
 solvation_analysis>=0.4.1
 
+# Mean-square displacement with the FFT algorithm: diffusion_coefficient
+tidynamics
+
 # MBAR free energies: ClayMBAR, run_discrete_CN, solvation_shells_utils, solvation_shells/umbrella_analysis
 pymbar
 

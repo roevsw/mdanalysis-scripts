@@ -472,7 +472,7 @@ class RMSDClusterAnalyzer:
         Identify cluster centers from density map and assign frames.
         
         Args:
-            method: Clustering method ('peaks' or 'threshold')
+            method: Clustering method; only 'peaks' is implemented
             threshold: Minimum density threshold for peak detection (fraction of max density)
             peak_size: Size of local maximum filter window
             density_threshold: Minimum density for cluster membership (fraction of max)
@@ -4460,7 +4460,10 @@ class RMSDClusterAnalyzer:
         if not hasattr(self, 'hbond_data'):
             self.hbond_data = {}
         key = f"{donors}__{acceptors}"
-        self.hbond_data[key] = all_results
+        # One cutoff: store {cluster_id: data}, the form format_hbond_pairs and
+        # RMSDPlotter.plot_hydrogen_bond_analysis read; several: {(distance, angle): {cluster_id: data}}
+        self.hbond_data[key] = (all_results if is_multi_cutoff
+                                else all_results[(distance_cutoffs[0], angle_cutoffs[0])])
         
         # Return appropriate structure
         if is_multi_cutoff:

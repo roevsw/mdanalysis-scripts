@@ -170,8 +170,10 @@ class IonDynamics:
         self.anions = self.universe.select_atoms(anion_selection)
         self.ions = self.cations + self.anions
 
-        for ag in (self.polymer, self.waters, self.cations, self.anions):
-            print(f'\t{ag[0].resname} group has {len(ag)} atoms')
+        for label, ag in (('polymer', self.polymer), ('water', self.waters),
+                          ('cation', self.cations), ('anion', self.anions)):
+            name = ag[0].resname if len(ag) > 0 else 'no atoms selected'
+            print(f'\t{label} ({name}) group has {len(ag)} atoms')
 
         # initialize some useful variables
         self.n_frames = self.universe.trajectory.n_frames
@@ -583,7 +585,10 @@ class IonDynamics:
         method : str, optional
             Method to calculate the density profile. Options are 'atom', 'molecule', 'mass', and 'charge'. 
             Default = 'atom' gives the number of atoms in each bin. 'molecule' gives the number of molecules in
-            each bin. 'mass' gives the mass density in each bin. 'charge' gives the charge density in each bin.
+            each bin. 'mass' gives the mass density in each bin (g/cm^3). 'charge' gives the total charge in
+            each bin (e), not a density. Any other value raises ValueError.
+            With bins=None the box length is divided into int(L / bin_width) - 1 equal bins, so the bin
+            width is close to, but not exactly, bin_width.
 
         Returns
         -------
@@ -593,6 +598,9 @@ class IonDynamics:
             Array of counts per bin, shape (n_bins, n_atom_groups)
 
         '''
+
+        if method not in ('atom', 'molecule', 'mass', 'charge'):
+            raise ValueError(f"method must be 'atom', 'molecule', 'mass' or 'charge', not {method!r}")
 
         self.universe.trajectory[frame]
 

@@ -8,6 +8,7 @@ Author: R.Swai
 """
 
 import numpy as np
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz   # np.trapz was removed in NumPy 2.4
 import matplotlib.pyplot as plt
 import pandas as pd
 import os
@@ -1112,9 +1113,9 @@ class ClayDrugEnergyDecompositionPlotter:
                 lj_mask    = range_mask & ~np.isnan(lj_energy)
                 total_mask = range_mask & ~np.isnan(total_energy)
 
-                q_int     = np.trapz(q_energy[q_mask],     dist[q_mask])     if q_mask.sum() > 1 else np.nan
-                lj_int    = np.trapz(lj_energy[lj_mask],   dist[lj_mask])    if lj_mask.sum() > 1 else np.nan
-                total_int = np.trapz(total_energy[total_mask], dist[total_mask]) if total_mask.sum() > 1 else np.nan
+                q_int     = _trapezoid(q_energy[q_mask],     dist[q_mask])     if q_mask.sum() > 1 else np.nan
+                lj_int    = _trapezoid(lj_energy[lj_mask],   dist[lj_mask])    if lj_mask.sum() > 1 else np.nan
+                total_int = _trapezoid(total_energy[total_mask], dist[total_mask]) if total_mask.sum() > 1 else np.nan
 
                 print(f'{label}  [{r_min}–{r_max} Å]  ({range_mask.sum()} bins, '
                       f'Q:{q_mask.sum()} LJ:{lj_mask.sum()} valid):')

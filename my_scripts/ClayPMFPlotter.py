@@ -288,7 +288,8 @@ class ClayPMFPlotter:
         # Shift: r = x_shift - bin_centers_abs  (sign intentional — clay at zero).
         x_shift = float(getattr(pmf, 'z_clay_surface', None) or 0.0)
 
-        r     = x_shift - pmf.bin_centers_abs   # 0 at clay, positive toward bulk
+        # Without a clay surface the axis is |z| itself, as the axis label says
+        r     = (x_shift - pmf.bin_centers_abs) if x_shift > 0 else np.asarray(pmf.bin_centers_abs)
         pmf_a = self._reref(pmf.pmf_abs, zero_at)
         if smooth:
             pmf_a = _savgol(pmf_a, smooth_window, smooth_order)
@@ -307,7 +308,7 @@ class ClayPMFPlotter:
             # gmx wham outputs PMF already zeroed at bulk — do NOT re-reference.
             # Take positive-z half (sym.) and apply the same coordinate shift.
             mask = pmf.gmx_z >= 0
-            gz   = x_shift - pmf.gmx_z[mask]    # same shift: r = x_shift - |z|
+            gz   = (x_shift - pmf.gmx_z[mask]) if x_shift > 0 else pmf.gmx_z[mask]   # same axis as r
             gp   = pmf.gmx_pmf[mask].copy()
             ax.plot(gz, gp, color=color_gmx, lw=1.5, ls='--', label=gmx_label)
             if pmf.gmx_pmf_std is not None:
@@ -4498,7 +4499,7 @@ class ClayPMFPlotter:
             fracs = cc.cumulative_fracs   # (nc,)
             pmfs  = cc.cumulative_pmfs    # (nc, n_bins)
             nc    = len(fracs)
-            cmap_c = mplcm.get_cmap(cmap_cumulative)
+            cmap_c = plt.get_cmap(cmap_cumulative)
 
             for i, (frac, pmf_i) in enumerate(zip(fracs, pmfs)):
                 col_i   = cmap_c(0.30 + 0.70 * frac)
@@ -4530,7 +4531,7 @@ class ClayPMFPlotter:
             bpmfs  = cc.block_pmfs       # (nb, n_bins)
             b_mean = cc.pmf_block_mean
             b_std  = cc.pmf_block_std
-            cmap_b = mplcm.get_cmap(cmap_blocks)
+            cmap_b = plt.get_cmap(cmap_blocks)
 
             for bi, pmf_i in enumerate(bpmfs):
                 col_i   = cmap_b(0.30 + 0.70 * bi / max(1, nb - 1))

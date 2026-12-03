@@ -338,7 +338,7 @@ class DiffusionCoefficient:
         else:
             self.msd_boots = np.zeros((self.msd_ts.shape[0], n_bootstraps))
             param_boots = np.zeros((2,n_bootstraps))
-            self.power_law_boots = np.zeros((self.msd_ts.shape[0], n_bootstraps))
+            self.power_law_boots = np.zeros((len(self.lagtimes[start_idx:end_idx]), n_bootstraps))
 
             # bootstrap over randomly chosen particles with replacement
             for b in tqdm(range(n_bootstraps)):
@@ -428,21 +428,30 @@ class DiffusionCoefficient:
         if end_idx is None:
             end_idx = int(self.lagtimes.shape[0]/2)
 
-        # get the fitted power law curve
-        fit = self.power_law_boots.mean(axis=1)
-        fit_stderr = stats.sem(self.power_law_boots, axis=1)
+        # get the fitted power law curve: the bootstrap mean and its error when fit_power_law ran
+        # with bootstraps, otherwise the single fit without an error band
+        t = self.lagtimes[start_idx:end_idx]
+        boots = getattr(self, 'power_law_boots', None)
+        if boots is not None and boots.shape[0] == len(t):
+            fit = boots.mean(axis=1)
+            fit_stderr = stats.sem(boots, axis=1)
+        else:
+            fit = self._power_law_func(t, self.A, self.alpha)
+            fit_stderr = None
 
         fig, ax = plt.subplots(1,1)
         
-        ax.plot(self.lagtimes[start_idx:end_idx], self.msd_ts[start_idx:end_idx], label='MSD')
-        ax.plot(self.lagtimes[start_idx:end_idx], fit, ls='dashed', c='black', label='power law fit')
-        ax.fill_between(self.lagtimes[start_idx:end_idx], 
-                        self.msd_ts[start_idx:end_idx]-self.msd_ci[0][start_idx:end_idx], 
-                        self.msd_ts[start_idx:end_idx]+self.msd_ci[1][start_idx:end_idx], alpha=0.5)
-        ax.fill_between(self.lagtimes[start_idx:end_idx], 
-                        fit-fit_stderr, 
-                        fit+fit_stderr, 
-                        alpha=0.5, facecolor='black')
+        ax.plot(t, self.msd_ts[start_idx:end_idx], label='MSD')
+        ax.plot(t, fit, ls='dashed', c='black', label='power law fit')
+        if getattr(self, 'msd_ci', None) is not None:
+            ax.fill_between(t,
+                            self.msd_ts[start_idx:end_idx]-self.msd_ci[0][start_idx:end_idx],
+                            self.msd_ts[start_idx:end_idx]+self.msd_ci[1][start_idx:end_idx], alpha=0.5)
+        if fit_stderr is not None:
+            ax.fill_between(t,
+                            fit-fit_stderr,
+                            fit+fit_stderr,
+                            alpha=0.5, facecolor='black')
 
         ax.set_xlabel('time lag (ns)')
         ax.set_ylabel('MSD (nm$^2$)')

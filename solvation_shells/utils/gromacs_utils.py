@@ -1,10 +1,13 @@
-# Copied unchanged from solvation_shells by Nate Schwindt,
+# Adapted from solvation_shells by Nate Schwindt,
 # https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/utils/gromacs_utils.py.
+# Changes by Rogers E. Swai: added the NumPy import that run_plumed needs.
 # See CREDITS.md in the repository root.
 
 # functions to run Gromacs commands
 
 import subprocess
+
+import numpy as np
 
 def run(commands: list[str] | str):
     '''Run commands with subprocess'''

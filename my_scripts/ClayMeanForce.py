@@ -171,7 +171,7 @@ class ClayMeanForce:
         Number of time blocks for block-averaging mean force uncertainty.
         Typical: 5–10. Block averaging accounts for MD time-correlation.
     bulk_fraction : float
-        Fraction of the r range (high-r end) used as the bulk reference
+        Fraction of the r range nearest the pore centre (|r| near 0) used as the bulk reference
         when calling reference_to_bulk(). Default 0.2.
     interface_boundary : float or None
         r value (nm) separating interface from bulk for the GPR kernel.
@@ -701,9 +701,9 @@ class ClayMeanForce:
         """
         Shift all PMF curves so that the bulk plateau equals 0 kJ/mol.
 
-        The bulk is defined as the high-r fraction of the r_grid
-        (bulk_fraction × total r range). Consistent with
-        ClayPMF3D.reference_to_bulk().
+        The bulk is the part of r_grid nearest the pore centre (|r| near 0):
+        the central region for a two-sided grid, otherwise the end of the
+        grid closest to r = 0 (bulk_fraction × total r range).
 
         Parameters
         ----------
@@ -726,8 +726,8 @@ class ClayMeanForce:
 
         # Detect symmetric two-surface system (r spans both signs).
         # In that case the bulk is the CENTRAL region (|r| small), not the
-        # low-r or high-r tail.  For a single-surface system (r ≥ 0) the
-        # bulk is the high-r tail.
+        # low-r or high-r tail.  For a single-surface system the bulk is the
+        # tail closest to r = 0.
         if r_min < -0.1 and r_max > 0.1:
             # Symmetric: bulk is central region around r=0
             r_bulk_thresh = frac * r_span / 2.0

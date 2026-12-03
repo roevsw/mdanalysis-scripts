@@ -69,6 +69,7 @@ Date: 2025
 """
 
 import numpy as np
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz   # np.trapz was removed in NumPy 2.4
 import pandas as pd
 from pathlib import Path
 from typing import Tuple, List, Dict, Optional, Union
@@ -474,7 +475,7 @@ class ClayDrugEnergyDecomposition:
             raise ValueError(f"Insufficient data points in range [{r_min}, {r_max}]")
         
         # Trapezoidal integration
-        integral = np.trapz(e_int, r_int)
+        integral = _trapezoid(e_int, r_int)
         
         return integral
     

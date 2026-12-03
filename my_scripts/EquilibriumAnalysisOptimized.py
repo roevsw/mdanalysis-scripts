@@ -6,19 +6,6 @@
 import signal
 from datetime import datetime  
 
-# Add signal handling protection at the top
-def safe_signal_handler(signum, frame):
-    """Safe signal handler that doesn't cause crashes"""
-    pass
-
-# Protect against signal handling issues
-try:
-    signal.signal(signal.SIGTERM, safe_signal_handler)
-    signal.signal(signal.SIGINT, safe_signal_handler)
-except (OSError, ValueError):
-    # Signal handling may not work in all environments
-    pass
-
 import pickle  
 import json
 import numpy as np
@@ -71,10 +58,31 @@ def _test_worker(x):
     """Simple worker function for testing multiprocessing"""
     return x
 
+class _ShellResults(Results):
+    """Shell bounds in ``data``, with the RDF arrays they came from kept beside them.
+
+    ``Results`` stores its items in ``data`` and pickles only ``data``; the arrays are plain
+    attributes here so that loops over ``shells.data.items()`` see only the bounds, and they are
+    pickled with the bounds so that a cached result keeps them.
+    """
+    _ARRAYS = ('peak_indices', 'minima_indices', 'rdf_r', 'rdf_g_r')
+
+    def __getstate__(self):
+        return {'data': self.data,
+                'arrays': {k: self.__dict__[k] for k in self._ARRAYS if k in self.__dict__}}
+
+    def __setstate__(self, state):
+        if isinstance(state, dict) and set(state) == {'data', 'arrays'}:
+            self.data = state['data']
+            self.__dict__.update(state['arrays'])
+        else:
+            self.data = state
+
+
 def _worker_init():
     """Worker pool initializer: restore default SIGTERM in each spawned worker.
     gsd registers signal.signal(SIGTERM, lambda n, f: sys.exit(1)) on import,
-    overwriting our safe_signal_handler. This runs after all imports in each
+    replacing the default handler. This runs after all imports in each
     worker process so the default (clean exit) handler wins instead."""
     import signal
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
@@ -1038,7 +1046,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     else:
                         # Normal calculation
                         if njobs == 1:
-                            rdf.run(step=step)
+                            rdf.run(step=step, njobs=1)
                         else:
                             try:
                                 rdf.run(step=step, njobs=njobs)
@@ -1072,7 +1080,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     else:
                         # Normal calculation
                         if njobs == 1:
-                            rdf.run(step=step)
+                            rdf.run(step=step, njobs=1)
                         else:
                             try:
                                 rdf.run(step=step, njobs=njobs)
@@ -1105,7 +1113,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             rdf.results = rdf_results
                         else:
                             if njobs == 1:
-                                rdf.run(step=step)
+                                rdf.run(step=step, njobs=1)
                             else:
                                 try:
                                     rdf.run(step=step, njobs=njobs)
@@ -1140,7 +1148,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         rdf.results = rdf_results
                     else:
                         if njobs == 1:
-                            rdf.run(step=current_step)
+                            rdf.run(step=current_step, njobs=1)
                         else:
                             try:
                                 rdf.run(step=current_step, njobs=njobs)
@@ -1176,7 +1184,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         rdf.results = rdf_results
                     else:
                         if njobs == 1:
-                            rdf.run(step=current_step)
+                            rdf.run(step=current_step, njobs=1)
                         else:
                             try:
                                 rdf.run(step=current_step, njobs=njobs)
@@ -2200,7 +2208,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 else:
                     # Normal calculation
                     if njobs == 1:
-                        rdf.run(step=step)
+                        rdf.run(step=step, njobs=1)
                     else:
                         try:
                             rdf.run(step=step, njobs=njobs)
@@ -2262,7 +2270,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     else:
                         # Normal calculation
                         if njobs == 1:
-                            rdf.run(step=step)
+                            rdf.run(step=step, njobs=1)
                         else:
                             try:
                                 rdf.run(step=step, njobs=njobs)
@@ -2296,7 +2304,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     else:
                         # Normal calculation
                         if njobs == 1:
-                            rdf.run(step=step)
+                            rdf.run(step=step, njobs=1)
                         else:
                             try:
                                 rdf.run(step=step, njobs=njobs)
@@ -2329,7 +2337,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             rdf.results = rdf_results
                         else:
                             if njobs == 1:
-                                rdf.run(step=step)
+                                rdf.run(step=step, njobs=1)
                             else:
                                 try:
                                     rdf.run(step=step, njobs=njobs)
@@ -2615,16 +2623,15 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             print(f"RDFs saved to HDF5 format: {filename}")
             
         else:
-            # Fallback to original format
-            data = np.column_stack([
-                self.rdfs['ci-w'].bins,
-                self.rdfs['ci-w'].rdf,
-                self.rdfs['ai-w'].rdf,
-                self.rdfs['w-w'].rdf,
-                self.rdfs['ci-ai'].rdf
-            ])
-            np.savetxt(filename, data, 
-                      header='r (Angstroms), cation-water g(r), anion-water g(r), water-water g(r), cation-anion g(r)')
+            # Plain text: one r column, then one g(r) column per stored RDF
+            keys = list(self.rdfs.keys())
+            first = self.rdfs[keys[0]]
+            if any(len(self.rdfs[k].bins) != len(first.bins) for k in keys):
+                raise ValueError("The RDFs have different bins and cannot share one text table; "
+                                 "use a .npz or .h5 file name instead.")
+            data = np.column_stack([first.bins] + [self.rdfs[k].rdf for k in keys])
+            np.savetxt(filename, data,
+                       header='r (Angstroms), ' + ', '.join(f'{k} g(r)' for k in keys))
             print(f"RDFs saved to text format: {filename}")
 
 
@@ -4412,7 +4419,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         print(f"    Found {len(peaks)} peaks and {len(minima)} minima for {ion_name}")
         
         # Create Results object and use NON-PROTECTED attribute names
-        shells = Results()
+        shells = _ShellResults()
         
         # Use different attribute names to avoid protected dictionary attributes
         shells.data = {}                    # Shell boundaries - this is fine
@@ -4524,6 +4531,13 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 continue
         
         shells.data = validated_shells
+
+        # Results keeps its items in .data, so the assignment above replaced the arrays set earlier.
+        # Attach them as plain attributes: shells.data then holds only the shell bounds, which is
+        # what every method that loops over shells.data.items() expects.
+        for _name, _value in (('peak_indices', peaks), ('minima_indices', minima),
+                              ('rdf_r', r), ('rdf_g_r', g_r)):
+            object.__setattr__(shells, _name, np.asarray(_value).copy())
         
         if len([k for k in shells.data.keys() if k.startswith('shell_')]) == 0:
             print(f"    Warning: No valid shells determined for {ion_name}")
@@ -7685,7 +7699,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     water_id = water.index
                     
                     # Calculate distances to all ions of this type
-                    distances = distance_array([water.position], ion_group.positions, box=self.universe.dimensions)[0]
+                    distances = distance_array(water.position[np.newaxis, :], ion_group.positions, box=self.universe.dimensions)[0]
                     min_dist = distances.min()
                     
                     # Determine which shell (if any) the water is in
@@ -8136,7 +8150,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     ion_id = ion.index
                     
                     # Find closest counterion
-                    distances = distance_array([ion.position], counterions.positions, box=self.universe.dimensions)[0]
+                    distances = distance_array(ion.position[np.newaxis, :], counterions.positions, box=self.universe.dimensions)[0]
                     min_dist = distances.min()
                     
                     # Determine which pairing region
@@ -12922,7 +12936,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 coordination_number = len(coordinating_waters)
                 
                 # Find closest partner ion and classify pairing
-                ion_distances = distance_array([ion.position], partner_ions.positions, box=self.universe.dimensions)[0]
+                ion_distances = distance_array(ion.position[np.newaxis, :], partner_ions.positions, box=self.universe.dimensions)[0]
                 closest_distance = ion_distances.min()
                 
                 # Classify ion pairing based on closest partner distance
@@ -13356,11 +13370,8 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         angles_by_cn = {}
 
         for frame_idx in tqdm(frame_indices, desc=f"Analyzing {ion_type} dipoles by CN"):
-            if (hasattr(self, '_debug_frame_indices') and
-                    self._debug_frame_indices is not None):
-                self.universe.trajectory[self._debug_frame_indices[frame_idx]]
-            else:
-                self.universe.trajectory[frame_idx]
+            # frame_indices already holds trajectory frame numbers in both cases
+            self.universe.trajectory[frame_idx]
 
             for ion in ions:
                 shell  = self.universe.select_atoms(f'(sphzone {r0} index {ion.index})')
@@ -18061,13 +18072,19 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             if ion_type in ['cation', 'anion']:
                 if use_extended_rdf:
                     try:
-                        # Use the extended RDF data from generate_rdfs
-                        r = eq_analysis.rdfs['ci-ai'].bins
-                        rdf = eq_analysis.rdfs['ci-ai'].rdf
-                        rdf_key = 'ci-ai'
-                        print(f"Using extended RDF data: {r.min():.2f} - {r.max():.2f} Å")
+                        # Use the extended RDF data from generate_rdfs: the combined 'ci-ai' key of the
+                        # base class, or the first ion-ion key ('Na-Cl', ...) that generate_rdfs writes
+                        rdfs = eq_analysis.rdfs
+                        if 'ci-ai' in rdfs:
+                            rdf_key = 'ci-ai'
+                        else:
+                            rdf_key = next(k for k, v in rdfs.items()
+                                           if v is not None and '-' in k and not k.endswith('-w'))
+                        r = rdfs[rdf_key].bins
+                        rdf = rdfs[rdf_key].rdf
+                        print(f"Using extended RDF data '{rdf_key}': {r.min():.2f} - {r.max():.2f} Å")
                         return r, rdf, rdf_key, ion_type
-                    except (AttributeError, KeyError):
+                    except (AttributeError, KeyError, StopIteration):
                         print('Extended RDFs not generated. Run `generate_rdfs()` first or set use_extended_rdf=False')
                         return None, None, None, None
                 else:
@@ -18153,6 +18170,11 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print(f'Error accessing RDF data: {e}')
                     return None, None, None, None
         
+        # Ion-specific analysis always uses the extended RDFs; set the flag here so that the plot
+        # title and the file name below report the RDF that was actually used
+        if ion_type not in ['cation', 'anion']:
+            use_extended_rdf = True
+
         # Get appropriate RDF data and ion category
         r, rdf, rdf_key, ion_category = get_rdf_data_and_category(self, ion_type, use_extended_rdf)
         

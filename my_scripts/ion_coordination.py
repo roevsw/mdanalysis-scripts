@@ -58,7 +58,8 @@ class IonAnalysis:
         '''
         Calculate radial distributions for the solution. This method calculates the RDFs for cation-water,
         anion-water, water-water, and cation-anion using MDAnalysis InterRDF. It saves the data in a 
-        dictionary attribute `rdfs` with keys 'ci-w', 'ai-w', 'w-w', and 'ci-ai'.
+        dictionary attribute `rdfs` with keys 'ci-w', 'ai-w' and 'ci-ai' (the water-water RDF is
+        not computed).
 
         Parameters
         ----------
@@ -104,8 +105,8 @@ class IonAnalysis:
         self.rdfs['ci-ai'] = ci_ai.results
 
         if filename is not None:
-            data = np.vstack([ci_w.results.bins, ci_w.results.rdf, ai_w.results.rdf, w_w.results.rdf, ci_ai.results.rdf]).T
-            np.savetxt(filename, data, header='r (Angstroms), cation-water g(r), anion-water g(r), water-water g(r), cation-anion g(r)')
+            data = np.vstack([ci_w.results.bins, ci_w.results.rdf, ai_w.results.rdf, ci_ai.results.rdf]).T
+            np.savetxt(filename, data, header='r (Angstroms), cation-water g(r), anion-water g(r), cation-anion g(r)')
 
         return self.rdfs
 
@@ -156,7 +157,7 @@ class IonAnalysis:
         
         '''
 
-        if not self.rdfs:
+        if not getattr(self, 'rdfs', None):
             raise ValueError('RDFs have not been calculated. Please run generate_rdfs() first.')
 
         distances = {}

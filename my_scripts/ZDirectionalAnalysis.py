@@ -10,6 +10,7 @@ Date: October 2025
 """
 
 import numpy as np
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz   # np.trapz was removed in NumPy 2.4
 import matplotlib.pyplot as plt
 from scipy.interpolate import interp1d
 from scipy.signal import find_peaks
@@ -2560,7 +2561,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Set up colors and alphas
             if colors is None:
                 # Use colormap from deep (favorable) to light (unfavorable)
-                cmap = plt.cm.get_cmap('RdYlBu_r')  # Red-Yellow-Blue reversed
+                cmap = plt.get_cmap('RdYlBu_r')  # Red-Yellow-Blue reversed
                 colors_ion = [cmap(i / len(energy_levels)) for i in range(len(energy_levels))]
             else:
                 colors_ion = colors[:len(energy_levels)]
@@ -7001,20 +7002,16 @@ class ZDirectionalAnalysis(AnalysisBase):
                 except:
                     pass  # Ignore if we can't create the group
         
-        # Separate cations and anions for density calculation
-        cation_list = ['NA', 'MG', 'CA', 'K', 'Li', 'Rb', 'Cs']
-        anion_list = ['CL', 'Br', 'I', 'F', 'SO4', 'S']
+        # Separate cations and anions for density calculation; names are compared in upper case,
+        # so that 'Na', 'NA' and 'na' are all recognised
+        cation_list = ['NA', 'MG', 'CA', 'K', 'LI', 'RB', 'CS']
+        anion_list = ['CL', 'BR', 'I', 'F', 'SO4', 'S']
         
         # Calculate combined cation and anion densities
-        cation_densities = []
-        for ion in cation_list:
-            if ion in self.results.ion_densities_by_type:
-                cation_densities.append(self.results.ion_densities_by_type[ion])
-        
-        anion_densities = []
-        for ion in anion_list:
-            if ion in self.results.ion_densities_by_type:
-                anion_densities.append(self.results.ion_densities_by_type[ion])
+        cation_densities = [dens for ion, dens in self.results.ion_densities_by_type.items()
+                            if str(ion).upper() in cation_list]
+        anion_densities = [dens for ion, dens in self.results.ion_densities_by_type.items()
+                           if str(ion).upper() in anion_list]
         
         if cation_densities:
             self.results.cation_density = np.sum(cation_densities, axis=0)
@@ -10965,7 +10962,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     f"max contribution = {np.max(ion_contribution):.4f}")
         
         # Check charge neutrality
-        total_charge = np.trapz(charge_density_profile, dx=self.bin_width)
+        total_charge = _trapezoid(charge_density_profile, dx=self.bin_width)
         print(f"Total integrated charge: {total_charge:.6f} e·Å")
         
         if abs(total_charge) > 1e-3:
@@ -11140,7 +11137,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Matrix-vector multiplication for integration
         # potential[i] = ∫ G(z_i, z') ρ(z') dz' ≈ Σ_j G[i,j] * ρ[j] * dz
-        potential = np.trapz(green_matrix * charge_density_SI[np.newaxis, :], dx=dz, axis=1)
+        potential = _trapezoid(green_matrix * charge_density_SI[np.newaxis, :], dx=dz, axis=1)
         
         # Remove arbitrary constant
         potential = potential - np.mean(potential)
@@ -14861,7 +14858,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     density = pair_data['density_used'][z_idx]
                     
                     integrand = 4 * np.pi * r_slice**2 * density * rdf_slice
-                    pair_data['first_shell_integral'][z_idx] = np.trapz(integrand, r_slice)
+                    pair_data['first_shell_integral'][z_idx] = _trapezoid(integrand, r_slice)
             
             # Print summary
             avg_rdf = np.mean(rdf_matrix, axis=0)
@@ -16597,7 +16594,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             )
         
         # Integrate to get total surface tension
-        surface_tension_results['integrated_surface_tension'] = np.trapz(
+        surface_tension_results['integrated_surface_tension'] = _trapezoid(
             surface_tension_results['pressure_tensor_profile'], self.z_centers)
         
         self.results.surface_tension = surface_tension_results

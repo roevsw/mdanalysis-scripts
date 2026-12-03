@@ -364,7 +364,7 @@ class MolecularAnalysisPlotter:
         
         # Generate colors if not provided
         if colors is None:
-            cmap = plt.cm.get_cmap(colormap)
+            cmap = plt.get_cmap(colormap)
             colors = [cmap(i % cmap.N) for i in range(len(rdf_dict))]
         elif isinstance(colors, dict):
             # Convert dictionary to list in the order of rdf_dict
@@ -3417,7 +3417,7 @@ class MolecularAnalysisPlotter:
         
         # Generate colors for targets
         if colors is None:
-            cmap = plt.cm.get_cmap(colormap)
+            cmap = plt.get_cmap(colormap)
             colors = [cmap(i % cmap.N) for i in range(n_targets)]
         elif isinstance(colors, dict):
             colors = [colors.get(label, 'gray') for label in target_labels]
@@ -5445,7 +5445,7 @@ class MolecularAnalysisPlotter:
         # Generate colors
         colors = kwargs.get('colors')
         if colors is None:
-            cmap = plt.cm.get_cmap(kwargs.get('colormap', 'tab10'))
+            cmap = plt.get_cmap(kwargs.get('colormap', 'tab10'))
             colors = [cmap(i % cmap.N) for i in range(n_targets)]
         elif isinstance(colors, dict):
             colors = [colors.get(label, 'gray') for label in target_labels]
@@ -5693,7 +5693,7 @@ class MolecularAnalysisPlotter:
         # Generate colors for targets
         colors = kwargs.get('colors')
         if colors is None:
-            cmap = plt.cm.get_cmap(kwargs.get('colormap', 'tab10'))
+            cmap = plt.get_cmap(kwargs.get('colormap', 'tab10'))
             colors = [cmap(i % cmap.N) for i in range(n_targets)]
         elif isinstance(colors, dict):
             colors = [colors.get(label, 'gray') for label in target_labels]
@@ -6289,7 +6289,7 @@ class MolecularAnalysisPlotter:
         # Generate colors for targets
         colors = kwargs.get('colors')
         if colors is None:
-            cmap = plt.cm.get_cmap(kwargs.get('colormap', 'Set2'))
+            cmap = plt.get_cmap(kwargs.get('colormap', 'Set2'))
             colors = [cmap(i % cmap.N) for i in range(n_targets)]
         elif isinstance(colors, dict):
             colors = [colors.get(label, 'gray') for label in target_labels]

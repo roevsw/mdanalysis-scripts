@@ -1,5 +1,6 @@
 
 import numpy as np
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz   # np.trapz was removed in NumPy 2.4
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 import hashlib
@@ -351,7 +352,11 @@ class MolecularAnalysis:
         # Generate cache filename if not provided
         if cache_file is None:
             # Create hash from parameters for unique cache filename
-            param_str = f"{group1_sel}_{group2_sel}_bw{bin_width}_r{range[0]}-{range[1]}_s{step}_cm{center_method}_n{normalize}"
+            # include the system so two trajectories do not share one cache file
+            system_id = (f"{getattr(self.universe, 'filename', '')}|"
+                         f"{getattr(self.universe.trajectory, 'filename', '')}|"
+                         f"{self.universe.trajectory.n_frames}")
+            param_str = f"{system_id}_{group1_sel}_{group2_sel}_bw{bin_width}_r{range[0]}-{range[1]}_s{step}_cm{center_method}_n{normalize}"
             param_hash = hashlib.md5(param_str.encode()).hexdigest()[:8]
             cache_file = f"rdf_cache_{param_hash}.npz"
         
@@ -633,7 +638,7 @@ class MolecularAnalysis:
                     right_idx = int(right_base)
                 
                 # Integrate under peak
-                area = np.trapz(rdf_filtered[left_idx:right_idx+1], bins_filtered[left_idx:right_idx+1])
+                area = _trapezoid(rdf_filtered[left_idx:right_idx+1], bins_filtered[left_idx:right_idx+1])
                 peak_areas.append(area)
             
             # Store results for this pair

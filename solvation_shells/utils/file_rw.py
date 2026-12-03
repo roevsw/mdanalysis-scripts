@@ -1,5 +1,6 @@
-# Copied unchanged from solvation_shells by Nate Schwindt,
+# Adapted from solvation_shells by Nate Schwindt,
 # https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/utils/file_rw.py.
+# Changes by Rogers E. Swai: account, e-mail and paths in the SLURM template replaced by placeholders.
 # See CREDITS.md in the repository root.
 
 # functions to read and write files
@@ -318,7 +319,7 @@ def write_sbatch_umbrella(options, filename='submit.job'):
 
     f = dedent(f'''\
     #!/bin/bash
-    #SBATCH -A chm230020p
+    #SBATCH -A <your_allocation>
     #SBATCH -N 1
     #SBATCH --ntasks-per-node={options['ntasks']}
     #SBATCH -t {options['time']}
@@ -329,8 +330,8 @@ def write_sbatch_umbrella(options, filename='submit.job'):
     module load gcc
     module load openmpi/4.0.2-gcc8.3.1
 
-    source /jet/home/schwinns/.bashrc
-    source /jet/home/schwinns/pkgs/gromacs-plumed/bin/GMXRC
+    source $HOME/.bashrc
+    source /path/to/gromacs-plumed/bin/GMXRC
 
     # run umbrella sampling simulations and analysis
     python run_umbrella_sim.py -N {options['sim_num']} -g {options['gro']} -m {options['mdp']} -p {options['top']} -n {options['ntasks']}

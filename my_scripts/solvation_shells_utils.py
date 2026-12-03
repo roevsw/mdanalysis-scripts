@@ -244,7 +244,7 @@ def write_sbatch_umbrella(options, filename='submit.job'):
 
     f = dedent(f'''\
     #!/bin/bash
-    #SBATCH -A chm230020p
+    #SBATCH -A <your_allocation>
     #SBATCH -N 1
     #SBATCH --ntasks-per-node={options['ntasks']}
     #SBATCH -t {options['time']}
@@ -252,13 +252,13 @@ def write_sbatch_umbrella(options, filename='submit.job'):
     #SBATCH -J '{options['job']}_{options['sim_num']}'
     #SBATCH -o '%x.out'
     #SBATCH --mail-type=END
-    #SBATCH --mail-user=nasc4134@colorado.edu
+    #SBATCH --mail-user=<your_email>
 
     module load gcc
     module load openmpi/4.0.2-gcc8.3.1
 
-    source /jet/home/schwinns/.bashrc
-    source /jet/home/schwinns/pkgs/gromacs-plumed/bin/GMXRC
+    source $HOME/.bashrc
+    source /path/to/gromacs-plumed/bin/GMXRC
 
     # run umbrella sampling simulations and analysis
     python run_umbrella_sim.py -N {options['sim_num']} -g {options['gro']} -m {options['mdp']} -p {options['top']} -n {options['ntasks']}

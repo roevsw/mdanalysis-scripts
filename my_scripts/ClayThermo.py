@@ -30,11 +30,7 @@ Usage example
 from my_scripts.ClayThermo import ClayThermo
 
 ct = ClayThermo(
-    umbrella_dir='/Volumes/My_bckp/project_1_US/US/CIP/with_salts/'
-                 'Negative_with_salt/CIP_NaCl_KCl/NaCl/kReplicate1/'
-                 'CIP-_the_side_cross_NaCl/'
-                 'US_2CIP-_gaff_clayff_spc_mmt_2021_k1000_d0.1_PULLNVT_'
-                 'Constr_Only_at_start_nosalt_11NaCl_50ns/Umbrella',
+    umbrella_dir='path/to/umbrella_sampling/Umbrella',
     temperature=298.0,
 )
 ct.load_energies()

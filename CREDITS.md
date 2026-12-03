@@ -20,7 +20,7 @@ here are by Rogers E. Swai and may continue.
 | `solvation_shells/umbrella_analysis.py` | `solvation_shells/umbrella_analysis.py` | unchanged |
 | `solvation_shells/equilibrium_analysis.py` | `solvation_shells/equilibrium_analysis.py` | modified: 8 methods added, 3 changed |
 | `solvation_shells/utils/__init__.py` | `solvation_shells/utils/__init__.py` | unchanged |
-| `solvation_shells/utils/file_rw.py` | `solvation_shells/utils/file_rw.py` | unchanged |
+| `solvation_shells/utils/file_rw.py` | `solvation_shells/utils/file_rw.py` | modified: account, e-mail and paths in the SLURM template replaced by placeholders |
 | `solvation_shells/utils/gromacs_utils.py` | `solvation_shells/utils/gromacs_utils.py` | unchanged |
 | `solvation_shells/utils/linear_algebra.py` | `solvation_shells/utils/linear_algebra.py` | unchanged |
 | `solvation_shells/utils/ParallelMDAnalysis.py` | `solvation_shells/utils/ParallelMDAnalysis.py` | unchanged |

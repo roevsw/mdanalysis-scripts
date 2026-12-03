@@ -162,7 +162,7 @@ class ClayDrugValidator:
         metrics = self.compute_adsorption_metrics()
         nn_deltaG = metrics['DeltaG_ads_nn']   # negative for favorable adsorption
 
-        # FIX B4: K_d = exp(−ΔG/RT).  Original had exp(+ΔG/RT) → K_d < 1 always.
+        # B4: K_d = exp(−ΔG/RT).  Original had exp(+ΔG/RT) → K_d < 1 always.
         predicted_Kd = np.exp(-nn_deltaG / (R * temperature))
 
         # Experimental ΔG: ΔG = −RT ln(K_d)
@@ -333,13 +333,13 @@ class ClayDrugValidator:
 
         print("\n[REGION ERRORS]")
         for region, stats in metrics['region_errors'].items():
-            status = "✓" if stats['MAE'] < 2.0 else "✗"
+            status = "yes" if stats['MAE'] < 2.0 else "no"
             print(f"  {region:15s} {status}  MAE = {stats['MAE']:.3f} kJ/mol  (n={stats['n_points']})")
 
         print("\n[CATION DEPENDENCE]")
         for name, data in metrics['cation_dependence'].items():
             if 'DeltaG_ads_ref' in data:
-                status = "✓" if data['pass'] else "✗"
+                status = "yes" if data['pass'] else "no"
                 print(f"  {name:20s} {status}  ΔΔG = {data['DeltaDeltaG']:6.2f} kJ/mol")
 
         print("\n[SECONDARY MINIMA]")
@@ -463,7 +463,7 @@ class ClayDrugValidator:
         else:
             barrier_nn = np.nan
 
-        # FIX B1: use np.isnan() — `is not np.nan` is an identity test that is
+        # B1: use np.isnan() — `is not np.nan` is an identity test that is
         # always True in CPython (np.nan is a singleton), so the original code
         # always computed barrier_error even when one side was nan.
         if not np.isnan(barrier_ref) and not np.isnan(barrier_nn):
@@ -498,7 +498,7 @@ class ClayDrugValidator:
 
     def _analyze_cation_dependence(self):
         """Per-cation-state adsorption energies and NN vs reference comparison."""
-        # FIX B2: compute NN predictions once here, not once per cation state
+        # B2: compute NN predictions once here, not once per cation state
         all_nn = self._get_nn_predictions()
 
         cation_metrics = {}
@@ -542,7 +542,7 @@ class ClayDrugValidator:
         valid = np.isfinite(errors)
         errors_valid = errors[valid]
 
-        # FIX B3: keep mask in the original (N,) space and slice `errors`
+        # B3: keep mask in the original (N,) space and slice `errors`
         # (not `errors_valid`) to avoid shape mismatch after valid-filtering.
         region_errors = {}
         for region_name, (r_min, r_max, _) in self.regions.items():

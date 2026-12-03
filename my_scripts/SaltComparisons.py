@@ -58,18 +58,18 @@ class SaltComparison:
         print("="*80)
         
         if salt_key not in self.loaded_data:
-            print(f"❌ Salt '{salt_key}' not found in loaded_data")
+            print(f"Salt '{salt_key}' not found in loaded_data")
             print(f"Available salts: {list(self.loaded_data.keys())}")
             return
         
         if conc_key not in self.loaded_data[salt_key]:
-            print(f"❌ Concentration '{conc_key}' not found for {salt_key}")
+            print(f"Concentration '{conc_key}' not found for {salt_key}")
             print(f"Available concentrations: {list(self.loaded_data[salt_key].keys())}")
             return
         
         data = self.loaded_data[salt_key][conc_key]
         
-        print(f"\n✓ Found data for {salt_key} {conc_key}")
+        print(f"\nFound data for {salt_key} {conc_key}")
         print(f"\nTop-level keys in data:")
         for key in data.keys():
             print(f"  - {key}")
@@ -81,7 +81,7 @@ class SaltComparison:
             for key in rdfs.keys():
                 print(f"  - {key}")
         else:
-            print("\n❌ No 'rdfs' key found in data!")
+            print("\nNo 'rdfs' key found in data!")
         
         # Check coordination numbers
         if 'shell_coordination_numbers' in data:
@@ -90,7 +90,7 @@ class SaltComparison:
             for ion_key in cn.keys():
                 print(f"  - {ion_key}")
         else:
-            print("\n❌ No 'shell_coordination_numbers' key found!")
+            print("\nNo 'shell_coordination_numbers' key found!")
         
         # Check residence times
         if 'water_residence_times' in data:
@@ -99,7 +99,7 @@ class SaltComparison:
             for ion_key in res.keys():
                 print(f"  - {ion_key}")
         else:
-            print("\n❌ No 'water_residence_times' key found!")
+            print("\nNo 'water_residence_times' key found!")
         
         print("="*80)
 
@@ -152,11 +152,11 @@ class SaltComparison:
                             data = pickle.load(f)
                         self.loaded_data[salt_key][conc_key] = data
                         loaded += 1
-                        print(f"  ✓ {conc_info['label']}: {filepath.name}")
+                        print(f"  {conc_info['label']}: {filepath.name}")
                     except Exception as e:
-                        print(f"  ✗ {conc_info['label']}: Error loading - {e}")
+                        print(f"  {conc_info['label']}: Error loading - {e}")
                 else:
-                    print(f"  ✗ {conc_info['label']}: File not found - {filepath}")
+                    print(f"  {conc_info['label']}: File not found - {filepath}")
             
             loaded_count[salt_key] = loaded
             print(f"  Total loaded: {loaded}/{len(salt_info['concentrations'])}")
@@ -224,11 +224,11 @@ class SaltComparison:
                             
                             # Show what RDFs are available
                             rdf_pairs = [k for k in rdf_cache.keys() if rdf_cache[k] is not None]
-                            print(f"  ✓ {conc_info['label']}: {len(rdf_pairs)} RDFs ({', '.join(rdf_pairs[:3])}...)")
+                            print(f"  {conc_info['label']}: {len(rdf_pairs)} RDFs ({', '.join(rdf_pairs[:3])}...)")
                         else:
-                            print(f"  ✗ {conc_info['label']}: Invalid format (not a dict)")
+                            print(f"  {conc_info['label']}: Invalid format (not a dict)")
                     except Exception as e:
-                        print(f"  ✗ {conc_info['label']}: Error loading - {e}")
+                        print(f"  {conc_info['label']}: Error loading - {e}")
                 else:
                     print(f"  ⊘ {conc_info['label']}: File not found")
             
@@ -314,13 +314,13 @@ class SaltComparison:
                                 
                                 loaded += 1
                                 ion_types = ', '.join(ion_shells.keys())
-                                print(f"  ✓ {conc_info['label']}: {len(ion_shells)} ions ({ion_types})")
+                                print(f"  {conc_info['label']}: {len(ion_shells)} ions ({ion_types})")
                             else:
-                                print(f"  ✗ {conc_info['label']}: No shell data found")
+                                print(f"  {conc_info['label']}: No shell data found")
                         else:
-                            print(f"  ✗ {conc_info['label']}: Invalid format (not a dict)")
+                            print(f"  {conc_info['label']}: Invalid format (not a dict)")
                     except Exception as e:
-                        print(f"  ✗ {conc_info['label']}: Error loading - {e}")
+                        print(f"  {conc_info['label']}: Error loading - {e}")
                 else:
                     print(f"  ⊘ {conc_info['label']}: File not found")
             
@@ -424,7 +424,7 @@ class SaltComparison:
         
         for salt_key in salts_to_compare:
             if concentration not in self.loaded_data[salt_key]:
-                log_lines.append(f"⚠ {self.salt_data[salt_key]['label']}: Concentration {concentration} not found")
+                log_lines.append(f"Warning: {self.salt_data[salt_key]['label']}: Concentration {concentration} not found")
                 continue
             
             conc_data = self.loaded_data[salt_key][concentration]
@@ -465,15 +465,15 @@ class SaltComparison:
                             if 'bins' in rdf_raw and 'rdf' in rdf_raw:
                                 # This is the format! bins = r values, rdf = g(r) values
                                 rdf_data = {'r': rdf_raw['bins'], 'g_r': rdf_raw['rdf']}
-                                log_lines.append(f"✓ {self.salt_data[salt_key]['label']}: Found RDF: {key}")
+                                log_lines.append(f"{self.salt_data[salt_key]['label']}: Found RDF: {key}")
                                 break
                             elif 'r' in rdf_raw and 'g_r' in rdf_raw:
                                 # Alternative direct format
                                 rdf_data = rdf_raw
-                                log_lines.append(f"✓ {self.salt_data[salt_key]['label']}: Found RDF: {key}")
+                                log_lines.append(f"{self.salt_data[salt_key]['label']}: Found RDF: {key}")
                                 break
                             else:
-                                log_lines.append(f"⚠ {self.salt_data[salt_key]['label']}: Found {key} but unknown dict format. Keys: {list(rdf_raw.keys())}")
+                                log_lines.append(f"Warning: {self.salt_data[salt_key]['label']}: Found {key} but unknown dict format. Keys: {list(rdf_raw.keys())}")
                         elif isinstance(rdf_raw, np.ndarray):
                             # Fallback: plain array format
                             g_r = rdf_raw
@@ -484,13 +484,13 @@ class SaltComparison:
                             n_bins = len(g_r)
                             r = np.arange(n_bins) * bin_size + bin_size / 2
                             rdf_data = {'r': r, 'g_r': g_r}
-                            log_lines.append(f"✓ {self.salt_data[salt_key]['label']}: Found RDF: {key} (array format)")
+                            log_lines.append(f"{self.salt_data[salt_key]['label']}: Found RDF: {key} (array format)")
                             break
             
             if rdf_data is not None and isinstance(rdf_data, dict) and 'r' in rdf_data and 'g_r' in rdf_data:
                 comparison_data[salt_key] = rdf_data
             else:
-                log_lines.append(f"⚠ {self.salt_data[salt_key]['label']}: No RDF data found for {ion_type}")
+                log_lines.append(f"Warning: {self.salt_data[salt_key]['label']}: No RDF data found for {ion_type}")
         
         if not comparison_data:
             log_lines.append("")
@@ -1191,14 +1191,14 @@ class SaltComparison:
                             if isinstance(rdf_raw, dict):
                                 if 'bins' in rdf_raw and 'rdf' in rdf_raw:
                                     rdf_data = {'r': rdf_raw['bins'], 'g_r': rdf_raw['rdf']}
-                                    log_lines.append(f"✓ {self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found RDF: {key}")
+                                    log_lines.append(f"{self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found RDF: {key}")
                                     break
                                 elif 'r' in rdf_raw and 'g_r' in rdf_raw:
                                     rdf_data = rdf_raw
-                                    log_lines.append(f"✓ {self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found RDF: {key}")
+                                    log_lines.append(f"{self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found RDF: {key}")
                                     break
                                 else:
-                                    log_lines.append(f"⚠ {self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found {key} but unknown dict format. Keys: {list(rdf_raw.keys())}")
+                                    log_lines.append(f"Warning: {self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found {key} but unknown dict format. Keys: {list(rdf_raw.keys())}")
                             elif isinstance(rdf_raw, np.ndarray):
                                 g_r = rdf_raw
                                 bin_size = 0.1
@@ -1208,13 +1208,13 @@ class SaltComparison:
                                 n_bins = len(g_r)
                                 r = np.arange(n_bins) * bin_size + bin_size / 2
                                 rdf_data = {'r': r, 'g_r': g_r}
-                                log_lines.append(f"✓ {self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found RDF: {key} (array format)")
+                                log_lines.append(f"{self.salt_data[salt_key]['label']:<10} {conc_key:<10} Found RDF: {key} (array format)")
                                 break
                 
                 if rdf_data is not None and isinstance(rdf_data, dict) and 'r' in rdf_data and 'g_r' in rdf_data:
                     comparison_data[salt_key][conc_key] = rdf_data
                 else:
-                    log_lines.append(f"⚠ {self.salt_data[salt_key]['label']:<10} {conc_key:<10} No valid RDF data found (tried: {', '.join(possible_keys[:3])})")
+                    log_lines.append(f"Warning: {self.salt_data[salt_key]['label']:<10} {conc_key:<10} No valid RDF data found (tried: {', '.join(possible_keys[:3])})")
         
         if not comparison_data or all(len(v) == 0 for v in comparison_data.values()):
             log_lines.append("")
@@ -3013,7 +3013,7 @@ class SaltComparison:
                                             chloride_count_groups=None,
                                             bar_width=0.35, capsize=5,
                                             y_min=None, y_max=None,
-                                            shells=None):  # NEW PARAMETER for multiple shells
+                                            shells=None):  # For multiple shells
         '''
         Create histogram (bar chart) plots comparing coordination numbers across concentrations between salt pairs.
         Shows discrete concentration groups on x-axis with side-by-side bars for each salt.
@@ -3386,7 +3386,7 @@ class SaltComparison:
             n_groups = len(common_concentrations)
             x_pos = np.arange(n_groups)
             
-            # FIXED BAR POSITIONING: Group by shell, then by salt within each shell
+            # BAR POSITIONING: Group by shell, then by salt within each shell
             # Total bars per concentration group: n_shells × 2_salts
             total_bars_per_group = n_shells * 2  
             
@@ -3436,7 +3436,7 @@ class SaltComparison:
                 salt2_cn_means = np.array(salt2_cn_means)
                 salt2_cn_stds = np.array(salt2_cn_stds)
                 
-                # FIXED: Calculate x positions for this shell's bars
+                # Calculate x positions for this shell's bars
                 # Total width available for all shells
                 total_shell_width = bar_width  # Use 100% - NO GAPS between shell groups
 
@@ -3710,7 +3710,7 @@ class SaltComparison:
             conc_data = self.loaded_data[salt_key][concentration]
             comparison_data[salt_key] = {}
             
-            # FIXED: Look for shell coordination probabilities data (from Solute speciation)
+            # Look for shell coordination probabilities data (from Solute speciation)
             env_probs = None
             
             # Method 1: Direct shell probabilities by ion type
@@ -3771,7 +3771,7 @@ class SaltComparison:
                                             env_probs = {}
                                             
                                             for env_name, env_data in coord_envs.items():
-                                                # FIXED: Handle different data types
+                                                # Handle different data types
                                                 if isinstance(env_data, dict):
                                                     # env_data is a dictionary
                                                     if 'probability' in env_data:
@@ -3970,9 +3970,9 @@ class SaltComparison:
             print(f"  {salt2_label}: Total = {sum(salt2_probs):.1f}% (should be ~100%)")
             
             if abs(sum(salt1_probs) - 100) > 5:
-                print(f"  ⚠️  WARNING: {salt1_label} probabilities don't sum to 100%")
+                print(f"  WARNING: {salt1_label} probabilities don't sum to 100%")
             if abs(sum(salt2_probs) - 100) > 5:
-                print(f"  ⚠️  WARNING: {salt2_label} probabilities don't sum to 100%")
+                print(f"  WARNING: {salt2_label} probabilities don't sum to 100%")
         
         # Save log
         if save_log:
@@ -3987,7 +3987,7 @@ class SaltComparison:
                                     concentrations=None,
                                     plot_type='line',  # 'line' or 'histogram'
                                     x_axis_type='concentration',  # 'concentration' or 'chloride_count'
-                                    chloride_count_groups=None,  # NEW: Custom chloride mapping
+                                    chloride_count_groups=None,  # Custom chloride mapping
                                     save_plot=True, save_log=True,
                                     xlabel_fontsize=12, ylabel_fontsize=12,
                                     title_fontsize=14, legend_fontsize=10,
@@ -4450,7 +4450,7 @@ class SaltComparison:
     #         regions_to_analyze = [shell]
     #         multi_region = False
         
-    #     # FIXED: Define consistent ion pairing colors
+    #     # Define consistent ion pairing colors
     #     if residence_type == 'ion_pairing':
     #         # Use correct ion pairing colors to match coordination analysis
     #         pairing_colors = {
@@ -4824,7 +4824,7 @@ class SaltComparison:
     #             salt1_base_color = self.salt_data[salt1_key].get('color', 'blue')
     #             salt2_base_color = self.salt_data[salt2_key].get('color', 'red')
                 
-    #             # FIXED: Use appropriate colors based on residence type
+    #             # Use appropriate colors based on residence type
     #             if residence_type == 'ion_pairing':
     #                 # Use fixed pairing colors for each region, distinguish salts by line style
     #                 salt1_region_colors = [pairing_colors.get(region, '#1f77b4') for region in regions_to_analyze]
@@ -4904,7 +4904,7 @@ class SaltComparison:
     #                 salt1_color = salt1_region_colors[region_idx]
     #                 salt2_color = salt2_region_colors[region_idx]
                     
-    #                 # FIXED: Create labels for legend with proper formatting
+    #                 # Create labels for legend with proper formatting
     #                 if residence_type == 'ion_pairing':
     #                     # Keep ion pairing regions in FULL CAPITALS
     #                     salt1_label_text = f"{salt1_label} {region_name}"
@@ -4914,7 +4914,7 @@ class SaltComparison:
     #                     salt1_label_text = f"{salt1_label} {region_name.replace('_', ' ').title()}"
     #                     salt2_label_text = f"{salt2_label} {region_name.replace('_', ' ').title()}"
                     
-    #                 # FIXED: Plot lines with distinct markers and line styles
+    #                 # Plot lines with distinct markers and line styles
     #                 if len(salt1_x_values) > 0:
     #                     ax.errorbar(salt1_x_values, salt1_res_means, yerr=salt1_res_stds,
     #                             marker='o', markersize=6, capsize=capsize, linewidth=2,
@@ -4998,7 +4998,7 @@ class SaltComparison:
     #             salt1_base_color = self.salt_data[salt1_key].get('color', 'blue')
     #             salt2_base_color = self.salt_data[salt2_key].get('color', 'red')
                 
-    #             # FIXED: Use appropriate colors based on residence type
+    #             # Use appropriate colors based on residence type
     #             if residence_type == 'ion_pairing':
     #                 # Use fixed pairing colors for each region
     #                 salt1_region_colors = [pairing_colors.get(region, '#1f77b4') for region in regions_to_analyze]
@@ -5125,7 +5125,7 @@ class SaltComparison:
     #                 salt1_color = salt1_region_colors[region_idx]
     #                 salt2_color = salt2_region_colors[region_idx]
                     
-    #                 # FIXED: Create labels for legend with proper formatting
+    #                 # Create labels for legend with proper formatting
     #                 if residence_type == 'ion_pairing':
     #                     # Keep ion pairing regions in FULL CAPITALS
     #                     salt1_label_text = f"{salt1_label} {region_name}"
@@ -5140,7 +5140,7 @@ class SaltComparison:
     #                 mask2 = salt2_res_means > 0
                     
     #                 if np.any(mask1):
-    #                     # FIXED: Salt 1 - solid bars, no hatching
+    #                     # Salt 1 - solid bars, no hatching
     #                     bars1 = ax.bar(x1[mask1], salt1_res_means[mask1], salt_bar_width, alpha=alpha, 
     #                                 color=salt1_color, label=salt1_label_text,
     #                                 edgecolor='black', linewidth=0.5)
@@ -5151,7 +5151,7 @@ class SaltComparison:
     #                             elinewidth=1.5, alpha=0.8)
                     
     #                 if np.any(mask2):
-    #                     # FIXED: Salt 2 - hatched bars for distinction
+    #                     # Salt 2 - hatched bars for distinction
     #                     bars2 = ax.bar(x2[mask2], salt2_res_means[mask2], salt_bar_width, alpha=alpha, 
     #                                 color=salt2_color, label=salt2_label_text,
     #                                 hatch='///', edgecolor='black', linewidth=0.5)  # Hatching for salt 2
@@ -5431,7 +5431,7 @@ class SaltComparison:
             chloride_count = conc_value * chloride_multiplier * 100  # Scale to reasonable numbers
             return chloride_count
         
-        # FIXED: Function to get region colors based on residence type
+        # Function to get region colors based on residence type
         def get_region_colors_for_residence_type(salt_base_color, regions, residence_type):
             '''
             Get region colors based on residence type.
@@ -5632,7 +5632,7 @@ class SaltComparison:
                 salt1_base_color = self.salt_data[salt1_key].get('color', 'blue')
                 salt2_base_color = self.salt_data[salt2_key].get('color', 'red')
                 
-                # FIXED: Use the correct color function
+                # Use the correct color function
                 salt1_region_colors = get_region_colors_for_residence_type(salt1_base_color, regions_to_analyze, residence_type)
                 salt2_region_colors = get_region_colors_for_residence_type(salt2_base_color, regions_to_analyze, residence_type)
                 
@@ -5705,7 +5705,7 @@ class SaltComparison:
                     salt1_color = salt1_region_colors[region_idx]
                     salt2_color = salt2_region_colors[region_idx]
                     
-                    # FIXED: Create labels for legend with proper formatting
+                    # Create labels for legend with proper formatting
                     if residence_type == 'ion_pairing':
                         # Keep ion pairing regions in FULL CAPITALS
                         salt1_label_text = f"{salt1_label} {region_name}"
@@ -5715,7 +5715,7 @@ class SaltComparison:
                         salt1_label_text = f"{salt1_label} {region_name.replace('_', ' ').title()}"
                         salt2_label_text = f"{salt2_label} {region_name.replace('_', ' ').title()}"
                     
-                    # FIXED: Plot lines with distinct markers and line styles
+                    # Plot lines with distinct markers and line styles
                     if len(salt1_x_values) > 0:
                         ax.errorbar(salt1_x_values, salt1_res_means, yerr=salt1_res_stds,
                                 marker='o', markersize=6, capsize=capsize, linewidth=2,
@@ -5799,7 +5799,7 @@ class SaltComparison:
                 salt1_base_color = self.salt_data[salt1_key].get('color', 'blue')
                 salt2_base_color = self.salt_data[salt2_key].get('color', 'red')
                 
-                # FIXED: Use the correct color function
+                # Use the correct color function
                 salt1_region_colors = get_region_colors_for_residence_type(salt1_base_color, regions_to_analyze, residence_type)
                 salt2_region_colors = get_region_colors_for_residence_type(salt2_base_color, regions_to_analyze, residence_type)
                 
@@ -5919,7 +5919,7 @@ class SaltComparison:
                     salt1_color = salt1_region_colors[region_idx]
                     salt2_color = salt2_region_colors[region_idx]
                     
-                    # FIXED: Create labels for legend with proper formatting
+                    # Create labels for legend with proper formatting
                     if residence_type == 'ion_pairing':
                         # Keep ion pairing regions in FULL CAPITALS
                         salt1_label_text = f"{salt1_label} {region_name}"
@@ -5934,7 +5934,7 @@ class SaltComparison:
                     mask2 = salt2_res_means > 0
                     
                     if np.any(mask1):
-                        # FIXED: Salt 1 - solid bars, no hatching
+                        # Salt 1 - solid bars, no hatching
                         bars1 = ax.bar(x1[mask1], salt1_res_means[mask1], salt_bar_width, alpha=alpha, 
                                     color=salt1_color, label=salt1_label_text,
                                     edgecolor='black', linewidth=0.5)
@@ -5945,7 +5945,7 @@ class SaltComparison:
                                 elinewidth=1.5, alpha=0.8)
                     
                     if np.any(mask2):
-                        # FIXED: Salt 2 - hatched bars for distinction
+                        # Salt 2 - hatched bars for distinction
                         bars2 = ax.bar(x2[mask2], salt2_res_means[mask2], salt_bar_width, alpha=alpha, 
                                     color=salt2_color, label=salt2_label_text,
                                     hatch='///', edgecolor='black', linewidth=0.5)  # Hatching for salt 2
@@ -6054,7 +6054,7 @@ class SaltComparison:
                                                     title_fontsize=14, label_fontsize=12,
                                                     legend_fontsize=10, tick_fontsize=10,
                                                     bar_width=0.35, group_spacing=1.0,
-                                                    min_probability_threshold=0.5):  # NEW PARAMETER
+                                                    min_probability_threshold=0.5):
         '''
         Compare shell coordination probabilities across different salts at a specific concentration.
         Shows coordination environments (shell types like "0-6", "1-5", etc.) on x-axis with probability on y-axis.
@@ -6113,7 +6113,7 @@ class SaltComparison:
         log_lines.append(f"Ion Type: {ion_type}")
         log_lines.append(f"Shell: {shell}")
         log_lines.append(f"Concentration: {concentration}")
-        log_lines.append(f"Minimum Probability Threshold: {min_probability_threshold}%")  # NEW LOG LINE
+        log_lines.append(f"Minimum Probability Threshold: {min_probability_threshold}%")
         log_lines.append("")
         
         # Determine salt pairs if not provided
@@ -6206,7 +6206,7 @@ class SaltComparison:
                             if 'coordination_environments' in shell_data:
                                 coord_envs = shell_data['coordination_environments']
                                 
-                                # FIXED: These are raw counts, not probabilities
+                                # These are raw counts, not probabilities
                                 # First, calculate total count
                                 total_count = sum(coord_envs.values())
                                 
@@ -6238,7 +6238,7 @@ class SaltComparison:
                                 shell_type = row['shell']
                                 fraction = row['fraction']
                                 
-                                # FIXED: Check if fraction is already a percentage
+                                # Check if fraction is already a percentage
                                 if fraction > 1:
                                     # Already a percentage
                                     probability = fraction
@@ -6265,7 +6265,7 @@ class SaltComparison:
                             # Extract environment probabilities
                             for env_name, prob in shell_data.items():
                                 if isinstance(prob, (int, float)):
-                                    # FIXED: Check if probability is already a percentage
+                                    # Check if probability is already a percentage
                                     if prob > 1:
                                         env_probs[env_name] = prob
                                     else:
@@ -6274,7 +6274,7 @@ class SaltComparison:
             
             # Store the data if found
             if env_probs:
-                # NEW: Apply threshold filtering and log all data
+                # Apply threshold filtering and log all data
                 salt_label = self.salt_data[salt_key]['label']
                 filtered_env_probs = {}
                 
@@ -6302,7 +6302,7 @@ class SaltComparison:
         
         log_lines.append("")
         
-        # NEW: Add filtered data summary
+        # Add filtered data summary
         log_lines.append("FILTERED COORDINATION ENVIRONMENT DATA")
         log_lines.append("-"*80)
         log_lines.append(f"{'Salt':<20} {'Environment':<15} {'Probability (%)':<15}")
@@ -6323,7 +6323,7 @@ class SaltComparison:
             print("ERROR: Need at least 2 salts with valid coordination environment data")
             print(f"Available data: {[self.salt_data[k]['label'] for k in valid_salts]}")
             
-            # NEW: Suggest lowering threshold if no data passes
+            # Suggest lowering threshold if no data passes
             if min_probability_threshold > 0:
                 print(f"SUGGESTION: Try lowering min_probability_threshold from {min_probability_threshold}% to include more environments")
             
@@ -6414,7 +6414,7 @@ class SaltComparison:
             ax.set_xlabel('Shell Type (Coordination Environment)', fontsize=label_fontsize)
             ax.set_ylabel('Probability (%)', fontsize=label_fontsize)
             
-            # NEW: Include threshold in title
+            # Include threshold in title
             title_text = f'{ion_type} Shell Coordination Environments ({shell})\n'
             title_text += f'{salt1_label} vs {salt2_label} at {concentration}'
             if min_probability_threshold > 0:
@@ -6454,7 +6454,7 @@ class SaltComparison:
             
             # Save plot
             if save_plots:
-                # NEW: Include threshold in filename
+                # Include threshold in filename
                 threshold_suffix = f'_thresh{min_probability_threshold}p' if min_probability_threshold > 0 else ''
                 filename = f'shell_coord_env_comparison_{ion_type}_{shell}_{salt1_key}_vs_{salt2_key}_{concentration.replace(".", "p")}{threshold_suffix}.png'
                 plt.savefig(filename, dpi=300, bbox_inches='tight', facecolor='white')
@@ -6468,7 +6468,7 @@ class SaltComparison:
             print(f"  {salt1_label}: Total = {sum(salt1_probs):.1f}% (filtered environments only)")
             print(f"  {salt2_label}: Total = {sum(salt2_probs):.1f}% (filtered environments only)")
             
-            # NEW: Calculate and show percentage of total probability retained
+            # Calculate and show percentage of total probability retained
             # Get original totals before filtering
             orig_salt1_total = sum(env_probs.get(env, 0) for env in comparison_data[salt1_key].keys()) if salt1_key in comparison_data else 0
             orig_salt2_total = sum(env_probs.get(env, 0) for env in comparison_data[salt2_key].keys()) if salt2_key in comparison_data else 0
@@ -6486,12 +6486,12 @@ class SaltComparison:
                 (orig_salt1_total > 0 and (sum(salt1_probs) / orig_salt1_total) < 0.8) or
                 (orig_salt2_total > 0 and (sum(salt2_probs) / orig_salt2_total) < 0.8)
             ):
-                print(f"  ⚠️  WARNING: High threshold ({min_probability_threshold}%) removed significant probability mass")
+                print(f"  WARNING: High threshold ({min_probability_threshold}%) removed significant probability mass")
                 print(f"     Consider lowering threshold to retain more coordination environments")
         
         # Save log
         if save_log:
-            # NEW: Include threshold in log filename
+            # Include threshold in log filename
             threshold_suffix = f'_thresh{min_probability_threshold}p' if min_probability_threshold > 0 else ''
             log_filename = f'shell_coord_env_comparison_{ion_type}_{shell}_{concentration.replace(".", "p")}{threshold_suffix}.log'
             with open(log_filename, 'w') as f:
@@ -6937,7 +6937,7 @@ class SaltComparison:
     #         conc_data = self.loaded_data[salt_key][concentration]
     #         comparison_data[salt_key] = {}
             
-    #         # FIXED: Method 1: Look for ion_pairing_probabilities_by_coordination
+    #         # Method 1: Look for ion_pairing_probabilities_by_coordination
     #         if 'ion_pairing_probabilities_by_coordination' in conc_data:
     #             pairing_coord_data = conc_data['ion_pairing_probabilities_by_coordination']
                 
@@ -6946,7 +6946,7 @@ class SaltComparison:
     #                 if ion_variant in pairing_coord_data:
     #                     ion_data = pairing_coord_data[ion_variant]
                         
-    #                     # FIXED: Direct extraction from the actual data structure
+    #                     # Direct extraction from the actual data structure
     #                     if isinstance(ion_data, dict):
     #                         processed_data = {}
                             
@@ -6959,7 +6959,7 @@ class SaltComparison:
     #                                 if cn_number < min_coordination_threshold:
     #                                     continue
                                     
-    #                                 # NEW: Apply max coordination threshold
+    #                                 # Apply max coordination threshold
     #                                 if max_coordination_threshold is not None and cn_number > max_coordination_threshold:
     #                                     continue
                                     
@@ -6989,7 +6989,7 @@ class SaltComparison:
     #                                         }
                             
     #                         if processed_data:
-    #                             # FIXED: Store directly in comparison_data
+    #                             # Store directly in comparison_data
     #                             salt_label = self.salt_data[salt_key]['label']
                                 
     #                             for cn_number, data in processed_data.items():
@@ -7074,7 +7074,7 @@ class SaltComparison:
     #         pairing_colors = dict(zip(pair_types, colors))
             
     #         if plot_type == 'stacked_bar':
-    #             # FIXED: Single figure with side-by-side stacked bars for both salts
+    #             # Single figure with side-by-side stacked bars for both salts
     #             fig, ax = plt.subplots(figsize=figsize, facecolor='white')
                 
     #             # Get data for both salts
@@ -7169,7 +7169,7 @@ class SaltComparison:
     #             ax.set_ylim(0, 100)
     #             ax.grid(True, alpha=0.3, linestyle='--', linewidth=0.5, axis='y')
                 
-    #             # FIXED: Better legend organization - group by pairing state
+    #             # Better legend organization - group by pairing state
     #             from matplotlib.patches import Patch
     #             from matplotlib.lines import Line2D
                 
@@ -7195,14 +7195,14 @@ class SaltComparison:
     #             plt.tight_layout()
             
     #         elif plot_type == 'grouped_bar':
-    #             # FIXED: Grouped bar chart with NO OVERLAPPING bars
+    #             # Grouped bar chart with NO OVERLAPPING bars
     #             fig, ax = plt.subplots(figsize=figsize, facecolor='white')
                 
     #             # Prepare grouped bar data
     #             pairing_states = ['CIP', 'SIP', 'DSIP', 'FI']
     #             x = np.arange(len(sorted_cn))
                 
-    #             # FIXED: Calculate proper bar width and spacing to avoid overlap
+    #             # Calculate proper bar width and spacing to avoid overlap
     #             n_salts = 2  # Number of salts being compared
     #             n_pairing_states = len(pairing_states)
     #             total_bars_per_cn = n_salts * n_pairing_states  # 2 salts × 4 pairing states = 8 bars per CN
@@ -7220,7 +7220,7 @@ class SaltComparison:
     #                     salt1_values.append(comparison_data[salt1_key].get(cn, {}).get(pairing_state, 0))
     #                     salt2_values.append(comparison_data[salt2_key].get(cn, {}).get(pairing_state, 0))
                     
-    #                 # FIXED: Calculate x positions to avoid overlap
+    #                 # Calculate x positions to avoid overlap
     #                 # Each pairing state gets 2 bars (one for each salt) side by side
     #                 bar_group_start = -0.4 + ps_idx * (2 * individual_bar_width + spacing * 2)
                     
@@ -7252,7 +7252,7 @@ class SaltComparison:
     #             plt.tight_layout()
             
     #         elif plot_type == 'heatmap':
-    #             # FIXED: Heatmap showing coordination vs pairing probabilities with 'Blues' colormap
+    #             # Heatmap showing coordination vs pairing probabilities with 'Blues' colormap
     #             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(figsize[0] + 4, figsize[1]), 
     #                                         facecolor='white')
                 
@@ -7270,7 +7270,7 @@ class SaltComparison:
     #                         for ps_idx, pairing_state in enumerate(pairing_states):
     #                             heatmap_data[cn_idx, ps_idx] = salt_data[cn][pairing_state]
                     
-    #                 # FIXED: Create heatmap with 'Blues' colormap like in EquilibriumAnalysisOptimized
+    #                 # Create heatmap with 'Blues' colormap like in EquilibriumAnalysisOptimized
     #                 im = ax.imshow(heatmap_data, cmap='Blues', aspect='auto', 
     #                             vmin=0, vmax=100, interpolation='nearest')
                     
@@ -7388,7 +7388,7 @@ class SaltComparison:
                                                                 max_y_axis=None,              # Manual max y-axis limit
                                                                 manual_break_point=None,     # Manual break point
                                                                 manual_top_start=None,       # Manual top start
-                                                                manual_break_ratio=None):    # NEW: Manual break ratio override
+                                                                manual_break_ratio=None):    # Manual break ratio override
         '''
         Compare ion pairing probabilities by coordination number across different salts.
         Shows how coordination state affects pairing behavior for different salt environments.
@@ -7629,13 +7629,13 @@ class SaltComparison:
             print(f"Available data: {[self.salt_data[k]['label'] for k in valid_salts]}")
             return comparison_data
         
-        # ENHANCED Helper function to analyze bar heights and determine if broken axis is needed
+        # Helper function to analyze bar heights and determine if broken axis is needed
         def analyze_bar_heights(bar_heights, debug=True):
             '''
             Analyze bar heights to determine if broken axis should be applied.
             ENHANCED: Now handles manual override parameters.
             '''
-            # FIXED: Manual override takes precedence
+            # Manual override takes precedence
             if manual_break_point is not None:
                 if manual_top_start is not None:
                     break_point = manual_break_point
@@ -7703,7 +7703,7 @@ class SaltComparison:
                 should_break = (relative_gap >= broken_axis_threshold and largest_gap >= broken_axis_min_gap)
                 
                 if should_break:
-                    # FIXED: Use manual_break_point if provided
+                    # Use manual_break_point if provided
                     if manual_break_point is not None:
                         break_point = manual_break_point
                         # Calculate top_start relative to manual break point
@@ -7751,7 +7751,7 @@ class SaltComparison:
             '''Create broken axis subplot configuration with automatic or manual height ratios'''
             print(f"Creating broken axis subplots: break_point={break_point:.1f}, top_start={top_start:.1f}")
             
-            # ENHANCED: Calculate height ratios based on actual data ranges or use manual override
+            # Calculate height ratios based on actual data ranges or use manual override
             if manual_break_ratio is not None:
                 # Manual override
                 bottom_ratio = manual_break_ratio
@@ -8618,13 +8618,13 @@ class SaltComparison:
             # was added to __init__ still work)
             _mem = self._loaded_caches
             if not force_rerun and folder in _mem:
-                print(f"    ✓ INSTANT: Loading from MEMORY cache")
+                print(f"    INSTANT: Loading from MEMORY cache")
                 sys.stdout.flush()
                 return _mem[folder]
 
             p = Path(folder) / cache_filename
             if not p.exists():
-                print(f"    ⚠ Cache not found: {p}")
+                print(f"    Warning: Cache not found: {p}")
                 sys.stdout.flush()
                 return None
             
@@ -8714,7 +8714,7 @@ class SaltComparison:
                     _mem[folder] = data
                 return data
             except Exception as e:
-                print(f"\n    ✗ Failed to load cache: {e}")
+                print(f"\n    Failed to load cache: {e}")
                 sys.stdout.flush()
                 return None
 
@@ -8862,7 +8862,7 @@ class SaltComparison:
                 else:
                     actual_conc = concentration
                 if actual_conc not in salt_info['concentrations']:
-                    print(f"  ⚠  '{sk}' has no concentration '{actual_conc}', skipping.")
+                    print(f"  Warning: '{sk}' has no concentration '{actual_conc}', skipping.")
                     continue
                 conc_info = salt_info['concentrations'][actual_conc]
                 folder = conc_info['folder']
@@ -8881,7 +8881,7 @@ class SaltComparison:
             print("No data loaded. Check folder paths and cache filenames.")
             return {}
 
-        print(f"\n✓ Loaded {len(datasets)} datasets")
+        print(f"\nLoaded {len(datasets)} datasets")
         print(f"  Memory cache now contains {len(self._loaded_caches)} folders")
         sys.stdout.flush()
 
@@ -9348,7 +9348,7 @@ class SaltComparison:
                 fname = (f"z_density_comparison_{_conc_str}_"
                          f"{'_'.join(ion_types)}_by_salt.png")
             plt.savefig(fname, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved: {fname}")
+            print(f"Saved: {fname}")
 
         plt.show()
 
@@ -9485,7 +9485,7 @@ class SaltComparison:
                         _cstr_s = concentration.replace('/', '_').replace(' ', '').replace('.', 'p')
                         _fname_s = f"z_density_comparison_{_cstr_s}_{_solo_ion}_by_salt.png"
                     plt.savefig(_fname_s, dpi=dpi, bbox_inches='tight')
-                    print(f"✓ Saved: {_fname_s}")
+                    print(f"Saved: {_fname_s}")
 
                 plt.show()
 
@@ -9661,12 +9661,12 @@ class SaltComparison:
             cache_key = f"{folder}|{cache_filename}"
             _mem = self._loaded_caches
             if not force_rerun and cache_key in _mem:
-                print(f"    ✓ INSTANT: from memory cache")
+                print(f"    INSTANT: from memory cache")
                 sys.stdout.flush()
                 return _mem[cache_key]
             p = Path(folder) / cache_filename
             if not p.exists():
-                print(f"    ⚠ Cache not found: {p}")
+                print(f"    Warning: Cache not found: {p}")
                 sys.stdout.flush()
                 return None
             print(f"    ⟳ Loading: {p.name}...", end='', flush=True)
@@ -9680,7 +9680,7 @@ class SaltComparison:
                     _mem[cache_key] = data
                 return data
             except Exception as e:
-                print(f"\n    ✗ Failed to load cache: {e}")
+                print(f"\n    Failed to load cache: {e}")
                 sys.stdout.flush()
                 return None
 
@@ -9730,7 +9730,7 @@ class SaltComparison:
                 if rdf_cache is None:
                     continue
                 if rdf_pair not in rdf_cache:
-                    print(f"    ⚠ '{rdf_pair}' not in cache keys: {list(rdf_cache.keys())}, skipping.")
+                    print(f"    Warning: '{rdf_pair}' not in cache keys: {list(rdf_cache.keys())}, skipping.")
                     continue
                 datasets.append({'label': label, 'color': colors[i], 'rdf': rdf_cache[rdf_pair]})
 
@@ -9746,7 +9746,7 @@ class SaltComparison:
                 salt_info = self.salt_data[sk]
                 actual_conc = (concentration_map or {}).get(sk, concentration)
                 if actual_conc not in salt_info['concentrations']:
-                    print(f"  ⚠ '{sk}' has no concentration '{actual_conc}', skipping.")
+                    print(f"  Warning: '{sk}' has no concentration '{actual_conc}', skipping.")
                     continue
                 conc_info = salt_info['concentrations'][actual_conc]
                 folder = conc_info['folder']
@@ -9758,7 +9758,7 @@ class SaltComparison:
                 if rdf_cache is None:
                     continue
                 if rdf_pair not in rdf_cache:
-                    print(f"    ⚠ '{rdf_pair}' not in cache keys: {list(rdf_cache.keys())}, skipping.")
+                    print(f"    Warning: '{rdf_pair}' not in cache keys: {list(rdf_cache.keys())}, skipping.")
                     continue
                 datasets.append({'label': label, 'color': color, 'rdf': rdf_cache[rdf_pair]})
 
@@ -9839,7 +9839,7 @@ class SaltComparison:
                 conc_str = concentration.replace('.', 'p').replace('/', '_')
                 fname = f"rdf_bulk_{pair_str}_{conc_str}_by_salt.png"
             plt.savefig(fname, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved: {fname}")
+            print(f"Saved: {fname}")
 
         plt.show()
         return plot_data
@@ -10039,13 +10039,13 @@ class SaltComparison:
             cache_key = f"{folder}|organic_npz"
             _mem = self._loaded_caches
             if not force_rerun and cache_key in _mem:
-                print(f"    ✓ INSTANT: from memory cache")
+                print(f"    INSTANT: from memory cache")
                 sys.stdout.flush()
                 return _mem[cache_key]
 
             npz_list = glob.glob(os.path.join(folder, 'rdf_cache_*.npz'))
             if not npz_list:
-                print(f"    ⚠ No rdf_cache_*.npz in: {folder}")
+                print(f"    Warning: No rdf_cache_*.npz in: {folder}")
                 sys.stdout.flush()
                 return {}
 
@@ -10132,7 +10132,7 @@ class SaltComparison:
                 if not cache:
                     continue
                 if rdf_pair not in cache:
-                    print(f"    ⚠ '{rdf_pair}' not found; available: {sorted(cache.keys())}")
+                    print(f"    Warning: '{rdf_pair}' not found; available: {sorted(cache.keys())}")
                     continue
                 datasets.append({'label': label, 'color': colors[i], 'rdf': cache[rdf_pair]})
 
@@ -10148,7 +10148,7 @@ class SaltComparison:
                 salt_info   = self.salt_data[sk]
                 actual_conc = (concentration_map or {}).get(sk, concentration)
                 if actual_conc not in salt_info['concentrations']:
-                    print(f"  ⚠ '{sk}' has no concentration '{actual_conc}', skipping.")
+                    print(f"  Warning: '{sk}' has no concentration '{actual_conc}', skipping.")
                     continue
                 conc_info = salt_info['concentrations'][actual_conc]
                 folder    = conc_info['folder']
@@ -10160,7 +10160,7 @@ class SaltComparison:
                 if not cache:
                     continue
                 if rdf_pair not in cache:
-                    print(f"    ⚠ '{rdf_pair}' not found; available: {sorted(cache.keys())}")
+                    print(f"    Warning: '{rdf_pair}' not found; available: {sorted(cache.keys())}")
                     continue
                 datasets.append({'label': label, 'color': color, 'rdf': cache[rdf_pair]})
 
@@ -10258,7 +10258,7 @@ class SaltComparison:
                 conc_str = concentration.replace('.', 'p').replace('/', '_')
                 fname = f"rdf_organic_{pair_str}_{conc_str}_by_salt.png"
             plt.savefig(fname, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved: {fname}")
+            print(f"Saved: {fname}")
 
         plt.show()
         return plot_data
@@ -10412,7 +10412,7 @@ class SaltComparison:
                 ion = pair.rsplit('-', 1)[-1]
                 salt_key = salt_for_ion.get(ion)
                 if salt_key is None:
-                    print(f"  ⚠ No salt mapped for ion '{ion}' (pair={pair}), skipping.")
+                    print(f"  Warning: No salt mapped for ion '{ion}' (pair={pair}), skipping.")
                     continue
 
                 # Resolve concentration key for this salt
@@ -10422,13 +10422,13 @@ class SaltComparison:
 
                 salt_concs = self.salt_data[salt_key]['concentrations']
                 if actual_conc not in salt_concs:
-                    print(f"  ⚠ {salt_key} has no conc '{actual_conc}', skipping {pair}.")
+                    print(f"  Warning: {salt_key} has no conc '{actual_conc}', skipping {pair}.")
                     continue
 
                 folder = salt_concs[actual_conc]['folder']
                 cache  = self._load_organic_cache_for_folder(folder, force_rerun, save_cache)
                 if pair not in cache:
-                    print(f"  ⚠ '{pair}' not in cache for {salt_key}@{actual_conc}. "
+                    print(f"  Warning: '{pair}' not in cache for {salt_key}@{actual_conc}. "
                           f"Available: {sorted(cache.keys())}")
                     continue
 
@@ -10446,7 +10446,7 @@ class SaltComparison:
 
             if plotted == 0:
                 plt.close(fig)
-                print(f"  ⚠ No data for conc={conc}, skipping figure.")
+                print(f"  Warning: No data for conc={conc}, skipping figure.")
                 continue
 
             if xlim:
@@ -10472,7 +10472,7 @@ class SaltComparison:
                 conc_str = conc.replace('.', 'p').replace('/', '_')
                 fname = f"{filename_prefix}_{conc_str}.png"
                 plt.savefig(fname, dpi=dpi, bbox_inches='tight')
-                print(f"✓ Saved: {fname}")
+                print(f"Saved: {fname}")
 
             plt.show()
 
@@ -10567,7 +10567,7 @@ class SaltComparison:
 
                 salt_concs = self.salt_data[salt_key]['concentrations']
                 if actual_conc not in salt_concs:
-                    print(f"  ⚠ {salt_key} has no conc '{actual_conc}', skipping {pair}.")
+                    print(f"  Warning: {salt_key} has no conc '{actual_conc}', skipping {pair}.")
                     continue
 
                 folder = salt_concs[actual_conc]['folder']
@@ -10661,7 +10661,7 @@ class SaltComparison:
 
         if save_plot:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved: {filename}")
+            print(f"Saved: {filename}")
 
         plt.show()
 
@@ -10762,7 +10762,7 @@ class SaltComparison:
 
                 salt_concs = self.salt_data[salt_key]['concentrations']
                 if actual_conc not in salt_concs:
-                    print(f"  ⚠ {salt_key} has no conc '{actual_conc}', skipping {pair}.")
+                    print(f"  Warning: {salt_key} has no conc '{actual_conc}', skipping {pair}.")
                     continue
 
                 folder = salt_concs[actual_conc]['folder']
@@ -10811,7 +10811,7 @@ class SaltComparison:
 
         if save_plot:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved: {filename}")
+            print(f"Saved: {filename}")
 
         plt.show()
 
@@ -11052,7 +11052,7 @@ class SaltComparison:
                         continue
                     
                     if salt_key not in self.loaded_rdf_caches or conc_key not in self.loaded_rdf_caches[salt_key]:
-                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Not in RDF cache")
+                        log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} Not in RDF cache")
                         continue
                     
                     rdf_cache = self.loaded_rdf_caches[salt_key][conc_key]
@@ -11089,12 +11089,12 @@ class SaltComparison:
                                 }
                                 
                                 boundary_info = " (with boundaries)" if shell_boundaries else ""
-                                log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Using cached {rdf_key}{boundary_info}")
+                                log_lines.append(f"{salt_label:<10} {conc_key:<10} Using cached {rdf_key}{boundary_info}")
                                 rdf_found = True
                                 break
                     
                     if not rdf_found:
-                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF not found in cache (tried: {', '.join(possible_keys)})")
+                        log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} RDF not found in cache (tried: {', '.join(possible_keys)})")
         
         # ─────────────────────────────────────────────────────────────────────
         # Priority 2: Use data already loaded via load_all_salts()
@@ -11116,14 +11116,14 @@ class SaltComparison:
                         continue
                     
                     if salt_key not in self.loaded_data or conc_key not in self.loaded_data[salt_key]:
-                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Not in loaded data")
+                        log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} Not in loaded data")
                         continue
                     
                     conc_data = self.loaded_data[salt_key][conc_key]
                     
                     # Extract RDF for this ion-water pair
                     if 'rdfs' not in conc_data:
-                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} No 'rdfs' key in data")
+                        log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} No 'rdfs' key in data")
                         continue
                     
                     rdfs_dict = conc_data['rdfs']
@@ -11174,12 +11174,12 @@ class SaltComparison:
                                     'rdf_g_r': g_r,
                                     'data': shell_boundaries
                                 }
-                                log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Loaded RDF: {rdf_key}")
+                                log_lines.append(f"{salt_label:<10} {conc_key:<10} Loaded RDF: {rdf_key}")
                                 rdf_found = True
                                 break
                     
                     if not rdf_found:
-                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Ion-water RDF not found (tried: {', '.join(possible_keys)})")
+                        log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} Ion-water RDF not found (tried: {', '.join(possible_keys)})")
         
         else:
             # ─────────────────────────────────────────────────────────────────
@@ -11200,7 +11200,7 @@ class SaltComparison:
                     filepath = folder / filename_pattern
                     
                     if not filepath.exists():
-                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} File not found: {filepath}")
+                        log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} File not found: {filepath}")
                         continue
                     
                     try:
@@ -11232,11 +11232,11 @@ class SaltComparison:
                                     g_r = ion_shells['rdf_g_r']
                                     if 'data' in ion_shells:
                                         shell_boundaries = ion_shells['data']
-                                    log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Loaded from shell cache")
+                                    log_lines.append(f"{salt_label:<10} {conc_key:<10} Loaded from shell cache")
                                 else:
-                                    log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Shell cache has no valid RDF arrays")
+                                    log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} Shell cache has no valid RDF arrays")
                             else:
-                                log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Ion '{ion_type}' not in shell cache")
+                                log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} Ion '{ion_type}' not in shell cache")
                         
                         # Format 2: RDF cache format with pair names as keys (e.g., 'K-w', 'Na-w')
                         else:
@@ -11259,12 +11259,12 @@ class SaltComparison:
                                         if 'bins' in rdf_entry and 'rdf' in rdf_entry:
                                             r = rdf_entry['bins']
                                             g_r = rdf_entry['rdf']
-                                            log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Loaded from RDF cache: {rdf_key}")
+                                            log_lines.append(f"{salt_label:<10} {conc_key:<10} Loaded from RDF cache: {rdf_key}")
                                             rdf_found = True
                                             break
                             
                             if not rdf_found:
-                                log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF not found (tried: {', '.join(possible_keys)})")
+                                log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} RDF not found (tried: {', '.join(possible_keys)})")
                                 log_lines.append(f"   Available keys: {list(data.keys())[:5]}")
                         
                         # Store if we found valid RDF data
@@ -11276,7 +11276,7 @@ class SaltComparison:
                             }
                     
                     except Exception as e:
-                        log_lines.append(f"✗ {salt_label:<10} {conc_key:<10} Error loading: {e}")
+                        log_lines.append(f"{salt_label:<10} {conc_key:<10} Error loading: {e}")
         
         # Check if we have any data
         if not shell_data or all(len(v) == 0 for v in shell_data.values()):
@@ -11525,11 +11525,11 @@ class SaltComparison:
                 
                 # Check if RDF data is valid
                 if r is None or g_r is None:
-                    log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF data is None, skipping")
+                    log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} RDF data is None, skipping")
                     continue
                 
                 if len(r) == 0 or len(g_r) == 0:
-                    log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF data is empty, skipping")
+                    log_lines.append(f"Warning: {salt_label:<10} {conc_key:<10} RDF data is empty, skipping")
                     continue
                 
                 # Filter to plot range
@@ -11710,15 +11710,15 @@ class SaltComparison:
             if output_filename is None:
                 output_filename = f"ion_solvation_shells_comparison_{ion_type}_{'_'.join(salts_to_compare)}.png"
             plt.savefig(output_filename, dpi=dpi, bbox_inches='tight')
-            log_lines.append(f"✓ Saved plot: {output_filename}")
-            print(f"✓ Saved plot: {output_filename}")
+            log_lines.append(f"Saved plot: {output_filename}")
+            print(f"Saved plot: {output_filename}")
         
         if save_log:
             log_filename = output_filename.replace('.png', '_log.txt') if output_filename else \
                           f"ion_solvation_shells_comparison_{ion_type}_log.txt"
             with open(log_filename, 'w') as f:
                 f.write('\n'.join(log_lines))
-            print(f"✓ Saved log: {log_filename}")
+            print(f"Saved log: {log_filename}")
         
         plt.show()
         
@@ -11832,7 +11832,7 @@ class SaltComparison:
             """Load cache from in-memory store or disk (with step10 fallback)."""
             mem = getattr(self, '_loaded_caches', {})
             if folder in mem:
-                print(f"  ✓ in-memory cache")
+                print(f"  in-memory cache")
                 return mem[folder]
             fallback = cache_filename.replace('_centered.pkl', '_step10_centered.pkl')
             candidates = [cache_filename] if fallback == cache_filename \
@@ -11847,7 +11847,7 @@ class SaltComparison:
                     with open(pkl, 'rb') as fh:
                         return _SafeUnpickler(fh).load()
                 except Exception as e:
-                    print(f"  ✗ failed: {e}  — trying next…")
+                    print(f"  failed: {e}  — trying next…")
             raise FileNotFoundError(f"No loadable cache in {folder}")
 
         # ── iterate concentrations ────────────────────────────────────────────
@@ -11888,7 +11888,7 @@ class SaltComparison:
                 pmf_res = stub.calculate_pmf_vs_z(
                     ion_types=_ion_types, **pmf_kwargs)
             except Exception as e:
-                print(f"  ⚠  Skipping {label}: {e}")
+                print(f"  Warning: Skipping {label}: {e}")
                 continue
             results[label] = {
                 'pmf'      : pmf_res,
@@ -11898,7 +11898,7 @@ class SaltComparison:
             }
 
         print(f"\n{'='*60}")
-        print(f"✅  PMF computed for {len(results)} concentrations of {salt_key}:")
+        print(f" PMF computed for {len(results)} concentrations of {salt_key}:")
         for lbl, v in results.items():
             print(f"    {lbl}  →  ions: {list(v['pmf'].keys())}")
         return results
@@ -14003,7 +14003,7 @@ class SaltComparison:
                 return self._loaded_dipole_caches[cache_key]
             p = Path(folder) / cache_filename
             if not p.exists():
-                print(f"    ⚠  Dipole cache not found: {p}")
+                print(f"    Warning: Dipole cache not found: {p}")
                 sys.stdout.flush()
                 return None
             try:
@@ -14017,7 +14017,7 @@ class SaltComparison:
                     (k for k in data if k.upper() == ion_type_up), None
                 )
                 if actual_key is None:
-                    print(f"    ⚠  ion_type '{ion_type_up}' not found in {p.name}. "
+                    print(f"    Warning: ion_type '{ion_type_up}' not found in {p.name}. "
                           f"Available keys: {list(data.keys())}")
                     sys.stdout.flush()
                     return None
@@ -14026,7 +14026,7 @@ class SaltComparison:
                     self._loaded_dipole_caches[cache_key] = result
                 return result
             except Exception as e:
-                print(f"    ✗  Failed to load {p}: {e}")
+                print(f"     Failed to load {p}: {e}")
                 sys.stdout.flush()
                 return None
 
@@ -14089,7 +14089,7 @@ class SaltComparison:
                 else:
                     actual_conc = concentration
                 if actual_conc not in salt_info['concentrations']:
-                    print(f"  ⚠  '{sk}' has no concentration '{actual_conc}', skipping.")
+                    print(f"  Warning: '{sk}' has no concentration '{actual_conc}', skipping.")
                     continue
                 ci     = salt_info['concentrations'][actual_conc]
                 folder = ci['folder']
@@ -14108,7 +14108,7 @@ class SaltComparison:
             print("No dipole data loaded. Check folder paths and pkl filenames.")
             return {}
 
-        print(f"\n✓ Loaded {len(datasets)} datasets")
+        print(f"\nLoaded {len(datasets)} datasets")
         if print_summary:
             for d in datasets:
                 n_pts = sum(len(v) for v in d['dipole'].values())
@@ -14141,11 +14141,11 @@ class SaltComparison:
             if cn_filter is not None:
                 cns = [cn for cn in cns if cn in cn_filter]
                 if not cns:
-                    print(f"  ⚠  No matching CNs for {d['label']} after cn_filter={cn_filter}, skipping.")
+                    print(f"  Warning: No matching CNs for {d['label']} after cn_filter={cn_filter}, skipping.")
                     continue
             arrays = [dipole_data[cn] for cn in cns if len(dipole_data[cn]) > 1]
             if not arrays:
-                print(f"  ⚠  No angle data for {d['label']}, skipping.")
+                print(f"  Warning: No angle data for {d['label']}, skipping.")
                 continue
             pooled = np.concatenate(arrays)
             kde    = gaussian_kde(pooled, **kde_kw)
@@ -14231,7 +14231,7 @@ class SaltComparison:
                                        .replace('.', 'p'))
                 _fname = f"dipole_comparison_{_cstr}_{ion_type_up}_by_salt.png"
             plt.savefig(_fname, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved: {_fname}")
+            print(f"Saved: {_fname}")
 
         plt.show()
         return plot_data
@@ -19305,7 +19305,7 @@ class SaltComparison:
         # Save combined figure
         if save_path is not None:
             fig.savefig(save_path, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved combined figure: {save_path}")
+            print(f"Saved combined figure: {save_path}")
         
         # Save individual panel figures if requested
         if save_individual_figures:
@@ -19345,7 +19345,7 @@ class SaltComparison:
             plt.tight_layout()
             path1 = os.path.join(individual_save_dir, 'density_comparison_peak_density.png')
             fig1.savefig(path1, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 1: {path1}")
+            print(f"Saved Panel 1: {path1}")
             plt.close(fig1)
             
             # ===== PANEL 2: Peak Position =====
@@ -19375,7 +19375,7 @@ class SaltComparison:
             plt.tight_layout()
             path2 = os.path.join(individual_save_dir, 'density_comparison_peak_position.png')
             fig2.savefig(path2, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 2: {path2}")
+            print(f"Saved Panel 2: {path2}")
             plt.close(fig2)
             
             # ===== PANEL 3: Coordination Number =====
@@ -19405,7 +19405,7 @@ class SaltComparison:
             plt.tight_layout()
             path3 = os.path.join(individual_save_dir, 'density_comparison_coordination.png')
             fig3.savefig(path3, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 3: {path3}")
+            print(f"Saved Panel 3: {path3}")
             plt.close(fig3)
             
             # ===== PANEL 4: Shell Width =====
@@ -19435,7 +19435,7 @@ class SaltComparison:
             plt.tight_layout()
             path4 = os.path.join(individual_save_dir, 'density_comparison_shell_width.png')
             fig4.savefig(path4, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 4: {path4}")
+            print(f"Saved Panel 4: {path4}")
             plt.close(fig4)
         
         return fig
@@ -19519,7 +19519,7 @@ class SaltComparison:
                 cache_path = os.path.join(folder, cache_filename)
                 
                 if not os.path.exists(cache_path):
-                    print(f"  ⚠ {salt_key} {conc_key}: cache not found, skipping")
+                    print(f"  Warning: {salt_key} {conc_key}: cache not found, skipping")
                     continue
                 
                 # Load cache using safe unpickler (handles MDAnalysis objects gracefully)
@@ -19583,18 +19583,18 @@ class SaltComparison:
                         cache = _SafeUnpickler(f).load()
                         
                 except Exception as e:
-                    print(f"  ✗ {salt_key} {conc_key}: failed to load cache ({e})")
+                    print(f"  {salt_key} {conc_key}: failed to load cache ({e})")
                     continue
                 
                 # Extract density profile
                 results_obj = cache['results']
                 if not hasattr(results_obj, 'ion_densities_by_type'):
-                    print(f"  ✗ {salt_key} {conc_key}: no ion densities found")
+                    print(f"  {salt_key} {conc_key}: no ion densities found")
                     continue
                 
                 ion_type_upper = ion_type.upper()
                 if ion_type_upper not in results_obj.ion_densities_by_type:
-                    print(f"  ✗ {salt_key} {conc_key}: ion type {ion_type} not found")
+                    print(f"  {salt_key} {conc_key}: ion type {ion_type} not found")
                     continue
                 
                 # Extract z-bins and density arrays from cache
@@ -19608,7 +19608,7 @@ class SaltComparison:
                     density = density[mask]
                 
                 if len(z) == 0 or len(density) == 0:
-                    print(f"  ✗ {salt_key} {conc_key}: empty data after filtering")
+                    print(f"  {salt_key} {conc_key}: empty data after filtering")
                     continue
                 
                 # Smooth density profile for peak detection
@@ -19621,7 +19621,7 @@ class SaltComparison:
                 peaks, properties = find_peaks(density_smooth, prominence=0.0001)
                 
                 if len(peaks) == 0:
-                    print(f"  ✗ {salt_key} {conc_key}: no peaks detected")
+                    print(f"  {salt_key} {conc_key}: no peaks detected")
                     continue
                 
                 # Get primary peak (highest density)
@@ -19664,7 +19664,7 @@ class SaltComparison:
                     'Shell_Width': shell_width
                 })
                 
-                print(f"  ✓ {salt_key} {conc_key}: peak={peak_density:.4f} ions/Å³ @ {peak_position:.2f} Å")
+                print(f"  {salt_key} {conc_key}: peak={peak_density:.4f} ions/Å³ @ {peak_position:.2f} Å")
         
         print(f"{'='*70}\n")
         
@@ -19672,7 +19672,7 @@ class SaltComparison:
         df = pd.DataFrame(results)
         
         if len(df) == 0:
-            print("⚠ Warning: No metrics extracted")
+            print("Warning: No metrics extracted")
         
         return df
     
@@ -19803,14 +19803,14 @@ class SaltComparison:
                         break
                 
                 if not tpr_file or not xtc_file:
-                    print(f"    ⚠ Skipping - trajectory files not found in {folder}")
+                    print(f"    Warning: Skipping - trajectory files not found in {folder}")
                     continue
                 
                 # Determine ion selection
                 if ion_sel == 'auto':
                     current_ion_sel = ion_mapping.get(salt_key)
                     if current_ion_sel is None:
-                        print(f"    ⚠ Skipping - No ion for {salt_key} (No_Salt system)")
+                        print(f"    Warning: Skipping - No ion for {salt_key} (No_Salt system)")
                         continue
                 else:
                     current_ion_sel = ion_sel
@@ -19837,7 +19837,7 @@ class SaltComparison:
                 
                 # Load trajectory — no cluster/RMSD noise
                 analyzer.load_cluster_trajectories(tpr_file, xtc_file, cluster_ids=[0], verbose=False)
-                print(f"    ✓ Loaded {n_frames} frames")
+                print(f"    Loaded {n_frames} frames")
                 
                 # Run bridging analysis — suppress per-frame verbose output
                 _sink2 = io.StringIO()
@@ -19898,7 +19898,7 @@ class SaltComparison:
         df = pd.DataFrame(results)
         
         if len(df) == 0:
-            print("⚠ Warning: No metrics extracted")
+            print("Warning: No metrics extracted")
         
         return df
     
@@ -20014,7 +20014,7 @@ class SaltComparison:
         # Save combined figure
         combined_path = f'{output_prefix}_combined.png'
         plt.savefig(combined_path, dpi=dpi, bbox_inches='tight')
-        print(f"✓ Saved combined figure: {combined_path}")
+        print(f"Saved combined figure: {combined_path}")
         
         # Save individual panels if requested
         if save_individual_figures:
@@ -20072,7 +20072,7 @@ class SaltComparison:
                 single_path = f'{output_prefix}_{panel_name}.png'
                 fig_single.savefig(single_path, dpi=dpi, bbox_inches='tight')
                 plt.close(fig_single)
-                print(f"✓ Saved {panel_name} panel: {single_path}")
+                print(f"Saved {panel_name} panel: {single_path}")
         
         return fig, axes
     
@@ -20471,7 +20471,7 @@ class SaltComparison:
                 cache_files = list(folder.glob('rdf_cache_*.npz'))
                 
                 if len(cache_files) == 0:
-                    print(f"⚠ {salt_label:<10} {actual_conc:<10} No RDF cache files found")
+                    print(f"Warning: {salt_label:<10} {actual_conc:<10} No RDF cache files found")
                     continue
                 
                 # Find file matching the requested pair
@@ -20530,7 +20530,7 @@ class SaltComparison:
                                     'group1_sel': group1_sel,
                                     'group2_sel': group2_sel
                                 }
-                                print(f"✓ {salt_label:<10} {conc_key:<10} Loaded RDF: {cache_file.name}")
+                                print(f"{salt_label:<10} {conc_key:<10} Loaded RDF: {cache_file.name}")
                                 print(f"    {group1_sel} <-> {group2_sel}")
                                 found_match = True
                                 break
@@ -20538,17 +20538,17 @@ class SaltComparison:
                         continue
                 
                 if not found_match:
-                    print(f"⚠ {salt_label:<10} {conc_key:<10} No matching RDF for {rdf_pair}")
+                    print(f"Warning: {salt_label:<10} {conc_key:<10} No matching RDF for {rdf_pair}")
         
         # Check if we have any data
         total_series = sum(len(concs) for concs in rdf_data.values())
         if total_series == 0:
-            print(f"\n❌ No RDF data found for {rdf_pair}")
-            print(f"\n💡 Tip: Use salt_comp.list_available_rdf_pairs() to see what RDF pairs exist in your cache files.")
+            print(f"\nNo RDF data found for {rdf_pair}")
+            print(f"\nTip: Use salt_comp.list_available_rdf_pairs() to see what RDF pairs exist in your cache files.")
             print(f"   You may need to calculate {rdf_pair} RDFs first using MolecularAnalysis.calculate_rdf()")
             return None, None
         
-        print(f"\n✓ Loaded {total_series} RDF series")
+        print(f"\nLoaded {total_series} RDF series")
         
         # Create figure
         fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
@@ -20719,7 +20719,7 @@ class SaltComparison:
             
             output_path = f'{output_prefix}.png'
             plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
-            print(f"\n✓ Figure saved: {output_path}")
+            print(f"\nFigure saved: {output_path}")
         
         return fig, ax
     
@@ -20910,7 +20910,7 @@ class SaltComparison:
         
         n_salts = len(salts)
         if n_salts == 0:
-            print("❌ No salts specified")
+            print("No salts specified")
             return None, None
         
         # Handle rdf_pair: can be string (same for all) or dict (different per salt)
@@ -20934,12 +20934,12 @@ class SaltComparison:
         
         for salt_key in salts:
             if salt_key not in self.salt_data:
-                print(f"⚠ Salt '{salt_key}' not found, skipping")
+                print(f"Warning: Salt '{salt_key}' not found, skipping")
                 continue
             
             # Get RDF pair for this specific salt
             if salt_key not in rdf_pair_map:
-                print(f"⚠ No RDF pair specified for salt '{salt_key}', skipping")
+                print(f"Warning: No RDF pair specified for salt '{salt_key}', skipping")
                 continue
             
             current_rdf_pair = rdf_pair_map[salt_key]
@@ -20963,7 +20963,7 @@ class SaltComparison:
                 cache_files = list(folder.glob('rdf_cache_*.npz'))
                 
                 if len(cache_files) == 0:
-                    print(f"⚠ {salt_label:<10} {conc_key:<10} No RDF cache files found")
+                    print(f"Warning: {salt_label:<10} {conc_key:<10} No RDF cache files found")
                     continue
                 
                 # Parse atom pair for THIS salt
@@ -21015,7 +21015,7 @@ class SaltComparison:
                                     'group2_sel': group2_sel,
                                     'rdf_pair': current_rdf_pair  # Store for reference
                                 }
-                                print(f"✓ {salt_label:<10} {conc_key:<10} Loaded RDF {current_rdf_pair}: {cache_file.name}")
+                                print(f"{salt_label:<10} {conc_key:<10} Loaded RDF {current_rdf_pair}: {cache_file.name}")
                                 print(f"    {group1_sel} <-> {group2_sel}")
                                 found_match = True
                                 break
@@ -21023,15 +21023,15 @@ class SaltComparison:
                         continue
                 
                 if not found_match:
-                    print(f"⚠ {salt_label:<10} {conc_key:<10} No matching RDF for {current_rdf_pair}")
+                    print(f"Warning: {salt_label:<10} {conc_key:<10} No matching RDF for {current_rdf_pair}")
         
         # Check if we have any data
         total_series = sum(len(concs) for concs in rdf_data.values())
         if total_series == 0:
-            print(f"\n❌ No RDF data found")
+            print(f"\nNo RDF data found")
             return None, None
         
-        print(f"\n✓ Loaded {total_series} RDF series across {len(rdf_data)} salts")
+        print(f"\nLoaded {total_series} RDF series across {len(rdf_data)} salts")
         
         # Create figure with 1xN subplots - TIGHT spacing for unified appearance
         fig, axes = plt.subplots(1, n_salts, figsize=figsize, dpi=dpi, sharey=True)
@@ -21214,7 +21214,7 @@ class SaltComparison:
             
             output_path = f'{output_prefix}.png'
             plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
-            print(f"\n✓ Figure saved: {output_path}")
+            print(f"\nFigure saved: {output_path}")
         
         return fig, axes
     
@@ -21438,10 +21438,10 @@ class SaltComparison:
         for salt_key in salts_to_compare:
             # Get cation and oxygen for this specific salt
             if salt_key not in cation_map:
-                print(f"⚠ No cation specified for salt '{salt_key}', skipping")
+                print(f"Warning: No cation specified for salt '{salt_key}', skipping")
                 continue
             if salt_key not in oxygen_map:
-                print(f"⚠ No oxygen specified for salt '{salt_key}', skipping")
+                print(f"Warning: No oxygen specified for salt '{salt_key}', skipping")
                 continue
             
             current_cation = cation_map[salt_key]
@@ -21474,14 +21474,14 @@ class SaltComparison:
                 cache_dir = folder / '.cache'
                 
                 if not cache_dir.exists():
-                    print(f"⚠ {salt_label:<10} {actual_conc:<10} No .cache/ directory")
+                    print(f"Warning: {salt_label:<10} {actual_conc:<10} No .cache/ directory")
                     continue
                 
                 # Scan for matching hydration cache files
                 cache_files = list(cache_dir.glob('cation_hydration_by_mode_*.npz'))
                 
                 if len(cache_files) == 0:
-                    print(f"⚠ {salt_label:<10} {actual_conc:<10} No hydration cache files found")
+                    print(f"Warning: {salt_label:<10} {actual_conc:<10} No hydration cache files found")
                     continue
                 
                 # Load the most recent matching file
@@ -21507,31 +21507,31 @@ class SaltComparison:
                                 else:
                                     # Skip files without metadata when multiple cache files exist
                                     if len(cache_files) > 1:
-                                        print(f"⚠ Skipping {cache_file.name}: no metadata (regenerate with force_rerun=True)")
+                                        print(f"Warning: Skipping {cache_file.name}: no metadata (regenerate with force_rerun=True)")
                                         continue
                                 
                                 hydration_data[salt_key][conc_key] = {
                                     'peak_1': peak_1_data,
                                     'peak_2': peak_2_data
                                 }
-                                print(f"✓ {salt_label:<10} {conc_key:<10} Loaded hydration {current_oxygen}-{current_cation}: {cache_file.name}")
+                                print(f"{salt_label:<10} {conc_key:<10} Loaded hydration {current_oxygen}-{current_cation}: {cache_file.name}")
                                 found_match = True
                                 break
                     except Exception as e:
                         continue
                 
                 if not found_match:
-                    print(f"⚠ {salt_label:<10} {conc_key:<10} No matching hydration data for {current_oxygen}-{current_cation}")
+                    print(f"Warning: {salt_label:<10} {conc_key:<10} No matching hydration data for {current_oxygen}-{current_cation}")
         
         # Check if we have any data
         total_series = sum(len(concs) for concs in hydration_data.values())
         if total_series == 0:
-            print(f"\n❌ No hydration data found")
-            print(f"\n💡 Tip: You need to run MolecularAnalysis.analyze_cation_hydration_by_binding_mode() first.")
+            print(f"\nNo hydration data found")
+            print(f"\nTip: You need to run MolecularAnalysis.analyze_cation_hydration_by_binding_mode() first.")
             print(f"   This creates cache files in .cache/cation_hydration_by_mode_*.npz")
             return None, None
         
-        print(f"\n✓ Loaded {total_series} hydration series")
+        print(f"\nLoaded {total_series} hydration series")
         
         # Set up colors and hatches for peak_1 and peak_2
         if custom_hatches is not None:
@@ -21899,6 +21899,6 @@ class SaltComparison:
             
             output_path = f'{output_prefix}.png'
             plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
-            print(f"\n✓ Figure saved: {output_path}")
+            print(f"\nFigure saved: {output_path}")
         
         return fig, ax_cn

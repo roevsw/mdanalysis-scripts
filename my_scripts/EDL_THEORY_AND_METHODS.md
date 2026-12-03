@@ -715,7 +715,7 @@ Check:
 ```python
 Q_total = trapz(charge_density, dx=z_bin_width)
 if |Q_total| < 0.001:  # Within 0.001 e
-    System is charge neutral ✓
+    System is charge neutral 
 ```
 
 ### 2. Bulk Potential
@@ -795,7 +795,7 @@ Ratio: λ_D(A) / λ_D(B) = 3.3
 - **Large hydrated ions**: 4-6 Å
 
 **Interpretation:**
-- **Constant across concentrations**: Normal behavior ✓
+- **Constant across concentrations**: Normal behavior 
 - **Changes significantly**: Surface chemistry effects or ion-specific interactions
 - **Ideal for**: Checking consistency of surface interactions and ion hydration
 
@@ -853,7 +853,7 @@ d_90 = z[where cumulative_charge reaches -0.9 × surface_charge]
 
 **Use Case:**
 ```
-System A: d_90 = 30 Å, λ_D = 10 Å → d_90 / λ_D = 3.0 ✓
+System A: d_90 = 30 Å, λ_D = 10 Å → d_90 / λ_D = 3.0 
 System B: d_90 = 50 Å, λ_D = 10 Å → d_90 / λ_D = 5.0 (anomalous)
 ```
 
@@ -879,7 +879,7 @@ Use **λ_D** as the main metric because it's:
    - Varying? → Surface chemistry or ion-specific effects
 
 2. **λ_D,fitted / λ_D,theory ratio**: Checks for non-ideality
-   - Ratio ≈ 1.0: Ideal Debye-Hückel ✓
+   - Ratio ≈ 1.0: Ideal Debye-Hückel 
    - Ratio < 0.7 or > 1.5: Non-ideal effects important
 
 3. **Adsorption percentages**: Shows mechanism changes

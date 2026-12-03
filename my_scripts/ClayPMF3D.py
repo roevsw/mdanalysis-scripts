@@ -1897,11 +1897,11 @@ class ClayPMF3D:
         print(f"\n{sep}")
         print("Interpretation:")
         print("-" * 40)
-        print(f"  {'✓' if delta_g < 0 else '✗'} Spontaneous adsorption (ΔG_bind {'< 0' if delta_g < 0 else '> 0'})")
-        print(f"  {'✓' if avg_n > 0.5 else '○'} Cation present at binding site (⟨n⟩ = {avg_n:.2f})")
-        print(f"  {'✓' if dg_exchange < 0 else '○'} Cation exchange favorable (ΔG_exch {'< 0' if dg_exchange < 0 else '> 0'})")
+        print(f"  {'' if delta_g < 0 else ''} Spontaneous adsorption (ΔG_bind {'< 0' if delta_g < 0 else '> 0'})")
+        print(f"  {'' if avg_n > 0.5 else '○'} Cation present at binding site (⟨n⟩ = {avg_n:.2f})")
+        print(f"  {'' if dg_exchange < 0 else '○'} Cation exchange favorable (ΔG_exch {'< 0' if dg_exchange < 0 else '> 0'})")
         if S > 0.5:
-            print(f"  ✓ Highly ordered, flat adsorption (S = {S:.3f})")
+            print(f"  Highly ordered, flat adsorption (S = {S:.3f})")
         elif S < 0:
             print(f"  ○ Perpendicular orientation (S = {S:.3f})")
         else:

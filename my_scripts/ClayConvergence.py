@@ -811,7 +811,7 @@ class ClayConvergence:
               f"{[f'{v:.2f}' for v in ae['cumulative']]}")
         print(f"  Block σ(ΔG)    : {ae['blocks_std']:.3f} kJ/mol")
         print(f"  max σ(PMF)     : {np.nanmax(cc.pmf_block_std):.3f} kJ/mol")
-        print("Smoke test: PASS ✓")
+        print("Smoke test: PASS ")
 
 
 # ---------------------------------------------------------------------------

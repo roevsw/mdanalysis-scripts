@@ -564,7 +564,7 @@ class MolecularAnalysis:
         if pairs_to_analyze is None:
             pairs_to_analyze = list(rdf_data.keys())
         
-        print(f"\n🔍 Analyzing peaks for {len(pairs_to_analyze)} RDF pairs...")
+        print(f"\nAnalyzing peaks for {len(pairs_to_analyze)} RDF pairs...")
         
         all_peak_data = []
         
@@ -829,7 +829,7 @@ class MolecularAnalysis:
         frames_to_analyze = range(0, n_frames_total, step)
         n_frames_analyzed = len(frames_to_analyze)
         
-        print(f"\n🔍 Classifying {n_frames_analyzed} frames by binding mode...")
+        print(f"\nClassifying {n_frames_analyzed} frames by binding mode...")
         print(f"   Group 1: {group1_sel_str} ({len(group1)} atoms)")
         print(f"   Group 2: {group2_sel_str} ({len(group2)} atoms)")
         print(f"   Mode: {mode}")
@@ -1087,7 +1087,7 @@ class MolecularAnalysis:
                     
                     print(f"   Loaded cached cation hydration analysis!")
                     print(f"   Peaks analyzed: {len([k for k in results.keys() if k.startswith('peak_')])}")
-                    print(f"   ⚠ Old cache format: no metadata check performed")
+                    print(f"   Warning: Old cache format: no metadata check performed")
                     return results
                 
             except Exception as e:
@@ -1099,7 +1099,7 @@ class MolecularAnalysis:
         cations = self.universe.select_atoms(cation_sel)
         water_oxygens = self.universe.select_atoms(water_oxygen_sel)
         
-        print(f"\n🔍 Analyzing cation hydration by binding mode...")
+        print(f"\nAnalyzing cation hydration by binding mode...")
         print(f"   Organic: {organic_oxygen_sel} ({len(organic_oxygen)} atoms)")
         print(f"   Cations: {cation_sel} ({len(cations)} atoms)")
         print(f"   Water: {water_oxygen_sel} ({len(water_oxygens)} atoms)")
@@ -1451,7 +1451,7 @@ class MolecularAnalysis:
         # Get coordinate index
         coord_idx = {'x': 0, 'y': 1, 'z': 2}[coordinate.lower()]
         
-        print(f"\n🔍 Analyzing binding mode positions relative to clay surface...")
+        print(f"\nAnalyzing binding mode positions relative to clay surface...")
         print(f"   Atom selection: {atom_selection} ({len(atoms)} atoms)")
         print(f"   Reference: {reference.upper()}")
         print(f"   Upper surface: {ref_upper:+.2f} Å")
@@ -1889,7 +1889,7 @@ class MolecularAnalysis:
                 'mean_coordination_mol': float(np.mean(coord_mol_list)) if len(coord_mol_list) > 0 else np.nan,
             }
             
-            print(f"    ✓ Bridge frequency: {frequency:.1f}% ({n_bridge}/{n_total} frames)")
+            print(f"    Bridge frequency: {frequency:.1f}% ({n_bridge}/{n_total} frames)")
         
         # Calculate comparison metrics
         if 'peak_1' in results and 'peak_2' in results:
@@ -2056,7 +2056,7 @@ class MolecularAnalysis:
         
         # Check if target_sel is a list
         if isinstance(target_sel, list):
-            print("🔄 Batch ion binding analysis mode activated")
+            print("Batch ion binding analysis mode activated")
             
             results_dict = {}
             targets_to_calculate = []
@@ -2090,31 +2090,31 @@ class MolecularAnalysis:
                             }
                             
                             results_dict[label] = target_result
-                            print(f"   📋 Loaded cached results for {label}")
+                            print(f"   Loaded cached results for {label}")
                             
                         except Exception as e:
                             print(f"   Failed to load cache for {label}: {e}")
                             targets_to_calculate.append(sel)
                     else:
-                        print(f"   📋 No cache found for {label}")
+                        print(f"   No cache found for {label}")
                         targets_to_calculate.append(sel)
                 
                 # Summary of cache status
                 cached_count = len(results_dict)
                 missing_count = len(targets_to_calculate)
-                print(f"\n📊 Cache Status:")
+                print(f"\nCache Status:")
                 print(f"   Cached targets: {cached_count}")
-                print(f"   🔄 Missing targets: {missing_count}")
+                print(f"   Missing targets: {missing_count}")
                 if cached_count > 0:
-                    print(f"   📋 Cached: {sorted(results_dict.keys())}")
+                    print(f"   Cached: {sorted(results_dict.keys())}")
                 if missing_count > 0:
                     missing_labels = [self._extract_label_from_selection(sel) for sel in targets_to_calculate]
-                    print(f"   📋 Missing: {sorted(missing_labels)}")
+                    print(f"   Missing: {sorted(missing_labels)}")
                     
             else:
                 # No cache check or force rerun - calculate all targets  
                 if force_rerun:
-                    print("🔄 Force rerun enabled - calculating all targets")
+                    print("Force rerun enabled - calculating all targets")
                 else:
                     print("Caching disabled - calculating all targets")
                 targets_to_calculate = target_sel
@@ -2122,7 +2122,7 @@ class MolecularAnalysis:
             # Calculate missing targets only
             if targets_to_calculate:
                 total_to_calc = len(targets_to_calculate)
-                print(f"\n🔬 Calculating {total_to_calc} target(s)...")
+                print(f"\nCalculating {total_to_calc} target(s)...")
                 
                 for idx, sel in enumerate(targets_to_calculate, 1):
                     label = self._extract_label_from_selection(sel)
@@ -2147,8 +2147,8 @@ class MolecularAnalysis:
                     results_dict[label] = binding_result
             
             print(f"\nBatch binding analysis complete!")
-            print(f"   📊 Total results: {len(results_dict)}")
-            print(f"   📋 Labels: {sorted(results_dict.keys())}")
+            print(f"   Total results: {len(results_dict)}")
+            print(f"   Labels: {sorted(results_dict.keys())}")
             return results_dict
         
         # Single target analysis (original logic)
@@ -2320,7 +2320,7 @@ class MolecularAnalysis:
                         step=step,
                         ion_types=ion_types)
                 print(f"   Cache saved successfully!")
-                print(f"   📁 File: {cache_file}")
+                print(f"   File: {cache_file}")
             except Exception as e:
                 print(f"   Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
@@ -2496,12 +2496,12 @@ class MolecularAnalysis:
         analysis_mode = 'ion' if ion_type is not None else 'solvation'
         analysis_species = ion_type if ion_type is not None else solvation
         
-        print(f"🔬 {analysis_mode.title()} spatial binding analysis mode")
+        print(f"{analysis_mode.title()} spatial binding analysis mode")
         print(f"   Analyzing: {analysis_species}")
         
         # Check if target_sel is a dict - handle batch processing with custom labels
         if isinstance(target_sel, dict):
-            print("🔄 Batch spatial binding analysis mode activated (dict with custom labels)")
+            print("Batch spatial binding analysis mode activated (dict with custom labels)")
             
             results_dict = {}
             targets_to_calculate = {}
@@ -2569,24 +2569,24 @@ class MolecularAnalysis:
                             print(f"   Cache loading failed for {label}: {e}")
                             targets_to_calculate[label] = sel
                     else:
-                        print(f"   📋 No cache found for {label}")
+                        print(f"   No cache found for {label}")
                         targets_to_calculate[label] = sel
                 
                 # Summary of cache status
                 cached_count = len(results_dict)
                 missing_count = len(targets_to_calculate)
-                print(f"\n📊 Cache Status:")
+                print(f"\nCache Status:")
                 print(f"   Cached targets: {cached_count}")
-                print(f"   🔄 Missing targets: {missing_count}")
+                print(f"   Missing targets: {missing_count}")
                 if cached_count > 0:
-                    print(f"   📋 Cached: {sorted(results_dict.keys())}")
+                    print(f"   Cached: {sorted(results_dict.keys())}")
                 if missing_count > 0:
-                    print(f"   📋 Missing: {sorted(targets_to_calculate.keys())}")
+                    print(f"   Missing: {sorted(targets_to_calculate.keys())}")
                     
             else:
                 # No cache check or force rerun - calculate all targets  
                 if force_rerun:
-                    print("🔄 Force rerun enabled - calculating all targets")
+                    print("Force rerun enabled - calculating all targets")
                 else:
                     print("Caching disabled - calculating all targets")
                 targets_to_calculate = target_sel
@@ -2594,7 +2594,7 @@ class MolecularAnalysis:
             # Calculate missing targets only
             if targets_to_calculate:
                 total_to_calc = len(targets_to_calculate)
-                print(f"\n🔬 Calculating {total_to_calc} target(s)...")
+                print(f"\nCalculating {total_to_calc} target(s)...")
                 
                 for idx, (label, sel) in enumerate(targets_to_calculate.items(), 1):
                     print(f"\n[{idx}/{total_to_calc}] Analyzing spatial binding: {label}")
@@ -2627,13 +2627,13 @@ class MolecularAnalysis:
                     results_dict[label] = spatial_result
             
             print(f"\nBatch spatial binding analysis complete!")
-            print(f"   📊 Total results: {len(results_dict)}")
-            print(f"   📋 Labels: {sorted(results_dict.keys())}")
+            print(f"   Total results: {len(results_dict)}")
+            print(f"   Labels: {sorted(results_dict.keys())}")
             return results_dict
         
         # Check if target_sel is a list - handle batch processing
         elif isinstance(target_sel, list):
-            print("🔄 Batch spatial binding analysis mode activated")
+            print("Batch spatial binding analysis mode activated")
             
             results_dict = {}
             targets_to_calculate = []
@@ -2703,25 +2703,25 @@ class MolecularAnalysis:
                             print(f"   Cache loading failed for {label}: {e}")
                             targets_to_calculate.append(sel)
                     else:
-                        print(f"   📋 No cache found for {label}")
+                        print(f"   No cache found for {label}")
                         targets_to_calculate.append(sel)
                 
                 # Summary of cache status
                 cached_count = len(results_dict)
                 missing_count = len(targets_to_calculate)
-                print(f"\n📊 Cache Status:")
+                print(f"\nCache Status:")
                 print(f"   Cached targets: {cached_count}")
-                print(f"   🔄 Missing targets: {missing_count}")
+                print(f"   Missing targets: {missing_count}")
                 if cached_count > 0:
-                    print(f"   📋 Cached: {sorted(results_dict.keys())}")
+                    print(f"   Cached: {sorted(results_dict.keys())}")
                 if missing_count > 0:
                     missing_labels = [self._extract_label_from_selection(sel) for sel in targets_to_calculate]
-                    print(f"   📋 Missing: {sorted(missing_labels)}")
+                    print(f"   Missing: {sorted(missing_labels)}")
                     
             else:
                 # No cache check or force rerun - calculate all targets  
                 if force_rerun:
-                    print("🔄 Force rerun enabled - calculating all targets")
+                    print("Force rerun enabled - calculating all targets")
                 else:
                     print("Caching disabled - calculating all targets")
                 targets_to_calculate = target_sel
@@ -2729,7 +2729,7 @@ class MolecularAnalysis:
             # Calculate missing targets only
             if targets_to_calculate:
                 total_to_calc = len(targets_to_calculate)
-                print(f"\n🔬 Calculating {total_to_calc} target(s)...")
+                print(f"\nCalculating {total_to_calc} target(s)...")
                 
                 for idx, sel in enumerate(targets_to_calculate, 1):
                     label = self._extract_label_from_selection(sel)
@@ -2764,8 +2764,8 @@ class MolecularAnalysis:
                     results_dict[label] = spatial_result
             
             print(f"\nBatch spatial binding analysis complete!")
-            print(f"   📊 Total results: {len(results_dict)}")
-            print(f"   📋 Labels: {sorted(results_dict.keys())}")
+            print(f"   Total results: {len(results_dict)}")
+            print(f"   Labels: {sorted(results_dict.keys())}")
             return results_dict
         
         # Single target analysis (original logic)
@@ -2818,7 +2818,7 @@ class MolecularAnalysis:
                         print(f"   Failed to load position data: {e}")
                 elif return_positions:
                     print(f"   Position cache file not found: {pos_cache_file}")
-                    print(f"   💡 Position data will be missing - recommend force_rerun=True")
+                    print(f"   Position data will be missing - recommend force_rerun=True")
                 
                 # Load triangulation data if present
                 tri_cache_file = cache_file.replace('.npz', '_triangulation.pkl')
@@ -2833,7 +2833,7 @@ class MolecularAnalysis:
                         print(f"   Failed to load triangulation data: {e}")
                 elif return_positions:
                     print(f"   Triangulation cache file not found: {tri_cache_file}")
-                    print(f"   💡 Consider re-running with new triangulation features")
+                    print(f"   Consider re-running with new triangulation features")
                 
                 # Verify position data if return_positions was requested
                 if return_positions and 'ion_positions_relative' not in results:
@@ -2862,7 +2862,7 @@ class MolecularAnalysis:
         # Set up molecular frame reference tracking
         molecular_reference_atoms = None
         if molecular_frame_tracking and return_positions:
-            print(f"🔧 Setting up molecular frame reference tracking...")
+            print(f"Setting up molecular frame reference tracking...")
             print(f"   Target selection: {target_sel}")
             print(f"   Target atoms: {len(target)} atoms")
             print(f"   Target atom types: {set(target.names)}")
@@ -3281,7 +3281,7 @@ class MolecularAnalysis:
                             triangulation_data['reference_atom_positions'].append(None)
                             triangulation_data['molecular_frame_vectors'].append(None)
                         
-                        # ENHANCED VALIDATION: Always check PBC consistency properly
+                        # VALIDATION: Always check PBC consistency properly
                         reconstructed_check = target_pos + atom_to_ion_vector
                         
                         # Calculate minimum image distance for validation
@@ -3309,7 +3309,7 @@ class MolecularAnalysis:
                             results['validation_stats']['pbc_crossings'] += 1
                         
                         if distance_check > 0.01:  # This should never happen with correct PBC
-                            print(f"🚨 REAL PBC ERROR: {distance_check:.6f} Å after PBC correction!")
+                            print(f"REAL PBC ERROR: {distance_check:.6f} Å after PBC correction!")
                             print(f"   Frame {results['frames_analyzed']}, target atom {target_idx}, ion {ion_idx}")
                             print(f"   Box: {ts.dimensions[:3]}")
                             print(f"   Target: {target_pos}, Ion: {ion_pos}")
@@ -3318,7 +3318,7 @@ class MolecularAnalysis:
                         elif len(triangulation_data['frame_indices']) % 50000 == 1:  # Periodic status
                             stats = results['validation_stats']
                             pbc_rate = stats['pbc_crossings'] / stats['total_checks'] * 100
-                            print(f"📊 PBC Stats: {stats['total_checks']} checks, {stats['pbc_crossings']} crossings ({pbc_rate:.1f}%), max_error={stats['max_error']:.6f}Å")
+                            print(f"PBC Stats: {stats['total_checks']} checks, {stats['pbc_crossings']} crossings ({pbc_rate:.1f}%), max_error={stats['max_error']:.6f}Å")
                         
                         total_frame_contacts += 1
             
@@ -3542,12 +3542,12 @@ class MolecularAnalysis:
                         pickle.dump(triangulation_cache_data, f)
                 
                 print(f"   Cache saved successfully!")
-                print(f"   📁 File: {cache_file}")
+                print(f"   File: {cache_file}")
             except Exception as e:
                 print(f"   Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
-        print(f"✓ Analysis complete!")
+        print(f"Analysis complete!")
         print(f"  Total contacts: {results['total_contacts']}")
         print(f"  Frames analyzed: {results['frames_analyzed']}")
         if method in ['per-atom', 'both']:
@@ -3777,7 +3777,7 @@ class MolecularAnalysis:
                 print(f"No suitable reference atom triplet found (best score: {best_score:.3f})")
                 return None
                 
-            print(f"✓ Selected {n_atoms} reference atoms {best_triplet} with quality score {best_score:.3f}")
+            print(f"Selected {n_atoms} reference atoms {best_triplet} with quality score {best_score:.3f}")
             return best_triplet
         
         else:
@@ -3825,7 +3825,7 @@ class MolecularAnalysis:
             centroid = np.mean(selected_positions, axis=0)
             avg_distance_from_center = np.mean([np.linalg.norm(pos - centroid) for pos in selected_positions])
             
-            print(f"✓ Selected {len(selected_atoms)} reference atoms {selected_atoms} for PCA")
+            print(f"Selected {len(selected_atoms)} reference atoms {selected_atoms} for PCA")
             print(f"   Average distance from centroid: {avg_distance_from_center:.2f} Å")
             
             return selected_atoms
@@ -4930,13 +4930,13 @@ class MolecularAnalysis:
                 print("   Loading cached solvation analysis...")
                 with open(cache_file, 'rb') as f:
                     results = pickle.load(f)
-                print(f"✓ Loaded cached results for {len(results)} sites")
+                print(f"Loaded cached results for {len(results)} sites")
                 self.site_solvation = results
                 return results
             except Exception as e:
                 print(f"   Warning: Failed to load cache ({e}), recalculating...")
         
-        print(f"🔄 Running solvation analysis...")
+        print(f"Running solvation analysis...")
         results = {}
         
         for site_name, selection in site_selections.items():
@@ -5105,7 +5105,7 @@ class MolecularAnalysis:
         
         # Check if target_sel is a list
         if isinstance(target_sel, list):
-            print("🔄 Batch water solvation analysis mode activated")
+            print("Batch water solvation analysis mode activated")
             
             results_dict = {}
             
@@ -5136,7 +5136,7 @@ class MolecularAnalysis:
             return results_dict
         
         # Single target analysis
-        print(f"🔄 Water solvation analysis for: {target_sel}")
+        print(f"Water solvation analysis for: {target_sel}")
         
         # Generate cache filename if not provided
         if cache_file is None:
@@ -5154,7 +5154,7 @@ class MolecularAnalysis:
                 import pickle
                 with open(cache_file, 'rb') as f:
                     results = pickle.load(f)
-                print(f"✓ Loaded cached solvation results")
+                print(f"Loaded cached solvation results")
                 return results
             except Exception as e:
                 print(f"   Warning: Failed to load cache ({e}), recalculating...")
@@ -5330,7 +5330,7 @@ class MolecularAnalysis:
         
         # Ion analysis (if requested)
         if include_ions:
-            print("🔄 Analyzing ion coordination in same shell regions...")
+            print("Analyzing ion coordination in same shell regions...")
             
             # Analyze each ion type using the same shell definitions
             for ion_type_name, ion_atoms in {**self.cation_types, **self.anion_types}.items():
@@ -5631,7 +5631,7 @@ class MolecularAnalysis:
         
         results = RDFResults(bin_centers, rdf, rdf_hist, bins)
         
-        print(f"✓ Complete! Processed {n_frames} frames")
+        print(f"Complete! Processed {n_frames} frames")
         print(f"  First peak: {bin_centers[np.argmax(rdf[:50])]:.2f} Å (g(r)={np.max(rdf[:50]):.3f})")
         
         return results
@@ -5738,10 +5738,10 @@ class MolecularAnalysis:
             try:
                 atoms = self.universe.select_atoms(selection_string)
                 n_atoms = len(atoms)
-                status = "✓" if n_atoms > 0 else "EMPTY"
+                status = "OK" if n_atoms > 0 else "EMPTY"
                 print(f"{status} Added selection '{name}' in category '{category}': {n_atoms} atoms")
             except Exception as e:
-                print(f"❌ Error adding selection '{name}': {str(e)}")
+                print(f"Error adding selection '{name}': {str(e)}")
     
     def verify_selections(self, categories=None):
         """
@@ -5780,10 +5780,10 @@ class MolecularAnalysis:
                 try:
                     atoms = self.universe.select_atoms(selection_string)
                     n_atoms = len(atoms)
-                    status = "✓" if n_atoms > 0 else "EMPTY"
+                    status = "OK" if n_atoms > 0 else "EMPTY"
                     print(f"  {status} {name:25s}: {n_atoms:6d} atoms")
                 except Exception as e:
-                    print(f"  ❌ {name:25s}: ERROR - {str(e)}")
+                    print(f"  {name:25s}: ERROR - {str(e)}")
         
         print("\n" + "="*70)
     
@@ -5908,7 +5908,7 @@ class MolecularAnalysis:
         import json
         with open(filename, 'w') as f:
             json.dump(self.custom_selections, f, indent=2)
-        print(f"✓ Selections saved to {filename}")
+        print(f"Selections saved to {filename}")
     
     def load_selections(self, filename='selections.json', verify=True):
         """
@@ -5930,7 +5930,7 @@ class MolecularAnalysis:
             loaded = json.load(f)
         
         self.custom_selections.update(loaded)
-        print(f"✓ Selections loaded from {filename}")
+        print(f"Selections loaded from {filename}")
         
         if verify:
             self.verify_selections()
@@ -6010,7 +6010,7 @@ class MolecularAnalysis:
                 'density': rho
             }
             
-            print(f"✓ RCN calculated for '{label}': CN at r={r[-1]:.2f} Å = {rcn[-1]:.2f}")
+            print(f"RCN calculated for '{label}': CN at r={r[-1]:.2f} Å = {rcn[-1]:.2f}")
         
         return rcn_dict
 
@@ -6167,7 +6167,7 @@ class MolecularAnalysis:
             print(f"  Found {len(peaks)} peaks and {len(minima)} minima")
             
             if len(minima) == 0:
-                print(f"  ✗ No minima found - skipping {label}")
+                print(f"  No minima found - skipping {label}")
                 boundaries[label] = {}
                 continue
             
@@ -6222,7 +6222,7 @@ class MolecularAnalysis:
                     label_boundaries[bulk_name] = (last_shell_end, np.inf)
                 
                 shell_count = len([k for k in label_boundaries.keys() if not k.lower().startswith(('bulk', 'beyond'))])
-                print(f"  ✓ Determined {shell_count} water solvation shells + {bulk_name.lower()}:")
+                print(f"  Determined {shell_count} water solvation shells + {bulk_name.lower()}:")
                 for shell_name, (start, end) in label_boundaries.items():
                     if shell_name.lower().startswith(('bulk', 'beyond')):
                         print(f"    {shell_name}: {start:.2f} - ∞ Å")
@@ -6238,7 +6238,7 @@ class MolecularAnalysis:
                         label_boundaries['SIP'] = (float(r[minima[0]]), float(r[minima[1]]))
                         label_boundaries['DSIP'] = (float(r[minima[1]]), float(r[minima[2]]))
                         label_boundaries['FI'] = (float(r[minima[2]]), np.inf)
-                        print(f"  ✓ Determined ion pairing regions:")
+                        print(f"  Determined ion pairing regions:")
                         print(f"    CIP: {label_boundaries['CIP'][0]:.2f} - {label_boundaries['CIP'][1]:.2f} Å")
                         print(f"    SIP: {label_boundaries['SIP'][0]:.2f} - {label_boundaries['SIP'][1]:.2f} Å")
                         print(f"    DSIP: {label_boundaries['DSIP'][0]:.2f} - {label_boundaries['DSIP'][1]:.2f} Å")
@@ -6248,7 +6248,7 @@ class MolecularAnalysis:
                         label_boundaries['CIP'] = (0.0, float(r[minima[0]]))
                         label_boundaries['SIP'] = (float(r[minima[0]]), float(r[minima[1]]))
                         label_boundaries['FI'] = (float(r[minima[1]]), np.inf)
-                        print(f"  ✓ Determined ion pairing regions (2 minima):")
+                        print(f"  Determined ion pairing regions (2 minima):")
                         print(f"    CIP: {label_boundaries['CIP'][0]:.2f} - {label_boundaries['CIP'][1]:.2f} Å")
                         print(f"    SIP: {label_boundaries['SIP'][0]:.2f} - {label_boundaries['SIP'][1]:.2f} Å")
                         print(f"    FI: {label_boundaries['FI'][0]:.2f} - ∞ Å")
@@ -6256,7 +6256,7 @@ class MolecularAnalysis:
                     elif len(minima) == 1:
                         label_boundaries['CIP'] = (0.0, float(r[minima[0]]))
                         label_boundaries['FI'] = (float(r[minima[0]]), np.inf)
-                        print(f"  ✓ Determined ion pairing regions (1 minimum):")
+                        print(f"  Determined ion pairing regions (1 minimum):")
                         print(f"    CIP: {label_boundaries['CIP'][0]:.2f} - {label_boundaries['CIP'][1]:.2f} Å")
                         print(f"    FI: {label_boundaries['FI'][0]:.2f} - ∞ Å")
                 
@@ -6299,7 +6299,7 @@ class MolecularAnalysis:
                         
                         label_boundaries[beyond_name] = (bulk_start, np.inf)
                         
-                        print(f"  ✓ Determined {len(shell_names)} ion coordination shells + {beyond_name.lower()}:")
+                        print(f"  Determined {len(shell_names)} ion coordination shells + {beyond_name.lower()}:")
                         for shell_name, (start, end) in label_boundaries.items():
                             if shell_name == beyond_name:
                                 print(f"    {shell_name}: {start:.2f} - ∞ Å")
@@ -6316,7 +6316,7 @@ class MolecularAnalysis:
                 )
         
         print("\n" + "="*80)
-        print(f"✓ Shell determination complete for {len(boundaries)} RDF curves")
+        print(f"Shell determination complete for {len(boundaries)} RDF curves")
         print("="*80 + "\n")
         
         return boundaries
@@ -6641,10 +6641,10 @@ class MolecularAnalysis:
                     label = parts[1].strip('[]').strip("'\"")
                     if label in available_labels:
                         current_label = label
-                        print(f"✓ Selected: {label}")
+                        print(f"Selected: {label}")
                         self._print_boundaries(label, boundaries[label])
                     else:
-                        print(f"✗ Label '{label}' not found.")
+                        print(f"Label '{label}' not found.")
                         print(f"Available labels (type without brackets):")
                         for lbl in available_labels:
                             print(f"  - {lbl}")
@@ -6689,7 +6689,7 @@ class MolecularAnalysis:
                             print(f"\nUpdated boundaries:")
                             self._print_boundaries(current_label, boundaries[current_label])
                         else:
-                            print(f"✗ Modification failed - see error above")
+                            print(f"Modification failed - see error above")
                     except ValueError:
                         print("Invalid value. Use a number")
                 
@@ -6760,7 +6760,7 @@ class MolecularAnalysis:
                     # Add merged shell
                     boundaries[current_label][merged_name] = (merged_start, merged_end)
                     
-                    print(f"\n✓ Merged {' + '.join(shell_names)} → {merged_name}")
+                    print(f"\nMerged {' + '.join(shell_names)} → {merged_name}")
                     print(f"  Range: {merged_start:.2f} - {merged_end:.2f} Å")
                     print(f"\nUpdated boundaries:")
                     self._print_boundaries(current_label, boundaries[current_label])
@@ -6789,13 +6789,13 @@ class MolecularAnalysis:
                         reset_label = parts[1].strip('[]').strip("'\"")
                         if reset_label in boundaries:
                             boundaries[reset_label] = original_boundaries[reset_label].copy()
-                            print(f"✓ Reset {reset_label} to original boundaries")
+                            print(f"Reset {reset_label} to original boundaries")
                             self._print_boundaries(reset_label, boundaries[reset_label])
                         else:
                             print(f"Label '{reset_label}' not found")
                     elif current_label is not None:
                         boundaries[current_label] = original_boundaries[current_label].copy()
-                        print(f"✓ Reset {current_label} to original boundaries")
+                        print(f"Reset {current_label} to original boundaries")
                         self._print_boundaries(current_label, boundaries[current_label])
                     else:
                         print("No RDF selected. Use 'reset <label>' or 'select <label>' first")
@@ -6841,7 +6841,7 @@ class MolecularAnalysis:
                         boundaries_json[label] = {k: list(v) for k, v in shells.items()}
                     with open(filename, 'w') as f:
                         json.dump(boundaries_json, f, indent=2)
-                    print(f"✓ Boundaries saved to {filename}")
+                    print(f"Boundaries saved to {filename}")
                 
                 elif cmd == 'load':
                     if len(parts) < 2:
@@ -6883,11 +6883,11 @@ class MolecularAnalysis:
                                     boundaries[json_label] = {k: tuple(v) for k, v in shells.items()}
                                     skipped_labels.append(json_label)
                         
-                        print(f"✓ Boundaries loaded from {filename}")
+                        print(f"Boundaries loaded from {filename}")
                         print(f"  {loaded_count} label(s) matched with current RDF data")
                         
                         if skipped_labels:
-                            print(f"  ⚠ {len(skipped_labels)} label(s) not found in current RDF dict:")
+                            print(f"  Warning: {len(skipped_labels)} label(s) not found in current RDF dict:")
                             for lbl in skipped_labels:
                                 print(f"    - {lbl}")
                             print("  (These boundaries are loaded but won't be used for plotting)")
@@ -7626,7 +7626,7 @@ class MolecularAnalysis:
             plt.tight_layout()
             if save_plot:
                 plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-                print(f"✓ Saved: {filename}")
+                print(f"Saved: {filename}")
             plt.show()
 
         return {

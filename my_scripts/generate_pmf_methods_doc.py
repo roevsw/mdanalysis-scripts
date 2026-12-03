@@ -198,7 +198,7 @@ def create_pmf_methods_document(output_path='PMF_Methods_Equations.docx'):
     
     # Save document
     doc.save(output_path)
-    print(f'✓ Word document created: {output_path}')
+    print(f'Word document created: {output_path}')
     return output_path
 
 

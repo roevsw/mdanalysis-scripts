@@ -85,7 +85,7 @@ rdf_api_clay_NEW = occ_analysis.molecular_rdf(
 )
 
 # Step 6: Check the new labels
-print("\n✓ NEW LABELS:")
+print("\nNEW LABELS:")
 for key in rdf_api_clay_NEW.keys():
     print(f"  {key}")
 

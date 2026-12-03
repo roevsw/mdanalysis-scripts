@@ -598,7 +598,7 @@ class RMSDClusterAnalyzer:
             phantom_count = len(self.cluster_centers) - len(valid_clusters)
             phantom_ids = [i for i in range(len(self.cluster_centers)) if i not in valid_clusters]
             
-            print(f"\n⚠ WARNING: Found {phantom_count} phantom cluster(s) with 0 points: {phantom_ids}")
+            print(f"\nWARNING: Found {phantom_count} phantom cluster(s) with 0 points: {phantom_ids}")
             print("  These are local density peaks with no nearby high-density data points.")
             print("  Removing phantom clusters and re-indexing...")
             
@@ -612,7 +612,7 @@ class RMSDClusterAnalyzer:
                 new_labels[mask] = new_idx
             self.cluster_labels = new_labels
             
-            print(f"\n✓ Fixed: Now have {len(self.cluster_centers)} valid clusters (0-{len(self.cluster_centers)-1})")
+            print(f"\nFixed: Now have {len(self.cluster_centers)} valid clusters (0-{len(self.cluster_centers)-1})")
             print("   All clusters now have assigned points.")
     
     def plot_clusters(self, figsize: Tuple[float, float] = (9, 7),
@@ -795,7 +795,7 @@ class RMSDClusterAnalyzer:
             noise_percent = 100 * noise_count / len(self.cluster_labels)
             f.write(f"\nNoise (scattered): {noise_count} frames ({noise_percent:.2f}%)\n")
         
-        print(f"\n✓ All cluster data saved to {out_path}/")
+        print(f"\nAll cluster data saved to {out_path}/")
     
     def export_gromacs_index(self, output_file: Union[str, Path],
                             include_noise: bool = False) -> None:
@@ -855,7 +855,7 @@ class RMSDClusterAnalyzer:
                         f.write(" " + " ".join(f"{frame+1:6d}" for frame in line_frames) + "\n")
                     f.write("\n")
         
-        print(f"✓ Created GROMACS index file: {output_path}")
+        print(f"Created GROMACS index file: {output_path}")
         print(f"\nFile contains:")
         for cluster_id in range(len(self.cluster_centers)):
             frames = self.get_cluster_frames(cluster_id=cluster_id)
@@ -923,7 +923,7 @@ class RMSDClusterAnalyzer:
         # Load universe
         print("Loading trajectory...")
         u = mda.Universe(str(topology_file), str(trajectory_file))
-        print(f"✓ Loaded {len(u.trajectory)} frames")
+        print(f"Loaded {len(u.trajectory)} frames")
         
         # Determine which clusters to extract
         if cluster_ids is None:
@@ -946,7 +946,7 @@ class RMSDClusterAnalyzer:
                     u.trajectory[frame_idx]  # Go to specific frame
                     writer.write(u.atoms)
             
-            print(f"  ✓ Written {len(frames)} frames")
+            print(f"  Written {len(frames)} frames")
         
         # Optionally extract noise
         if include_noise:
@@ -962,10 +962,10 @@ class RMSDClusterAnalyzer:
                         u.trajectory[frame_idx]
                         writer.write(u.atoms)
                 
-                print(f"  ✓ Written {len(noise_frames)} frames")
+                print(f"  Written {len(noise_frames)} frames")
         
         print("\n" + "="*60)
-        print("✓ All cluster trajectories extracted successfully!")
+        print("All cluster trajectories extracted successfully!")
         print(f"\nOutput files in {output_path}:")
         for cluster_id in cluster_ids:
             output_file = output_path / f"cluster_{cluster_id}.xtc"
@@ -1050,10 +1050,10 @@ class RMSDClusterAnalyzer:
             print(f"\nLoading trajectory data...")
             print(f"  Topology: {topology_file}")
             print(f"  Trajectory: {trajectory_file}")
-            print(f"  ✓ Loaded {len(u.trajectory)} frames")
+            print(f"  Loaded {len(u.trajectory)} frames")
             for cluster_id in cluster_ids:
                 print(f"  Cluster {cluster_id}: {self.trajectory_data[cluster_id]['n_frames']} frames")
-            print(f"✓ Trajectory data loaded for {len(cluster_ids)} clusters")
+            print(f"Trajectory data loaded for {len(cluster_ids)} clusters")
     
     def perform_pca(self, n_components: int = 2, exclude_noise: bool = True) -> Dict:
         """
@@ -1170,7 +1170,7 @@ class RMSDClusterAnalyzer:
         self.cluster_centers_pc = cluster_centers_pc  # Includes all clusters
         
         # Print results
-        print(f"\n  ✓ PCA complete")
+        print(f"\n  PCA complete")
         print(f"  Explained variance by component:")
         for i, (var, ratio) in enumerate(zip(pca.explained_variance_, 
                                              pca.explained_variance_ratio_), 1):
@@ -1355,7 +1355,7 @@ class RMSDClusterAnalyzer:
             'results': fe_data
         }
         
-        print(f"\n✓ Free energy calculation complete")
+        print(f"\nFree energy calculation complete")
         print(f"  Range: {min(d['delta_G'] for d in fe_data.values()):.2f} to "
               f"{max(d['delta_G'] for d in fe_data.values()):.2f} {units}")
         
@@ -1426,17 +1426,17 @@ class RMSDClusterAnalyzer:
                         break
             
             if not energy_groups:
-                print("⚠ Warning: No energy groups found in TPR file")
+                print("Warning: No energy groups found in TPR file")
                 print("  Check if energygrps was set in mdp file")
             else:
-                print(f"\n✓ Found {len(energy_groups)} energy groups:")
+                print(f"\nFound {len(energy_groups)} energy groups:")
                 for grp in energy_groups:
                     print(f"  - {grp}")
             
             return energy_groups
             
         except Exception as e:
-            print(f"✗ Error validating energy groups: {e}")
+            print(f"Error validating energy groups: {e}")
             return []
     
     def compute_energy_decomposition(self,
@@ -1605,7 +1605,7 @@ class RMSDClusterAnalyzer:
                     os.unlink(input_file)
                     
                     if result.returncode != 0:
-                        print(f"✗ Failed: {result.stderr}")
+                        print(f"Failed: {result.stderr}")
                         continue
                     
                     # Parse XVG file
@@ -1632,10 +1632,10 @@ class RMSDClusterAnalyzer:
                     if 'Time' not in pair_energies:
                         pair_energies['Time'] = np.array(times)
                     
-                    print(f"✓ ({len(energies)} frames, mean={np.mean(energies):.2f} kJ/mol)")
+                    print(f"({len(energies)} frames, mean={np.mean(energies):.2f} kJ/mol)")
                     
                 except Exception as e:
-                    print(f"✗ Error: {e}")
+                    print(f"Error: {e}")
                     continue
             
             # Compute total energy
@@ -1685,7 +1685,7 @@ class RMSDClusterAnalyzer:
             'data': energy_data
         }
         
-        print(f"\n✓ Energy decomposition complete")
+        print(f"\nEnergy decomposition complete")
         print(f"  Extracted energies for {len(energy_groups)} pairs across {len(cluster_ids)} clusters + whole system")
         
         # Print cluster-wise summary
@@ -1701,7 +1701,7 @@ class RMSDClusterAnalyzer:
             valid_clusters = [c for c in cluster_ids if c >= 0]
             noise_clusters = [c for c in cluster_ids if c < 0]
             if noise_clusters:
-                print(f"\n⚠️  Hiding noise cluster(s) {noise_clusters} from display (set include_noise=True to show)")
+                print(f"\nWarning: Hiding noise cluster(s) {noise_clusters} from display (set include_noise=True to show)")
                 print(f"   Note: Noise frames ARE still included in 'ALL' row statistics")
         
         for cid in sorted(valid_clusters):
@@ -1910,7 +1910,7 @@ class RMSDClusterAnalyzer:
                         else:
                             print(f"    {comp:10s}: {val:8.2f} kJ/mol")
         
-        print(f"\n✓ Per-cluster statistics computed")
+        print(f"\nPer-cluster statistics computed")
         
         return cluster_stats
     
@@ -1988,7 +1988,7 @@ class RMSDClusterAnalyzer:
                 print(f"    vdW:     {vdw_pct:5.1f}% ({vdw_mean:8.2f} kJ/mol)")
                 print(f"    Coulomb: {coulomb_pct:5.1f}% ({coulomb_mean:8.2f} kJ/mol)")
         
-        print(f"\n✓ Energy contributions computed")
+        print(f"\nEnergy contributions computed")
         
         return contributions
     
@@ -2047,11 +2047,11 @@ class RMSDClusterAnalyzer:
         
         for cid in cluster_ids:
             if energy_group_pair not in energy_data[cid]:
-                print(f"⚠ Warning: Energy pair {energy_group_pair} not found for cluster {cid}")
+                print(f"Warning: Energy pair {energy_group_pair} not found for cluster {cid}")
                 continue
             
             if component not in energy_data[cid][energy_group_pair]:
-                print(f"⚠ Warning: Component {component} not found for cluster {cid}")
+                print(f"Warning: Component {component} not found for cluster {cid}")
                 continue
             
             dG = fe_data[cid]['delta_G']
@@ -2062,7 +2062,7 @@ class RMSDClusterAnalyzer:
             cluster_data[cid] = {'delta_G': dG, 'energy': E}
         
         if len(delta_Gs) < 3:
-            print("✗ Error: Need at least 3 clusters for correlation")
+            print("Error: Need at least 3 clusters for correlation")
             return {'pearson_r': np.nan, 'pearson_p': np.nan,
                    'spearman_r': np.nan, 'spearman_p': np.nan,
                    'cluster_data': cluster_data}
@@ -2079,11 +2079,11 @@ class RMSDClusterAnalyzer:
         print(f"  Spearman r = {spearman_r:6.3f}, p = {spearman_p:.3e}")
         
         if np.abs(pearson_r) > 0.7 and pearson_p < 0.05:
-            print(f"  ✓ Strong significant correlation")
+            print(f"  Strong significant correlation")
         elif np.abs(pearson_r) > 0.5 and pearson_p < 0.05:
-            print(f"  ✓ Moderate significant correlation")
+            print(f"  Moderate significant correlation")
         elif pearson_p < 0.05:
-            print(f"  ✓ Weak but significant correlation")
+            print(f"  Weak but significant correlation")
         else:
             print(f"  ○ No significant correlation")
         
@@ -2228,11 +2228,11 @@ class RMSDClusterAnalyzer:
                 try:
                     with open(cache_file, 'rb') as f:
                         cached_data = pickle.load(f)
-                    print(f"✓ Successfully loaded cached RDF data")
+                    print(f"Successfully loaded cached RDF data")
                     print(f"{'='*60}\n")
                     return cached_data
                 except Exception as e:
-                    print(f"⚠ Failed to load cache: {e}")
+                    print(f"Warning: Failed to load cache: {e}")
                     print(f"Recomputing RDF...\n")
         
         # Handle batch processing
@@ -2296,7 +2296,7 @@ class RMSDClusterAnalyzer:
                 group1 = u.select_atoms(sel1)
                 group2 = u.select_atoms(sel2)
             except Exception as e:
-                print(f"    ⚠ Selection error: {e}")
+                print(f"    Warning: Selection error: {e}")
                 continue
             
             print(f"    Group 1: {len(group1)} atoms")
@@ -2329,14 +2329,14 @@ class RMSDClusterAnalyzer:
             first_peak_idx = np.argmax(gr[:len(gr)//2])
             first_peak_r = r[first_peak_idx]
             first_peak_gr = gr[first_peak_idx]
-            print(f"    ✓ First peak at r={first_peak_r:.2f} Å, g(r)={first_peak_gr:.2f}")
+            print(f"    First peak at r={first_peak_r:.2f} Å, g(r)={first_peak_gr:.2f}")
         
         # Store for later access
         if not hasattr(self, 'rdf_data'):
             self.rdf_data = {}
         self.rdf_data[f"{selection1}__{selection2}"] = rdf_results
         
-        print(f"\n✓ RDF computed for {len(rdf_results)} clusters")
+        print(f"\nRDF computed for {len(rdf_results)} clusters")
         return rdf_results
     
     def _get_cache_filename(self, selection1, selection2, cluster_ids, 
@@ -2416,14 +2416,14 @@ class RMSDClusterAnalyzer:
                 size_str = f"{size_kb:.2f} KB"
             
             print(f"\n{'='*60}")
-            print(f"✓ RDF CACHE SAVED")
+            print(f"RDF CACHE SAVED")
             print(f"{'='*60}")
             print(f"File: {os.path.basename(cache_file)}")
             print(f"Size: {size_str}")
             print(f"Path: {cache_file}")
             print(f"{'='*60}\n")
         except Exception as e:
-            print(f"\n⚠ Failed to save cache: {e}\n")
+            print(f"\nWarning: Failed to save cache: {e}\n")
     
     def _compute_rdf_batch(self, selection1: Union[str, List[str]], 
                           selection2: Union[str, List[str]],
@@ -2432,12 +2432,12 @@ class RMSDClusterAnalyzer:
         """Internal method for batch RDF computation with optional parallelization."""
         import os
         
-        # CRITICAL: MDAnalysis Universe objects are NOT thread-safe!
+        # MDAnalysis Universe objects are NOT thread-safe!
         # Parallel execution causes data corruption and garbage RDF values.
         # Force serial execution until proper thread-safe implementation.
         if n_jobs > 1:
             print(f"\n{'='*60}")
-            print(f"⚠ WARNING: Parallel RDF computation disabled")
+            print(f"WARNING: Parallel RDF computation disabled")
             print(f"{'='*60}")
             print(f"  MDAnalysis trajectory access is not thread-safe.")
             print(f"  Parallel execution causes data corruption.")
@@ -2483,7 +2483,7 @@ class RMSDClusterAnalyzer:
                 batch_results[sel1_name][sel2_name] = rdf_result
         
         print(f"\n{'='*60}")
-        print(f"✓ BATCH COMPLETE: {total_pairs} RDF pairs computed")
+        print(f"BATCH COMPLETE: {total_pairs} RDF pairs computed")
         print(f"{'='*60}\n")
         
         return batch_results
@@ -2631,7 +2631,7 @@ class RMSDClusterAnalyzer:
                 'selection2': selection2
             }
             
-            print(f"    ✓ Frames: {n_frames}")
+            print(f"    Frames: {n_frames}")
             print(f"      Mean: {mean_dist:.2f} ± {std_dist:.2f} Å")
             print(f"      Median: {median_dist:.2f} Å")
             if normalize:
@@ -2645,7 +2645,7 @@ class RMSDClusterAnalyzer:
         key = name if name else f"{selection1}__{selection2}"
         self.distance_data[key] = dist_results
         
-        print(f"\n✓ Distance distributions computed (key: '{key}')")
+        print(f"\nDistance distributions computed (key: '{key}')")
         return dist_results
     
     def export_distance_data_for_multi_system(self, system_name: str, 
@@ -2735,12 +2735,12 @@ class RMSDClusterAnalyzer:
             output_path = Path(output_file)
             with open(output_path, 'wb') as f:
                 pickle.dump(export_data, f, protocol=pickle.HIGHEST_PROTOCOL)
-            print(f"\n✓ Distance data exported to: {output_path}")
+            print(f"\nDistance data exported to: {output_path}")
             print(f"  System: {system_name}")
             print(f"  Clusters: {cluster_ids}")
             print(f"  Distance keys: {available_keys}")
         else:
-            print(f"\n✓ Distance data prepared for system: {system_name}")
+            print(f"\nDistance data prepared for system: {system_name}")
             print(f"  Clusters: {cluster_ids}")
             print(f"  Distance keys: {available_keys}")
         
@@ -2878,7 +2878,7 @@ class RMSDClusterAnalyzer:
             output_path = Path(output_file)
             with open(output_path, 'wb') as f:
                 pickle.dump(export_data, f, protocol=pickle.HIGHEST_PROTOCOL)
-            print(f"\n✓ Coordination data exported to: {output_path}")
+            print(f"\nCoordination data exported to: {output_path}")
             print(f"  System: {system_name}")
             print(f"  Clusters: {cluster_ids}")
             print(f"  Coordination keys: {available_keys}")
@@ -2887,7 +2887,7 @@ class RMSDClusterAnalyzer:
                 for alias_name, alias_key in export_data['moiety_aliases'].items():
                     print(f"    '{alias_name}' → '{alias_key}'")
         else:
-            print(f"\n✓ Coordination data prepared for system: {system_name}")
+            print(f"\nCoordination data prepared for system: {system_name}")
             print(f"  Clusters: {cluster_ids}")
             print(f"  Coordination keys: {available_keys}")
             if export_data['moiety_aliases']:
@@ -3115,7 +3115,7 @@ class RMSDClusterAnalyzer:
                 'neighbor_selection': neighbor_selection
             }
             
-            print(f"    ✓ Mean CN: {coord_results[cluster_id]['mean_cn']:.2f} ± {coord_results[cluster_id]['std_cn']:.2f}")
+            print(f"    Mean CN: {coord_results[cluster_id]['mean_cn']:.2f} ± {coord_results[cluster_id]['std_cn']:.2f}")
         
         # Store
         if not hasattr(self, 'coordination_data'):
@@ -3123,7 +3123,7 @@ class RMSDClusterAnalyzer:
         key = f"{center_selection}__{neighbor_selection}__{cutoff}"
         self.coordination_data[key] = coord_results
         
-        print(f"\n✓ Coordination numbers computed")
+        print(f"\nCoordination numbers computed")
         return coord_results
     
     def _detect_separate_rings(self, atom_group, min_ring_size: int = 5):
@@ -3150,7 +3150,7 @@ class RMSDClusterAnalyzer:
             from rdkit import Chem
             from rdkit.Chem import AllChem
         except ImportError:
-            print("    ⚠ RDKit not available - using all atoms as single ring")
+            print("    Warning: RDKit not available - using all atoms as single ring")
             return [list(range(len(atom_group)))]
         
         # Build RDKit molecule from atom connectivity
@@ -3173,7 +3173,7 @@ class RMSDClusterAnalyzer:
                 if match:
                     element = match.group(1)
                 else:
-                    print(f"    ⚠ Cannot determine element for atom {atom.name} - using Carbon")
+                    print(f"    Warning: Cannot determine element for atom {atom.name} - using Carbon")
                     element = 'C'
             
             try:
@@ -3181,7 +3181,7 @@ class RMSDClusterAnalyzer:
                 rd_idx = mol.AddAtom(rd_atom)
                 atom_idx_map[atom.index] = rd_idx
             except Exception as e:
-                print(f"    ⚠ Error adding atom {atom.name} (element: {element}): {e}")
+                print(f"    Warning: Error adding atom {atom.name} (element: {element}): {e}")
                 print(f"    Falling back to single ring (all atoms)")
                 return [list(range(len(atom_group)))]
         
@@ -3220,7 +3220,7 @@ class RMSDClusterAnalyzer:
                 detected_rings.append(ag_indices)
         
         if len(detected_rings) == 0:
-            print("    ⚠ No rings detected - using all atoms")
+            print("    Warning: No rings detected - using all atoms")
             return [list(range(len(atom_group)))]
         
         return detected_rings
@@ -3750,7 +3750,7 @@ class RMSDClusterAnalyzer:
         # ═══════════════════════════════════════════════════════════
         if extract_trajectory_frames:
             if not topology_file or not trajectory_file:
-                print("\n⚠ WARNING: Trajectory extraction skipped!")
+                print("\nWARNING: Trajectory extraction skipped!")
                 print("  Missing required files: topology_file and/or trajectory_file")
                 print("  Example: topology_file='nvt.tpr', trajectory_file='nvt.xtc'")
             else:
@@ -4056,7 +4056,7 @@ class RMSDClusterAnalyzer:
                 'reference_vector': reference_vector
             }
             
-            print(f"    ✓ Mean angle: {np.mean(angles):.1f} ± {np.std(angles):.1f}°")
+            print(f"    Mean angle: {np.mean(angles):.1f} ± {np.std(angles):.1f}°")
             print(f"      Median angle: {np.median(angles):.1f}°")
         
         # Store
@@ -4071,7 +4071,7 @@ class RMSDClusterAnalyzer:
         
         self.orientation_data[storage_key] = angle_results
         
-        print(f"\n✓ Orientation angles computed")
+        print(f"\nOrientation angles computed")
         return angle_results
 
     
@@ -4240,7 +4240,7 @@ class RMSDClusterAnalyzer:
                     
                     if len(donor_hydrogen_pairs) == 0:
                         if not is_multi_cutoff:
-                            print(f"    ⚠️  No bonded hydrogens found! Check topology.")
+                            print(f"    Warning: No bonded hydrogens found! Check topology.")
                         hbond_results[cluster_id] = {
                             'timeseries': np.zeros(len(frames)),
                             'n_hbonds': 0,
@@ -4403,7 +4403,7 @@ class RMSDClusterAnalyzer:
                     }
                     
                     if not is_multi_cutoff:
-                        print(f"    ✓ Unique H-bonds detected: {len(all_hbonds)}")
+                        print(f"    Unique H-bonds detected: {len(all_hbonds)}")
                         print(f"      Mean H-bonds per frame: {mean_count:.2f}")
                         print(f"      Mean H-bond lifetime: {mean_lifetime:.1f} frames")
                         if len(all_hbonds) > 0:
@@ -4464,12 +4464,12 @@ class RMSDClusterAnalyzer:
         
         # Return appropriate structure
         if is_multi_cutoff:
-            print(f"\n✓ Multi-cutoff hydrogen bond analysis completed")
+            print(f"\nMulti-cutoff hydrogen bond analysis completed")
             print(f"  Access results: hbond_results[(distance, angle)][cluster_id]")
             return all_results
         else:
             # For single cutoff, return the inner dict directly (backward compatible)
-            print(f"\n✓ Hydrogen bond analysis completed")
+            print(f"\nHydrogen bond analysis completed")
             return all_results[(distance_cutoffs[0], angle_cutoffs[0])]
     
     def format_hbond_pairs(self, hbond_key: str, cluster_id: int, 
@@ -4976,7 +4976,7 @@ class RMSDClusterAnalyzer:
             print(f"      • Molecule: {len(mol_atoms)} atoms")
             
             if len(ion_atoms) == 0:
-                print(f"    ⚠ Warning: No ions found, skipping cluster {cluster_id}")
+                print(f"    Warning: No ions found, skipping cluster {cluster_id}")
                 continue
             
             # Storage arrays
@@ -4996,7 +4996,7 @@ class RMSDClusterAnalyzer:
                 ion_pos = ion_atoms.positions
                 mol_pos = mol_atoms.positions
                 
-                # CRITICAL FIX: Check EACH ion individually, not their average!
+                # Check EACH ion individually, not their average!
                 # A frame has bridging if ANY ion forms a bridge
                 frame_has_bridge = False
                 frame_angles = []
@@ -5179,7 +5179,7 @@ class RMSDClusterAnalyzer:
             
             # Print summary
             print(f"\n    ═══════════════════════════════════════════════════════════")
-            print(f"    ✓ Bridging Analysis Complete")
+            print(f"    Bridging Analysis Complete")
             print(f"    ═══════════════════════════════════════════════════════════")
             print(f"    Bridge frequency: {bridge_freq:.2f}%")
             print(f"    Number of bridging events: {len(lifetimes)}")
@@ -5200,7 +5200,7 @@ class RMSDClusterAnalyzer:
         self.bridging_data[key] = bridging_results
         
         print(f"\n{'='*70}")
-        print(f"✓ Ion Bridging Analysis Completed")
+        print(f"Ion Bridging Analysis Completed")
         print(f"{'='*70}\n")
         
         return bridging_results
@@ -5366,7 +5366,7 @@ class RMSDClusterAnalyzer:
                 import pandas as pd
                 df_angles = pd.DataFrame(angle_comparison_data)
                 report['angle_comparison'] = df_angles
-                print(f"\n  ✓ Angle comparison complete ({len(angle_range)} thresholds tested)")
+                print(f"\n  Angle comparison complete ({len(angle_range)} thresholds tested)")
                 
                 # Display formatted tables
                 if display_tables:
@@ -5475,7 +5475,7 @@ class RMSDClusterAnalyzer:
                 }
             }
             report['distance_analysis'] = distance_stats
-            print(f"  ✓ Distance analysis complete (sampled {len(frames)} frames)")
+            print(f"  Distance analysis complete (sampled {len(frames)} frames)")
             
             # Display formatted distance statistics
             if display_tables:
@@ -5543,7 +5543,7 @@ class RMSDClusterAnalyzer:
                         bridge_count += 1
             
             report['bridge_frames'] = bridge_frames_info
-            print(f"  ✓ Extracted {len(bridge_frames_info)} bridge frames")
+            print(f"  Extracted {len(bridge_frames_info)} bridge frames")
             
             # Display frame information table
             if display_tables and len(bridge_frames_info) > 0:
@@ -5580,7 +5580,7 @@ class RMSDClusterAnalyzer:
                         mol_val = row['Mol_Dist'] if row['Mol_Dist'] is not None else 0.0
                         f.write(f"{row['Cluster']} {row['Actual_Frame']} {angle_val:.2f} {clay_val:.2f} {mol_val:.2f}\n")
                 
-                print(f"\n  ✓ Frame information saved to: {save_frames_to_file}")
+                print(f"\n  Frame information saved to: {save_frames_to_file}")
         else:
             report['bridge_frames'] = None
             print("\n[4/4] Frame extraction skipped")
@@ -5616,7 +5616,7 @@ class RMSDClusterAnalyzer:
             with open(save_to_file, 'w') as f:
                 f.write(report_text_str)
             report['report_text'] = report_text_str
-            print(f"\n✓ Report saved to: {save_to_file}")
+            print(f"\nReport saved to: {save_to_file}")
         
         # ═══════════════════════════════════════════════════════════
         # 6. Optional: Extract trajectory frames directly
@@ -5627,15 +5627,15 @@ class RMSDClusterAnalyzer:
             print("="*80)
             
             if topology_file is None or trajectory_file is None:
-                print("⚠ ERROR: extract_trajectory_frames requires topology_file and trajectory_file!")
+                print("Warning: ERROR: extract_trajectory_frames requires topology_file and trajectory_file!")
                 print("         Example: topology_file='nvt.tpr', trajectory_file='nvt.xtc'")
                 report['extracted_trajectories'] = None
             elif not extract_frames:
-                print("⚠ ERROR: extract_trajectory_frames requires extract_frames=True!")
+                print("Warning: ERROR: extract_trajectory_frames requires extract_frames=True!")
                 print("         Enable extract_frames=True to collect bridge frame information.")
                 report['extracted_trajectories'] = None
             elif not bridge_frames_info:
-                print("⚠ WARNING: No bridge frames found in the analysis!")
+                print("WARNING: No bridge frames found in the analysis!")
                 print("           Check your selection criteria and cutoff parameters.")
                 print(f"           Current settings: angle_threshold={angle_threshold}°, ")
                 print(f"           cutoff_clay_ion={cutoff_clay_ion}Å, cutoff_ion_molecule={cutoff_ion_molecule}Å")
@@ -5658,8 +5658,8 @@ class RMSDClusterAnalyzer:
                 try:
                     import MDAnalysis as mda
                     u = mda.Universe(topology_file, trajectory_file)
-                    print(f"  ✓ Loaded trajectory with {len(u.trajectory)} frames")
-                    print(f"  ✓ System contains {len(u.atoms)} atoms")
+                    print(f"  Loaded trajectory with {len(u.trajectory)} frames")
+                    print(f"  System contains {len(u.atoms)} atoms")
                     
                     # Convert bridge_frames_info to DataFrame for easier manipulation
                     df_frames = pd.DataFrame(bridge_frames_info)
@@ -5691,7 +5691,7 @@ class RMSDClusterAnalyzer:
                                 if frame_idx % 5 == 0 or frame_idx == n_frames:
                                     print(f"      Progress: {frame_idx}/{n_frames} frames", end="\r")
                         
-                        print(f"\n      ✓ Saved to {output_file}")
+                        print(f"\n      Saved to {output_file}")
                         extracted_files.append(output_file)
                     
                     report['extracted_trajectories'] = extracted_files
@@ -5715,7 +5715,7 @@ class RMSDClusterAnalyzer:
                     print("="*80)
                     
                 except Exception as e:
-                    print(f"\n⚠ ERROR during trajectory extraction: {e}")
+                    print(f"\nWarning: ERROR during trajectory extraction: {e}")
                     import traceback
                     traceback.print_exc()
                     report['extracted_trajectories'] = None
@@ -5841,7 +5841,7 @@ class RMSDClusterAnalyzer:
                     elif cluster_id in value1:  # Try integer key
                         rdf_dict_flat[key1] = value1[cluster_id]
                     else:
-                        print(f"⚠️  Cluster {cluster_id} not found for {key1}, using cluster 0")
+                        print(f"Warning: Cluster {cluster_id} not found for {key1}, using cluster 0")
                         rdf_dict_flat[key1] = value1.get('cluster_0', value1.get(0, value1))
                 else:
                     # Another level (batch format): {'Na': {cluster_data}}
@@ -5883,7 +5883,7 @@ class RMSDClusterAnalyzer:
                 
                 # Ensure required fields exist
                 if 'bins' not in rdf_data_item or 'rdf' not in rdf_data_item:
-                    print(f"⚠️  Warning: {label} missing required fields. Available: {list(rdf_data_item.keys())}")
+                    print(f"Warning: {label} missing required fields. Available: {list(rdf_data_item.keys())}")
         
         print(f"\n{'='*70}")
         print(f"SPATIAL BINDING REGION EDITOR")
@@ -5920,18 +5920,18 @@ class RMSDClusterAnalyzer:
         
         if defined_regions:
             print(f"\n{'='*70}")
-            print(f"✓ SPATIAL BINDING REGIONS DEFINED")
+            print(f"SPATIAL BINDING REGIONS DEFINED")
             print(f"{'='*70}")
             for ion_label, regions in defined_regions.items():
                 print(f"\n{ion_label}:")
                 for region_name, (start, end) in sorted(regions.items()):
                     print(f"  {region_name}: {start:.2f} - {end:.2f} Å")
             print()
-            print(f"✓ Boundaries stored in analyzer.spatial_binding_boundaries")
-            print(f"✓ Will be automatically used in spatial binding analysis & visualization")
+            print(f"Boundaries stored in analyzer.spatial_binding_boundaries")
+            print(f"Will be automatically used in spatial binding analysis & visualization")
             print(f"{'='*70}\n")
         else:
-            print(f"\n⚠️  No regions defined. Run this method again to define regions.")
+            print(f"\nWarning: No regions defined. Run this method again to define regions.")
         
         return boundaries
     
@@ -6134,7 +6134,7 @@ class RMSDClusterAnalyzer:
                     if i < 3:
                         first_atom_positions.append(u.atoms[0].position.copy())
             
-            print(f"  ✓ Temporary cluster trajectory created")
+            print(f"  Temporary cluster trajectory created")
             print(f"  Verification - First atom positions in written frames:")
             for i, pos in enumerate(first_atom_positions):
                 print(f"    Frame {i}: {pos[:3]}")  # First 3 coordinates
@@ -6157,7 +6157,7 @@ class RMSDClusterAnalyzer:
             if hasattr(self, 'spatial_binding_boundaries') and self.spatial_binding_boundaries:
                 if 'rdf_boundaries' not in analysis_kwargs:
                     analysis_kwargs['rdf_boundaries'] = self.spatial_binding_boundaries
-                    print(f"  ✓ Using stored spatial binding boundaries")
+                    print(f"  Using stored spatial binding boundaries")
                     
                     # Auto-generate peaks dict if not provided
                     if 'peaks' not in analysis_kwargs:
@@ -6178,7 +6178,7 @@ class RMSDClusterAnalyzer:
                         
                         if auto_peaks:
                             analysis_kwargs['peaks'] = auto_peaks
-                            print(f"  ✓ Auto-generated peaks dict:")
+                            print(f"  Auto-generated peaks dict:")
                             for key, regions in auto_peaks.items():
                                 print(f"    {key}: {regions}")
             
@@ -6204,7 +6204,7 @@ class RMSDClusterAnalyzer:
             import os
             if os.path.exists(tmp_traj_path):
                 os.remove(tmp_traj_path)
-                print(f"  ✓ Temporary file cleaned up")
+                print(f"  Temporary file cleaned up")
         
         # Prepare cluster metadata
         cluster_metadata = {
@@ -6249,7 +6249,7 @@ class RMSDClusterAnalyzer:
                 spatial_results['spatial_binding_boundaries'] = boundaries_to_store
         
         # Print summary
-        print(f"\n✓ Spatial binding analysis complete for Cluster {cluster_id}")
+        print(f"\nSpatial binding analysis complete for Cluster {cluster_id}")
         if is_multi_target:
             print(f"  Targets analyzed: {[k for k in spatial_results.keys() if k not in ['cluster_metadata', 'spatial_binding_boundaries']]}")
             total_contacts_list = [spatial_results[k].get('total_contacts', 0) for k in spatial_results.keys() 
@@ -6473,7 +6473,7 @@ Examples:
         # Save cluster data
         analyzer.save_cluster_frames(out_dir)
         
-        print(f"\n✓ Found and saved {n_clusters} clusters")
+        print(f"\nFound and saved {n_clusters} clusters")
     else:
         # Save basic summary
         with open(out_dir / "density_summary.txt", "w") as f:
@@ -6490,7 +6490,7 @@ Examples:
             f.write(f"\nTo find clusters, re-run with --find-clusters\n")
     
     print(f"\n" + "=" * 60)
-    print(f"✓ All outputs saved to {out_dir}/")
+    print(f"All outputs saved to {out_dir}/")
     print(f"  - density_scatter.png")
     print(f"  - density_heatmap.png")
     if args.find_clusters:
@@ -6589,10 +6589,10 @@ def analyze_multiple_reference_pairs(rmsd_files: Dict[str, str],
         
         # Check if files exist
         if label1 not in rmsd_files:
-            print(f"⚠ Warning: No file provided for '{label1}', skipping...")
+            print(f"Warning: No file provided for '{label1}', skipping...")
             continue
         if label2 not in rmsd_files:
-            print(f"⚠ Warning: No file provided for '{label2}', skipping...")
+            print(f"Warning: No file provided for '{label2}', skipping...")
             continue
         
         # Create output directory for this pair
@@ -6644,18 +6644,18 @@ def analyze_multiple_reference_pairs(rmsd_files: Dict[str, str],
                                    dpi=300, bbox_inches='tight')
                 plt.close(fig_heatmap)
                 
-                print(f"   ✓ Plots saved to {pair_dir}/")
+                print(f"   Plots saved to {pair_dir}/")
             except Exception as e:
-                print(f"   ⚠ Plot generation warning: {e}")
+                print(f"   Warning: Plot generation warning: {e}")
         
         # Store analyzer
         analyzers[pair_name] = analyzer
         
-        print(f"\n✓ Completed analysis for {pair_name}")
+        print(f"\nCompleted analysis for {pair_name}")
         print(f"  Output directory: {pair_dir}/")
     
     print(f"\n{'='*70}")
-    print(f"✓ BATCH ANALYSIS COMPLETE")
+    print(f"BATCH ANALYSIS COMPLETE")
     print(f"{'='*70}")
     print(f"Analyzed {len(analyzers)} reference pairs:")
     for pair_name in analyzers.keys():

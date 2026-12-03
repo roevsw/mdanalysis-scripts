@@ -488,12 +488,12 @@ class ClayKd:
         sep = "━" * 58
 
         print("\n" + sep)
-        print("  📊 ClayKd — Binding Free Energy & Dissociation Constant")
+        print("  ClayKd — Binding Free Energy & Dissociation Constant")
         print(f"  Convention: bulk at start (r={self.r[0]:.2f} nm) → surface at end (r={self.r[-1]:.2f} nm)")
         print(sep)
 
         # Temperature and path info
-        print(f"\n  ⚙️  Simulation conditions:")
+        print(f"\n   Simulation conditions:")
         print(f"     Temperature        : {r['T_K']:.2f} K")
         print(f"     kT                 : {self._K_B * r['T_K']:.4f} kJ/mol")
         print(f"     c° (standard conc.) : {r['c_std_nm3']:.4f} nm⁻³  (1 M = {self._C_STD:.4f} nm⁻³)")
@@ -502,31 +502,31 @@ class ClayKd:
         print(f"       • Bulk region    : {r['n_bulk']} images (r > {r['r_saddle_nm']:.3f} nm)")
 
         # Saddle / barrier
-        print(f"\n  🏔️  Transition state (saddle):")
+        print(f"\n   Transition state (saddle):")
         print(f"     r_saddle           : {r['r_saddle_nm']:.3f} nm")
         print(f"     W_saddle           : {r['w_saddle_kJ']:+.2f} kJ/mol")
         print(f"     Forward barrier    : {r['dG_fwd_kJ']:+.2f} kJ/mol  (bulk → TS)")
         print(f"     Reverse barrier    : {r['dG_rev_kJ']:+.2f} kJ/mol  (well → TS)")
 
         # Partition-function method
-        print(f"\n  📐 Partition-function method (Roux 2004):")
+        print(f"\n  Partition-function method (Roux 2004):")
         print(f"     I_bound            : {r['I_bound_nm']:.6f} nm")
         print(f"     c° × I_bound       : {r['c_std_nm3'] * r['I_bound_nm']:.6f}")
         print(f"     ΔG°_bind           : {r['dG_pf_kJ']:+.2f} kJ/mol")
         print(f"     Kd                 : {self._fmt_kd(r['Kd_pf_M'])}  ({r['Kd_pf_M']:.3e} M)")
 
         # Endpoint method
-        print(f"\n  📐 Endpoint method (W_surface − W_bulk):")
+        print(f"\n  Endpoint method (W_surface − W_bulk):")
         print(f"     W_bulk (start)     : {r['w_bulk_kJ']:+.2f} kJ/mol")
         print(f"     W_surface (end)    : {r['w_surface_kJ']:+.2f} kJ/mol")
         print(f"     ΔG°_bind           : {r['dG_ep_kJ']:+.2f} kJ/mol")
         print(f"     Kd                 : {self._fmt_kd(r['Kd_ep_M'])}  ({r['Kd_ep_M']:.3e} M)")
 
         # Check consistency
-        print(f"\n  ✅ Consistency check:")
+        print(f"\n  Consistency check:")
         ratio = r['Kd_pf_M'] / r['Kd_ep_M'] if r['Kd_ep_M'] != 0 else float('inf')
         if 0.5 < ratio < 2.0:
-            print(f"     PF / Endpoint ratio: {ratio:.2f}  →  Good agreement ✓")
+            print(f"     PF / Endpoint ratio: {ratio:.2f}  →  Good agreement ")
         else:
             print(f"     PF / Endpoint ratio: {ratio:.2f}  →  Large discrepancy! Check integration.")
 
@@ -584,7 +584,7 @@ class ClayKd:
 
         if verbose:
             print("\n" + "━" * 58)
-            print("  🔬 Comparison with experimental data")
+            print("  Comparison with experimental data")
             print("━" * 58)
             print(f"\n  Experimental:")
             print(f"     Temperature     : {T_exp:.2f} K")
@@ -592,10 +592,10 @@ class ClayKd:
             print(f"     ΔG°             : {dG_exp:+.2f} kJ/mol")
             print(f"\n  Partition-function method:")
             print(f"     ΔΔG°            : {dG_diff_pf:+.2f} kJ/mol")
-            print(f"     Kd ratio        : {ratio_pf:.1f}x  ({'✓ within 10×' if ratio_pf < 10 else '✗ outside 10×'})")
+            print(f"     Kd ratio        : {ratio_pf:.1f}x  ({'within 10×' if ratio_pf < 10 else 'outside 10×'})")
             print(f"\n  Endpoint method:")
             print(f"     ΔΔG°            : {dG_diff_ep:+.2f} kJ/mol")
-            print(f"     Kd ratio        : {ratio_ep:.1f}x  ({'✓ within 10×' if ratio_ep < 10 else '✗ outside 10×'})")
+            print(f"     Kd ratio        : {ratio_ep:.1f}x  ({'within 10×' if ratio_ep < 10 else 'outside 10×'})")
             print("━" * 58 + "\n")
 
         return results

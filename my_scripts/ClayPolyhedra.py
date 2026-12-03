@@ -573,7 +573,7 @@ def export_surface_glb(
 
     n_verts = len(vertices)
     n_faces = len(faces)
-    print(f"  ✓ Surface GLB saved → {path}")
+    print(f"  Surface GLB saved → {path}")
     print(f"    {n_verts:,} vertices  |  {n_faces:,} triangles  |  z_scale={z_scale}")
 
 
@@ -929,9 +929,9 @@ def export_clay_network_glb(
     print(f"  Using z-slice index {z_slice_index}  (z_center = {z_center:.2f} Å)")
     
     if combine_mg_layers:
-        print(f"  🔗 Mg layer combination: ENABLED (showing Mg from both clay layers)")
+        print(f"  Mg layer combination: ENABLED (showing Mg from both clay layers)")
     else:
-        print(f"  🔗 Mg layer combination: DISABLED (separating Mg by layer)")
+        print(f"  Mg layer combination: DISABLED (separating Mg by layer)")
 
     # ── 2. Get Si / Mg XY positions ───────────────────────────────────────
     # Priority: direct atom selection from universe (same as plotter) → grid fallback
@@ -1111,7 +1111,7 @@ def export_clay_network_glb(
     gltf.buffers.append(pygltflib.Buffer(byteLength=len(combined)))
     gltf.set_binary_blob(combined)
     gltf.save_binary(path)
-    print(f"  ✓ Clay network GLB saved → {path}")
+    print(f"  Clay network GLB saved → {path}")
     print(f"    Meshes: {[n for n, (v,_,_) in meshes.items() if v is not None]}")
 
     # ── 4. Export additional 2D formats (SVG/PDF) ─────────────────────────
@@ -1180,7 +1180,7 @@ def export_clay_network_glb(
         for fmt in additional_formats:
             fmt_filename = f"{base}.{fmt}"
             plt.savefig(fmt_filename, dpi=300, bbox_inches='tight', transparent=True)
-            print(f"  ✓ Clay network {fmt.upper()} saved → {fmt_filename}")
+            print(f"  Clay network {fmt.upper()} saved → {fmt_filename}")
         
         plt.close(fig)
 
@@ -1484,7 +1484,7 @@ class ClayPolyhedraVisualizer:
                 f"No atoms matched ligand_selection='{ligand_selection}'"
             )
 
-        print(f"📐 ClayPolyhedraVisualizer  (frame {self.frame})")
+        print(f"ClayPolyhedraVisualizer  (frame {self.frame})")
         print(f"  Box          : {lx:.2f} × {ly:.2f} × {lz:.2f} Å")
         print(f"  Centre atoms : {len(center_ag)}")
         print(f"  Ligand atoms : {len(ligand_ag)}")
@@ -1620,7 +1620,7 @@ class ClayPolyhedraVisualizer:
                     label_fontsize=cavity_label_fontsize,
                 )
             else:
-                print("  ⚠ No 6-membered Si rings detected. "
+                print("  Warning: No 6-membered Si rings detected. "
                       "Ensure Si atoms are included in center_selection.")
 
         # ---- Build scene axis kwargs (honour spatial filters) ----
@@ -1733,12 +1733,12 @@ class ClayPolyhedraVisualizer:
             fig.update_layout(paper_bgcolor=_bg)
             if save_png_camera is not None:
                 fig.update_layout(scene_camera=_scene_camera if _scene_camera else {})
-            print(f"  💾 Saved transparent PNG → {save_png}")
+            print(f"  Saved transparent PNG → {save_png}")
 
         # ---- GLB export for Blender ----
         if save_glb is not None:
             _write_glb(fig, save_glb)
-            print(f"  💾 Saved Blender GLB → {save_glb}")
+            print(f"  Saved Blender GLB → {save_glb}")
 
         return fig
 
@@ -1781,7 +1781,7 @@ class ClayPolyhedraVisualizer:
         pairs, _d = capped_distance(c_pos_raw, l_pos_raw, bond_cutoff, box=box)
 
         if len(pairs) == 0:
-            print("  ⚠ No centre–ligand bonds found.  "
+            print("  Warning: No centre–ligand bonds found.  "
                   f"Increase bond_cutoff (current: {bond_cutoff:.2f} Å).")
             return []
 

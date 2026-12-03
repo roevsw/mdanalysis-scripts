@@ -128,7 +128,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         self.cations = self.universe.select_atoms(cation)
         self.anions = self.universe.select_atoms(anion)
         
-        # FIX: Properly identify and store ion types as AtomGroup objects
+        # Properly identify and store ion types as AtomGroup objects
         self.cation_types = self._identify_ion_types(self.cations)
         self.anion_types = self._identify_ion_types(self.anions)
         
@@ -622,18 +622,18 @@ class ZDirectionalAnalysis(AnalysisBase):
         '''Enable collection of per-frame data for bootstrap analysis'''
         
         if not hasattr(self.results, 'per_frame_histograms'):
-            print("❌ Results storage not initialized. Run _setup_results_storage() first.")
+            print("Results storage not initialized. Run _setup_results_storage() first.")
             return False
         
         self.results.per_frame_histograms['store_per_frame'] = True
-        print("✅ Per-frame histogram collection enabled for bootstrap analysis")
+        print("Per-frame histogram collection enabled for bootstrap analysis")
         return True
 
     def disable_bootstrap_data_collection(self):
         '''Disable per-frame data collection to save memory'''
         if hasattr(self.results, 'per_frame_histograms'):
             self.results.per_frame_histograms['store_per_frame'] = False
-            print("⚠️  Per-frame histogram collection disabled")
+            print("Warning: Per-frame histogram collection disabled")
 
 
     def _calculate_box_volume(self):
@@ -798,7 +798,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #         cache_exists = os.path.exists(cache_filename)
         
 #         if use_cache and cache_exists:
-#             print(f"📦 Loading PMF data from cache: {cache_filename}")
+#             print(f"Loading PMF data from cache: {cache_filename}")
 #             try:
 #                 cache_data = np.load(cache_filename, allow_pickle=True)
                 
@@ -818,19 +818,19 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                 )
                 
 #                 if params_match:
-#                     print("✓ Cache parameters match - loading cached data")
+#                     print("Cache parameters match - loading cached data")
 #                     results = cache_data['results'].item()
                     
 #                     # Store results in the expected locations where plotter looks
 #                     self.results.pmf_3d_spatial_distribution = results
 #                     self.results.pmf_3d_spatial = results
                     
-#                     print(f"✓ Loaded PMF data from cache")
+#                     print(f"Loaded PMF data from cache")
 #                     return results
 #                 else:
-#                     print("⚠ Cache parameters don't match - recalculating")
+#                     print("Warning: Cache parameters don't match - recalculating")
 #             except Exception as e:
-#                 print(f"⚠ Error loading cache: {e}")
+#                 print(f"Warning: Error loading cache: {e}")
 #                 print("  Computing from scratch...")
         
 #         # Handle ion types
@@ -874,8 +874,8 @@ class ZDirectionalAnalysis(AnalysisBase):
 #             z_edges = self.z_edges.copy()
 #             z_centers = self.z_centers.copy()
 #             n_z = len(z_centers)
-#             print(f"✓ Using aligned z-coordinates from 1D analysis: {n_z} bins")
-#             print(f"✓ EXACT coordinate alignment guaranteed")
+#             print(f"Using aligned z-coordinates from 1D analysis: {n_z} bins")
+#             print(f"EXACT coordinate alignment guaranteed")
 #         else:
 #             # Fallback to creating new grid
 #             n_z = int(np.ceil(box_z / z_bin_width))
@@ -897,9 +897,9 @@ class ZDirectionalAnalysis(AnalysisBase):
         
 #         # Calculate bin volume for proper density normalization - IMPROVEMENT 6: CONSISTENT NORMALIZATION
 #         bin_volume = xy_grid_size * xy_grid_size * (z_edges[1] - z_edges[0])  # Volume of each 3D bin
-#         print(f"✓ Consistent volume normalization: bin volume = {bin_volume:.6f} Å³")
+#         print(f"Consistent volume normalization: bin volume = {bin_volume:.6f} Å³")
         
-#         print(f"\n📐 3D Grid setup:")
+#         print(f"\n3D Grid setup:")
 #         print(f"  Box dimensions: {box_x:.1f} × {box_y:.1f} × {box_z:.1f} Å")
 #         print(f"  Grid dimensions: {n_x} × {n_y} × {n_z} bins")
 #         print(f"  Total grid points: {n_x * n_y * n_z:,}")
@@ -952,7 +952,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
 #         # Process each ion type
 #         for ion_type in ion_types:
-#             print(f"\n🔍 Processing {ion_type}...")
+#             print(f"\nProcessing {ion_type}...")
             
 #             # Get ion group properly by using existing ion types
 #             ion_group = None
@@ -981,7 +981,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                     ion_group = self.universe.select_atoms(f'name {ion_type}')
             
 #             if ion_group is None or len(ion_group) == 0:
-#                 print(f"  ❌ No atoms found for ion type {ion_type}")
+#                 print(f"  No atoms found for ion type {ion_type}")
 #                 continue
             
 #             print(f"    Found {len(ion_group)} {ion_type} atoms")
@@ -997,7 +997,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #             # Get z-offset for centering
 #             z_offset = box_z / 2 if self.center_box else 0
             
-#             print(f"    📊 Collecting ion positions across trajectory...")
+#             print(f"    Collecting ion positions across trajectory...")
 #             for ts in self.universe.trajectory:
 #                 # Get ion positions
 #                 positions = ion_group.positions.copy()
@@ -1013,28 +1013,28 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                 n_frames_processed += 1
             
 #             ion_positions_all = np.array(ion_positions_all)
-#             print(f"    ✓ Collected {len(ion_positions_all)} ion positions from {n_frames_processed} frames")
+#             print(f"    Collected {len(ion_positions_all)} ion positions from {n_frames_processed} frames")
             
 #             if return_format == 'full_grid':
 #                 # Create 3D histogram
-#                 print(f"    🔄 Building 3D density histogram...")
+#                 print(f"    Building 3D density histogram...")
 #                 H, _ = np.histogramdd(ion_positions_all, 
 #                                     bins=[z_edges, y_edges, x_edges])
                 
 #                 # IMPROVEMENT 6: Proper volume normalization matching 1D method
 #                 density_3d = H / (n_frames_processed * bin_volume)
-#                 print(f"    ✓ Applied volume normalization: density = counts / (frames × volume)")
+#                 print(f"    Applied volume normalization: density = counts / (frames × volume)")
 #                 print(f"      Volume per bin: {bin_volume:.6f} Å³")
                 
 #                 # Apply Gaussian smoothing if enabled
 #                 if enable_gaussian_smoothing:
-#                     print(f"    🌊 Applying Gaussian smoothing (σ = {gaussian_sigma:.2f})...")
+#                     print(f"    Applying Gaussian smoothing (σ = {gaussian_sigma:.2f})...")
 #                     from scipy.ndimage import gaussian_filter
 #                     density_3d = gaussian_filter(density_3d, sigma=gaussian_sigma)
-#                     print(f"    ✓ Smoothing applied")
+#                     print(f"    Smoothing applied")
                 
 #                 # IMPROVEMENT 1: BULK DENSITY CALCULATION - Use 3D slab approach
-#                 print(f"    📊 Calculating bulk density reference using 3D slab method...")
+#                 print(f"    Calculating bulk density reference using 3D slab method...")
 #                 if reference_method == 'center_zero':
 #                     # IMPROVEMENT 1: Use 3D slab with Z-limits and full XY extent
 #                     bulk_z_min, bulk_z_max = reference_region[0], reference_region[1]
@@ -1052,11 +1052,11 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                         # Take all XY points within the Z-slab (avoiding clay interface areas)
 #                         bulk_density = np.mean(density_3d[ref_mask, :, :])
 #                         n_ref_points = np.sum(ref_mask) * n_x * n_y
-#                         print(f"      ✓ 3D slab bulk density: {bulk_density:.6f} ions/Å³")
-#                         print(f"      ✓ Reference points: {n_ref_points} (z-bins: {np.sum(ref_mask)})")
+#                         print(f"      3D slab bulk density: {bulk_density:.6f} ions/Å³")
+#                         print(f"      Reference points: {n_ref_points} (z-bins: {np.sum(ref_mask)})")
 #                     else:
 #                         bulk_density = np.mean(density_3d)
-#                         print(f"    ⚠ No reference region found, using global average: {bulk_density:.6f} ions/Å³")
+#                         print(f"    Warning: No reference region found, using global average: {bulk_density:.6f} ions/Å³")
 #                 elif reference_method == 'bulk_average':
 #                     # Use regions far from center
 #                     bulk_region_z = pmf_params.get('bulk_region_z', 20.0)
@@ -1067,7 +1067,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                         print(f"    Bulk (|z| > {bulk_region_z} Å): {bulk_density:.6f} ions/Å³ ({n_bulk_points} z-bins)")
 #                     else:
 #                         bulk_density = np.mean(density_3d)
-#                         print(f"    ⚠ No bulk region found, using global average: {bulk_density:.6f} ions/Å³")
+#                         print(f"    Warning: No bulk region found, using global average: {bulk_density:.6f} ions/Å³")
 #                 elif reference_method == 'global_minimum':
 #                     bulk_density = np.max(density_3d)
 #                     print(f"    Reference (global max density): {bulk_density:.6f} ions/Å³")
@@ -1077,7 +1077,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
 #                 # Apply density cutoff to identify problematic regions
 #                 if limit_pmf_range:
-#                     print(f"    🔧 Applying density-based PMF range limiting...")
+#                     print(f"    Applying density-based PMF range limiting...")
                     
 #                     # Identify density cutoff threshold
 #                     if density_cutoff_method == 'percentile':
@@ -1105,7 +1105,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                     density_safe = np.maximum(density_3d, 1e-10)
                 
 #                 # IMPROVEMENT 3: SIMPLIFY PMF PHYSICS - Use same Boltzmann relation as 1D method
-#                 print(f"    ⚙️ Calculating 3D PMF using 1D method physics...")
+#                 print(f"    Calculating 3D PMF using 1D method physics...")
 #                 pmf_3d = -kT * np.log(density_safe / bulk_density)
                 
 #                 # Handle infinities and apply range limiting if requested
@@ -1113,7 +1113,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
 #                 # IMPROVEMENT 7: SIMPLIFY RANGE LIMITING - Use same approach as 1D method
 #                 if limit_pmf_range:
-#                     print(f"    🎯 Applying PMF range limiting (max: {max_pmf_value:.3f} {unit_label})...")
+#                     print(f"    Applying PMF range limiting (max: {max_pmf_value:.3f} {unit_label})...")
                     
 #                     # Identify points exceeding maximum PMF
 #                     high_pmf_mask = pmf_3d > max_pmf_value
@@ -1161,10 +1161,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                                     
 #                                     print(f"      3D interpolation complete")
 #                                 except Exception as e:
-#                                     print(f"      ⚠ 3D interpolation failed: {e}, using capping instead")
+#                                     print(f"      Warning: 3D interpolation failed: {e}, using capping instead")
 #                                     pmf_3d[high_pmf_mask] = max_pmf_value
 #                             else:
-#                                 print(f"      ⚠ Insufficient valid points for interpolation, using capping instead")
+#                                 print(f"      Warning: Insufficient valid points for interpolation, using capping instead")
 #                                 pmf_3d[high_pmf_mask] = max_pmf_value
                         
 #                         print(f"      Final PMF range: {np.nanmin(pmf_3d):.3f} to {np.nanmax(pmf_3d):.3f} {unit_label}")
@@ -1173,7 +1173,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
 #                 # IMPROVEMENT 4: COMPLETE target_z_values FUNCTIONALITY
 #                 if target_z_values is not None:
-#                     print(f"    🎯 Extracting PMF at target Z-values...")
+#                     print(f"    Extracting PMF at target Z-values...")
 #                     target_z_array = np.array(target_z_values) if not isinstance(target_z_values, np.ndarray) else target_z_values
 #                     z_slice_surfaces = {}
                     
@@ -1192,13 +1192,13 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                             'surface_shape': pmf_surface.shape
 #                         }
                         
-#                     print(f"      ✓ Extracted surfaces at {len(z_slice_surfaces)} target Z-values")
+#                     print(f"      Extracted surfaces at {len(z_slice_surfaces)} target Z-values")
 #                 else:
 #                     z_slice_surfaces = None
                 
 #                 # Extract peak surfaces for memory efficiency or use existing peaks
 #                 if target_z_values is None:
-#                     print(f"    🏔️ Extracting peak surfaces...")
+#                     print(f"    Extracting peak surfaces...")
 #                     peak_surface = np.zeros((n_y, n_x))
 #                     z_peak_positions = np.zeros((n_y, n_x))
                     
@@ -1238,14 +1238,14 @@ class ZDirectionalAnalysis(AnalysisBase):
             
 #             else:  # return_format == 'peaks'
 #                 # IMPROVEMENT 8: MEMORY EFFICIENCY - Memory-efficient approach
-#                 print(f"    🏔️ Calculating peak surfaces directly (memory efficient)...")
+#                 print(f"    Calculating peak surfaces directly (memory efficient)...")
                 
 #                 # Initialize peak surface arrays
 #                 peak_surface = np.zeros((n_y, n_x))
 #                 z_peak_positions = np.zeros((n_y, n_x))
                 
 #                 # Calculate bulk density first using subsampling
-#                 print(f"    📊 Calculating bulk density reference...")
+#                 print(f"    Calculating bulk density reference...")
                 
 #                 # Create coarse 3D histogram for bulk estimation
 #                 n_z_coarse = min(20, n_z)
@@ -1270,7 +1270,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                 else:
 #                     bulk_density = np.mean(density_coarse)
                 
-#                 print(f"    📊 Bulk density: {bulk_density:.8f} ions/Å³")
+#                 print(f"    Bulk density: {bulk_density:.8f} ions/Å³")
                 
 #                 # Determine density threshold for range limiting
 #                 density_threshold = 1e-10
@@ -1284,11 +1284,11 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                     elif density_cutoff_method == 'bulk_fraction':
 #                         density_threshold = bulk_density * density_cutoff_value
                     
-#                     print(f"    🔧 Density threshold: {density_threshold:.8f} ions/Å³")
+#                     print(f"    Density threshold: {density_threshold:.8f} ions/Å³")
                 
 #                 # IMPROVEMENT 4: Target Z-values for peaks mode
 #                 if target_z_values is not None:
-#                     print(f"    🎯 Processing target Z-values for peaks mode...")
+#                     print(f"    Processing target Z-values for peaks mode...")
 #                     target_z_array = np.array(target_z_values) if not isinstance(target_z_values, np.ndarray) else target_z_values
 #                     z_slice_surfaces = {}
                     
@@ -1333,13 +1333,13 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                                 'surface_shape': (n_y, n_x)
 #                             }
                     
-#                     print(f"      ✓ Processed {len(z_slice_surfaces)} target Z-surfaces")
+#                     print(f"      Processed {len(z_slice_surfaces)} target Z-surfaces")
 #                 else:
 #                     z_slice_surfaces = None
                 
 #                 # Process each XY column to find peaks with range limiting
 #                 if target_z_values is None:
-#                     print(f"    ⚙️ Processing {n_x * n_y:,} XY columns for peak extraction...")
+#                     print(f"    Processing {n_x * n_y:,} XY columns for peak extraction...")
                     
 #                     for i in range(n_y):
 #                         for j in range(n_x):
@@ -1432,7 +1432,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                     'z_slice_surfaces': z_slice_surfaces
 #                 }
             
-#             print(f"    ✅ {ion_type} PMF calculation complete")
+#             print(f"    {ion_type} PMF calculation complete")
 #             if results['ion_pmf_data'][ion_type]['pmf_range'][1] > 0:
 #                 print(f"       Peak PMF range: {results['ion_pmf_data'][ion_type]['pmf_range'][0]:.2f} to {results['ion_pmf_data'][ion_type]['pmf_range'][1]:.2f} {unit_label}")
         
@@ -1442,7 +1442,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
 #         # Save cache
 #         if use_cache:
-#             print(f"\n💾 Saving PMF data to cache: {cache_filename}")
+#             print(f"\nSaving PMF data to cache: {cache_filename}")
 #             try:
 #                 np.savez(cache_filename,
 #                         parameters={
@@ -1464,12 +1464,12 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                             'pmf_params': pmf_params
 #                         },
 #                         results=results)
-#                 print("✓ Cache saved successfully")
+#                 print("Cache saved successfully")
 #             except Exception as e:
-#                 print(f"⚠ Warning: Could not save cache: {e}")
+#                 print(f"Warning: Could not save cache: {e}")
         
 #         print(f"\n{'='*70}")
-#         print(f"✅ 3D PMF SPATIAL DISTRIBUTION COMPLETE")
+#         print(f"3D PMF SPATIAL DISTRIBUTION COMPLETE")
 #         print(f"{'='*70}")
 #         print(f"Ion types processed: {len(results['ion_pmf_data'])}")
 #         print(f"Grid resolution: {xy_grid_size:.3f} Å (XY) × {z_bin_width:.1f} Å (Z)")
@@ -1477,7 +1477,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 #         print(f"Memory usage: ~{memory_estimate_mb:.1f} MB")
         
 #         if limit_pmf_range:
-#             print(f"✅ PMF range limiting applied:")
+#             print(f"PMF range limiting applied:")
 #             print(f"  Maximum PMF value: {max_pmf_value:.1f} {unit_label}")
 #             print(f"  Density cutoff method: {density_cutoff_method}")
 #             print(f"  Replace method: {replace_high_pmf_method}")
@@ -1486,20 +1486,20 @@ class ZDirectionalAnalysis(AnalysisBase):
 #                 print(f"  Points processed: {total_limited}")
         
 #         if enable_gaussian_smoothing:
-#             print(f"✅ Gaussian smoothing applied (σ = {gaussian_sigma:.2f})")
+#             print(f"Gaussian smoothing applied (σ = {gaussian_sigma:.2f})")
         
 #         if target_z_values is not None:
-#             print(f"✅ Target Z-values extraction: {len(target_z_values)} levels")
+#             print(f"Target Z-values extraction: {len(target_z_values)} levels")
         
 #         if return_format == 'peaks':
-#             print(f"📊 Memory efficiency: ~{n_z:.0f}x reduction vs full 3D storage")
-#             print(f"✓ Peak surfaces extracted for memory-efficient visualization")
+#             print(f"Memory efficiency: ~{n_z:.0f}x reduction vs full 3D storage")
+#             print(f"Peak surfaces extracted for memory-efficient visualization")
 #         else:
-#             print(f"⚠️ Full 3D grids stored - high memory usage for large systems")
+#             print(f"Warning: Full 3D grids stored - high memory usage for large systems")
         
-#         print(f"🔧 Coordinate alignment: EXACT match with 1D analysis")
-#         print(f"🔬 Volume normalization: APPLIED (density = counts / volume)")
-#         print(f"📍 Reference region: {reference_region} Å")
+#         print(f"Coordinate alignment: EXACT match with 1D analysis")
+#         print(f"Volume normalization: APPLIED (density = counts / volume)")
+#         print(f"Reference region: {reference_region} Å")
         
 #         print(f"{'='*70}\n")
         
@@ -1580,7 +1580,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             Force recalculation even if cache exists
         """
         
-        print("🔍 CUBE COUNTING + ION DENSITY + PMF DEBUG SCRIPT")
+        print("CUBE COUNTING + ION DENSITY + PMF DEBUG SCRIPT")
         print("=" * 70)
         
         # Handle ion_types parameter
@@ -1589,7 +1589,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         elif isinstance(ion_types, str):
             ion_types = [ion_types]  # Convert single string to list
         
-        print(f"🧂 Ion types to analyze: {ion_types}")
+        print(f"Ion types to analyze: {ion_types}")
         
         # Generate cache filename if not provided
         if cache_filename is None:
@@ -1602,13 +1602,13 @@ class ZDirectionalAnalysis(AnalysisBase):
             param_hash = hashlib.md5(param_str.encode()).hexdigest()[:8]
             cache_filename = f"pmf_density_cache_{param_hash}.npz"
         
-        print(f"💾 Cache filename: {cache_filename}")
+        print(f"Cache filename: {cache_filename}")
         
         # Check for existing cache
         if use_cache and not force_recalculate:
             import os
             if os.path.exists(cache_filename):
-                print(f"📂 Found existing cache file: {cache_filename}")
+                print(f"Found existing cache file: {cache_filename}")
                 try:
                     print("   Loading cached results...")
                     cached_data = np.load(cache_filename, allow_pickle=True)
@@ -1701,18 +1701,18 @@ class ZDirectionalAnalysis(AnalysisBase):
                     # We'll set to None - user should not rely on this field from cached data
                     cached_results['ion_atoms'] = None
                     
-                    print("   ✅ Cache loaded successfully!")
-                    print(f"   📊 Cached data contains {len(slab_results)} slabs for {len(ion_types)} ion types")
+                    print("   Cache loaded successfully!")
+                    print(f"   Cached data contains {len(slab_results)} slabs for {len(ion_types)} ion types")
                     print("=" * 70)
                     return cached_results
                     
                 except Exception as e:
-                    print(f"   ⚠️ Failed to load cache: {e}")
+                    print(f"   Warning: Failed to load cache: {e}")
                     print("   Proceeding with fresh calculation...")
             else:
                 print(f"   No cache file found, will calculate and save to cache")
         elif force_recalculate:
-            print(f"   🔄 Force recalculate enabled, ignoring any existing cache")
+            print(f"   Force recalculate enabled, ignoring any existing cache")
         
         # Handle reference_z inclusion - automatically add if not in target range
         original_target_z_values = list(target_z_values)  # Store original targets
@@ -1721,12 +1721,12 @@ class ZDirectionalAnalysis(AnalysisBase):
         if not reference_in_targets:
             # Add reference_z to analysis but keep track of original targets
             extended_z_values = sorted(list(target_z_values) + [reference_z])
-            print(f"🎯 Reference z = {reference_z:.1f} Å not in target range")
+            print(f"Reference z = {reference_z:.1f} Å not in target range")
             print(f"   Automatically adding reference slice for bulk density calculation")
             print(f"   Extended analysis range: {len(extended_z_values)} slices (including reference)")
             analysis_z_values = extended_z_values
         else:
-            print(f"🎯 Reference z = {reference_z:.1f} Å found in target range")
+            print(f"Reference z = {reference_z:.1f} Å found in target range")
             analysis_z_values = target_z_values
         
         print(f"   Analysis will process: {len(analysis_z_values)} z-slices")
@@ -1737,14 +1737,14 @@ class ZDirectionalAnalysis(AnalysisBase):
         kT_J = kB * temperature  # J
         kT_kJ_mol = kT_J * 6.02214076e23 / 1000  # kJ/mol
         
-        print(f"🌡️  Temperature: {temperature:.2f} K")
+        print(f" Temperature: {temperature:.2f} K")
         print(f"   kT = {kT_kJ_mol:.4f} kJ/mol")
         
         # Get simulation box dimensions
         box_dims = z_analysis.universe.dimensions
         box_x, box_y, box_z = box_dims[0], box_dims[1], box_dims[2]
         
-        print(f"\n📦 Simulation Box Dimensions:")
+        print(f"\nSimulation Box Dimensions:")
         print(f"   X: {box_x:.2f} Å")
         print(f"   Y: {box_y:.2f} Å") 
         print(f"   Z: {box_z:.2f} Å")
@@ -1754,7 +1754,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         n_x_cubes = int(np.ceil(box_x / xy_grid_size))
         n_y_cubes = int(np.ceil(box_y / xy_grid_size))
         
-        print(f"\n🔲 XY Grid Calculation:")
+        print(f"\nXY Grid Calculation:")
         print(f"   XY grid size: {xy_grid_size:.1f} Å")
         print(f"   X cubes: {box_x:.1f} Å ÷ {xy_grid_size:.1f} Å = {n_x_cubes} cubes")
         print(f"   Y cubes: {box_y:.1f} Å ÷ {xy_grid_size:.1f} Å = {n_y_cubes} cubes")
@@ -1762,7 +1762,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Calculate cube volume
         cube_volume = xy_grid_size * xy_grid_size * z_slice_width
-        print(f"\n📏 Individual Cube Properties:")
+        print(f"\nIndividual Cube Properties:")
         print(f"   Cube dimensions: {xy_grid_size:.1f} × {xy_grid_size:.1f} × {z_slice_width:.1f} Å")
         print(f"   Cube volume: {cube_volume:.2f} Å³")
         
@@ -1778,9 +1778,9 @@ class ZDirectionalAnalysis(AnalysisBase):
             try:
                 atoms = z_analysis.universe.select_atoms(f"name {ion_type}")
                 ion_atoms[ion_type] = atoms
-                print(f"\n🧂 Found {len(atoms)} {ion_type} atoms in system")
+                print(f"\nFound {len(atoms)} {ion_type} atoms in system")
             except:
-                print(f"\n❌ No {ion_type} atoms found in system!")
+                print(f"\nNo {ion_type} atoms found in system!")
                 ion_atoms[ion_type] = None
         
         # Get z-offset for centering
@@ -1794,7 +1794,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         slab_results = {}
         slab_total_densities = {}
         
-        print(f"\n🎯 Z-SLAB ANALYSIS WITH ION DENSITY + PMF:")
+        print(f"\nZ-SLAB ANALYSIS WITH ION DENSITY + PMF:")
         print(f"   Analysis z-values: {analysis_z_values}")
         print(f"   Original target z-values: {original_target_z_values}")
         print(f"   Z-slice width: {z_slice_width:.1f} Å")
@@ -1803,7 +1803,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Process each frame to get average ion density
         frame_indices = range(0, len(z_analysis.universe.trajectory), step)
-        print(f"📊 Sampling {len(frame_indices)} frames (every {step} frames) for ion density calculation...")
+        print(f"Sampling {len(frame_indices)} frames (every {step} frames) for ion density calculation...")
         
         # Initialize density grids for each slab and ion type
         slab_density_grids = {}
@@ -1865,7 +1865,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         for ion_type in ion_types:
             if reference_slab_idx is not None and ion_type in slab_density_grids[reference_slab_idx]:
                 bulk_densities[ion_type] = np.mean(slab_density_grids[reference_slab_idx][ion_type])
-                print(f"📍 Reference bulk density for {ion_type} (z = {reference_z:.1f} Å): {bulk_densities[ion_type]:.8f} ions/Å³")
+                print(f"Reference bulk density for {ion_type} (z = {reference_z:.1f} Å): {bulk_densities[ion_type]:.8f} ions/Å³")
             else:
                 # Fallback: use overall average for this ion type
                 all_densities = []
@@ -1873,7 +1873,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     if ion_type in slab_density_grids[i]:
                         all_densities.extend(slab_density_grids[i][ion_type].flatten())
                 bulk_densities[ion_type] = np.mean(all_densities) if all_densities else 0.0
-                print(f"📍 Fallback bulk density for {ion_type} (overall average): {bulk_densities[ion_type]:.8f} ions/Å³")
+                print(f"Fallback bulk density for {ion_type} (overall average): {bulk_densities[ion_type]:.8f} ions/Å³")
         
         print()
         
@@ -1889,7 +1889,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             elif is_reference_slice:
                 slab_label += " (REFERENCE)"
             
-            print(f"📍 {slab_label}: z = {target_z:.1f} Å")
+            print(f"{slab_label}: z = {target_z:.1f} Å")
             
             # Calculate z-slab boundaries
             z_min = target_z - z_slice_width / 2
@@ -1916,7 +1916,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 overlap_thickness = overlap_max - overlap_min
                 overlap_fraction = overlap_thickness / z_slice_width
                 
-                print(f"   ✅ Z-slab overlaps with simulation box")
+                print(f"   Z-slab overlaps with simulation box")
                 print(f"   Overlap region: {overlap_min:.1f} to {overlap_max:.1f} Å")
                 print(f"   Overlap thickness: {overlap_thickness:.1f} Å ({overlap_fraction*100:.1f}% of slab)")
                 
@@ -1927,7 +1927,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     if ion_type not in slab_density_grids[i] or ion_atoms[ion_type] is None:
                         continue
                     
-                    print(f"\n   🧂 {ion_type} DENSITY ANALYSIS:")
+                    print(f"\n   {ion_type} DENSITY ANALYSIS:")
                     
                     # Get density grid for this ion type
                     density_grid = slab_density_grids[i][ion_type]
@@ -1953,7 +1953,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     print(f"     Min density: {min_density:.6f} ions/Å³")
                     
                     # Calculate PMF for this ion type
-                    print(f"   ⚡ {ion_type} PMF ANALYSIS:")
+                    print(f"   {ion_type} PMF ANALYSIS:")
                     
                     bulk_density = bulk_densities[ion_type]
                     
@@ -2001,7 +2001,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     
                     # Reference comparison
                     if i == reference_slab_idx:
-                        print(f"     🎯 REFERENCE SLAB (bulk)")
+                        print(f"     REFERENCE SLAB (bulk)")
                         print(f"       This slab defines bulk density: {bulk_density:.8f} ions/Å³")
                         print(f"       PMF should be ~0 kJ/mol: {pmf_mean:.3f} kJ/mol")
                     else:
@@ -2082,7 +2082,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 slab_results[i] = slab_ion_results
                 
             else:
-                print(f"   ❌ Z-slab is OUTSIDE simulation box!")
+                print(f"   Z-slab is OUTSIDE simulation box!")
                 for ion_type in ion_types:
                     if i not in slab_total_densities:
                         slab_total_densities[i] = {}
@@ -2106,7 +2106,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 max_density_value = ion_slab_densities[max_density_slab]
                 max_density_z = analysis_z_values[max_density_slab]
                 
-                print(f"🏆 HIGHEST TOTAL {ion_type} DENSITY:")
+                print(f"HIGHEST TOTAL {ion_type} DENSITY:")
                 print(f"   Z-SLAB {max_density_slab + 1} (z = {max_density_z:.1f} Å)")
                 print(f"   Total density: {max_density_value:.6f} ions/Å³")
                 print(f"   This represents the z-position with highest {ion_type} accumulation")
@@ -2118,7 +2118,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     print(f"   PMF at highest density slab: {max_slab_pmf:.3f} kJ/mol")
         
         # Show comparison between ion types
-        print(f"\n📊 DENSITY AND PMF COMPARISON BETWEEN ION TYPES:")
+        print(f"\nDENSITY AND PMF COMPARISON BETWEEN ION TYPES:")
         for i, target_z in enumerate(analysis_z_values):
             is_reference_slice = abs(target_z - reference_z) < 0.01
             is_original_target = target_z in original_target_z_values
@@ -2147,7 +2147,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         print("=" * 70)
         
         # PMF Summary
-        print(f"\n⚡ PMF SUMMARY:")
+        print(f"\nPMF SUMMARY:")
         print(f"   Reference conditions:")
         print(f"     Temperature: {temperature:.2f} K")
         print(f"     kT: {kT_kJ_mol:.4f} kJ/mol")
@@ -2215,7 +2215,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 # Reference was auto-added, not in original targets
                 filtered_reference_slab_idx = None
         
-        print(f"\n📋 RESULTS SUMMARY:")
+        print(f"\nRESULTS SUMMARY:")
         print(f"   Total slices analyzed: {len(analysis_z_values)} (including auto-added reference if needed)")
         print(f"   Results returned for: {len(original_target_z_values)} original target slices")
         if not reference_in_targets:
@@ -2252,7 +2252,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Save results to cache if requested
         if use_cache:
-            print(f"\n💾 Saving results to cache: {cache_filename}")
+            print(f"\nSaving results to cache: {cache_filename}")
             try:
                 # Prepare data for caching (flatten nested dictionaries)
                 cache_dict = {
@@ -2308,11 +2308,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 # Save to npz file
                 np.savez(cache_filename, **cache_dict, **slab_results_flat, **slab_total_flat)
-                print(f"   ✅ Cache saved successfully!")
-                print(f"   📁 File: {cache_filename}")
+                print(f"   Cache saved successfully!")
+                print(f"   File: {cache_filename}")
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
+                print(f"   Warning: Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
         return results
@@ -2377,13 +2377,13 @@ class ZDirectionalAnalysis(AnalysisBase):
             from skimage import measure
             SKIMAGE_AVAILABLE = True
         except ImportError:
-            print("⚠️ scikit-image not available, using point_mask method only")
+            print("Warning: scikit-image not available, using point_mask method only")
             SKIMAGE_AVAILABLE = False
             if isosurface_method == 'marching_cubes':
                 print("→ Switching to point_mask method")
                 isosurface_method = 'point_mask'
         
-        print(f"\n🎯 CREATING ADAPTIVE STACKED ISOSURFACES")
+        print(f"\nCREATING ADAPTIVE STACKED ISOSURFACES")
         print(f"{'='*60}")
         print(f"Data-driven energy levels: {n_energy_levels} levels per ion")
         print(f"Percentile range: {percentile_range[0]}-{percentile_range[1]}%")
@@ -2402,8 +2402,8 @@ class ZDirectionalAnalysis(AnalysisBase):
         if x_centers is None or y_centers is None:
             raise ValueError("Missing coordinate data in debug_results")
         
-        print(f"✓ Found {len(slab_results)} z-slabs in debug results")
-        print(f"✓ Grid dimensions: {len(x_centers)} × {len(y_centers)}")
+        print(f"Found {len(slab_results)} z-slabs in debug results")
+        print(f"Grid dimensions: {len(x_centers)} × {len(y_centers)}")
         
         # Get available ion types from debug results
         available_ions = set()
@@ -2434,7 +2434,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 if abs(closest_z - target_z) <= z_spacing:  # Within reasonable tolerance
                     filtered_z.append(closest_z)
             z_values = sorted(set(filtered_z))
-            print(f"✓ Filtered to target z-values: {z_values}")
+            print(f"Filtered to target z-values: {z_values}")
         
         if not available_ions:
             raise ValueError("No ion types found in debug results")
@@ -2448,7 +2448,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Validate requested ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in debug results")
+            print(f"Warning: Ion types {invalid_ions} not found in debug results")
             print(f"  Available: {available_ions}")
         
         ion_types = [ion for ion in ion_types if ion in available_ions]
@@ -2481,7 +2481,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Process each ion type
         for ion_type in ion_types:
-            print(f"\n🔍 Processing {ion_type}...")
+            print(f"\nProcessing {ion_type}...")
             
             # Collect PMF statistics and grids for this ion across all z-slices
             pmf_values_for_histogram = []  # Only for histogram calculation
@@ -2523,18 +2523,18 @@ class ZDirectionalAnalysis(AnalysisBase):
                                     pmf_values_for_histogram.extend(finite_pmf[sample_indices])
             
             if not pmf_values_for_histogram or total_finite_count == 0:
-                print(f"  ❌ No finite PMF values found for {ion_type}")
+                print(f"  No finite PMF values found for {ion_type}")
                 continue
             
             pmf_values_for_histogram = np.array(pmf_values_for_histogram)
-            print(f"  ✓ Collected {total_finite_count} finite PMF values ({len(pmf_values_for_histogram)} sampled for analysis)")
-            print(f"  ✓ PMF range: {pmf_min_global:.2f} to {pmf_max_global:.2f} kJ/mol")
+            print(f"  Collected {total_finite_count} finite PMF values ({len(pmf_values_for_histogram)} sampled for analysis)")
+            print(f"  PMF range: {pmf_min_global:.2f} to {pmf_max_global:.2f} kJ/mol")
             
             # Create adaptive energy levels based on data distribution
             pmf_min = np.percentile(pmf_values_for_histogram, percentile_range[0])
             pmf_max = np.percentile(pmf_values_for_histogram, percentile_range[1])
             
-            print(f"  📊 Using percentile range {percentile_range[0]}-{percentile_range[1]}%:")
+            print(f"  Using percentile range {percentile_range[0]}-{percentile_range[1]}%:")
             print(f"    Energy range: {pmf_min:.2f} to {pmf_max:.2f} kJ/mol")
             
             # Create energy levels with higher density where data is more common
@@ -2553,7 +2553,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             energy_levels = np.clip(energy_levels, pmf_min, pmf_max)
             energy_levels = np.unique(energy_levels)  # Remove duplicates
             
-            print(f"  🎨 Created {len(energy_levels)} adaptive energy levels:")
+            print(f"  Created {len(energy_levels)} adaptive energy levels:")
             for i, level in enumerate(energy_levels):
                 print(f"    Level {i+1}: {level:.2f} kJ/mol")
             
@@ -2577,7 +2577,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             else:
                 energy_tolerance_ion = energy_tolerance
             
-            print(f"  🔧 Energy tolerance: ±{energy_tolerance_ion:.3f} kJ/mol")
+            print(f"  Energy tolerance: ±{energy_tolerance_ion:.3f} kJ/mol")
             
             # Create isosurfaces for each energy level
             isosurfaces = {}
@@ -2638,12 +2638,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                             
                         except (ValueError, RuntimeError) as e:
                             # Fallback to point mask method if marching cubes fails
-                            print(f"      ⚠️ Marching cubes failed for energy {energy:.2f}: {e}")
+                            print(f"      Warning: Marching cubes failed for energy {energy:.2f}: {e}")
                             print(f"      → Falling back to point mask method")
                             isosurface_method = 'point_mask'
                     elif isosurface_method == 'marching_cubes' and not SKIMAGE_AVAILABLE:
                         # Force fallback if scikit-image is not available
-                        print(f"      ⚠️ scikit-image not available, using point_mask method")
+                        print(f"      Warning: scikit-image not available, using point_mask method")
                         isosurface_method = 'point_mask'
                     
                     if isosurface_method == 'point_mask' or surface is None:
@@ -2715,23 +2715,23 @@ class ZDirectionalAnalysis(AnalysisBase):
                 }
             }
             
-            print(f"  ✅ Created {len(isosurfaces)} adaptive isosurfaces for {ion_type}")
+            print(f"  Created {len(isosurfaces)} adaptive isosurfaces for {ion_type}")
             total_surfaces = sum(len(iso['surfaces']) for iso in isosurfaces.values())
             total_points = sum(iso['total_points'] for iso in isosurfaces.values())
             print(f"    Total surfaces: {total_surfaces}")
             print(f"    Total points: {total_points}")
         
-        print(f"\n✅ ADAPTIVE STACKED ISOSURFACES COMPLETE!")
+        print(f"\nADAPTIVE STACKED ISOSURFACES COMPLETE!")
         print(f"{'='*60}")
         
         total_ion_surfaces = sum(len(data['isosurfaces']) for data in results['ion_isosurfaces'].values())
-        print(f"📊 Summary:")
+        print(f"Summary:")
         print(f"  Ion types processed: {len(results['ion_isosurfaces'])}")
         print(f"  Total energy levels: {total_ion_surfaces}")
         print(f"  Isosurface method: {isosurface_method}")
         print(f"  Adaptive energy levels: DATA-DRIVEN (no manual thresholds)")
         
-        print(f"\n💡 Visualization interpretation:")
+        print(f"\nVisualization interpretation:")
         print(f"  → Lower surfaces (darker colors): More favorable binding (lower PMF)")
         print(f"  → Higher surfaces (lighter colors): Less favorable binding (higher PMF)")
         print(f"  → Surface extent: Spatial distribution of that energy level")
@@ -2795,7 +2795,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             Dictionary containing height surface data for plotting
         """
         
-        print(f"\n🏔️ CREATING PMF HEIGHT SURFACES")
+        print(f"\nCREATING PMF HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Surface type: Height-based (PMF as Z-coordinate)")
         print(f"Smoothing: {'Enabled' if smoothing else 'Disabled'}")
@@ -2819,8 +2819,8 @@ class ZDirectionalAnalysis(AnalysisBase):
         if x_centers is None or y_centers is None:
             raise ValueError("Missing coordinate data in debug_results")
         
-        print(f"✓ Found {len(slab_results)} z-slabs in debug results")
-        print(f"✓ Grid dimensions: {len(x_centers)} × {len(y_centers)}")
+        print(f"Found {len(slab_results)} z-slabs in debug results")
+        print(f"Grid dimensions: {len(x_centers)} × {len(y_centers)}")
         
         # Get available ion types and z-values
         available_ions = set()
@@ -2852,7 +2852,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠️ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -2937,11 +2937,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                 z_scale_factor = 1.0
         
         results['z_scale_factor'] = z_scale_factor
-        print(f"✓ Z-scale factor: {z_scale_factor:.3f} (Å per kJ/mol)")
+        print(f"Z-scale factor: {z_scale_factor:.3f} (Å per kJ/mol)")
         
         # Process each ion type
         for ion_idx, ion_type in enumerate(ion_types):
-            print(f"\n🔹 Processing {ion_type}:")
+            print(f"\nProcessing {ion_type}:")
             
             ion_surfaces = {}
             ion_color = colors[ion_type]
@@ -2959,14 +2959,14 @@ class ZDirectionalAnalysis(AnalysisBase):
                             break
                 
                 if slab_idx is None:
-                    print(f"  ⚠️ No data found for z = {target_z:.1f} Å")
+                    print(f"  Warning: No data found for z = {target_z:.1f} Å")
                     continue
                 
                 ion_result = slab_results[slab_idx][ion_type]
                 pmf_grid = ion_result.get('pmf_grid')  # Fixed: singular 'pmf_grid' not 'pmf_grids'
                 
                 if pmf_grid is None or pmf_grid.size == 0:
-                    print(f"  ⚠️ No PMF grid data for z = {target_z:.1f} Å")
+                    print(f"  Warning: No PMF grid data for z = {target_z:.1f} Å")
                     continue
                 
                 # Handle NaN values based on method
@@ -2984,7 +2984,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             pmf_grid = griddata(valid_coords, valid_values, (yi, xi), 
                                               method='nearest', fill_value=0.0)
                         except Exception as e:
-                            print(f"    ⚠️ Interpolation failed: {e}, using original grid")
+                            print(f"    Warning: Interpolation failed: {e}, using original grid")
                 elif nan_handling == 'zero':
                     pmf_grid = np.nan_to_num(pmf_grid, nan=0.0)
                 elif nan_handling == 'mask':
@@ -3002,7 +3002,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             pmf_grid_smooth[~finite_mask] = np.nan
                         pmf_grid = pmf_grid_smooth
                     else:
-                        print(f"    ⚠️ No finite values to smooth for z = {target_z:.1f} Å")
+                        print(f"    Warning: No finite values to smooth for z = {target_z:.1f} Å")
                 
                 # Apply PMF threshold range if specified
                 if pmf_threshold_range is not None:
@@ -3048,7 +3048,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             'upsampled': True
                         }
                     except Exception as e:
-                        print(f"    ⚠️ Upsampling failed: {e}, using original resolution")
+                        print(f"    Warning: Upsampling failed: {e}, using original resolution")
                         surface_data = {
                             'X': X, 'Y': Y, 'Z': height_surface,
                             'upsampled': False
@@ -3086,7 +3086,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 pmf_range = surface_info['pmf_stats']['max'] - surface_info['pmf_stats']['min']
                 height_range = surface_info['height_stats']['range']
                 
-                print(f"  ✓ z = {target_z:5.1f} Å: {finite_points} points, "
+                print(f"  z = {target_z:5.1f} Å: {finite_points} points, "
                       f"PMF range = {pmf_range:.2f} kJ/mol, height range = {height_range:.2f} Å")
             
             # Store results for this ion type
@@ -3098,20 +3098,20 @@ class ZDirectionalAnalysis(AnalysisBase):
                 'z_range': (min(ion_surfaces.keys()), max(ion_surfaces.keys())) if ion_surfaces else (0, 0)
             }
             
-            print(f"  ✅ Created {len(ion_surfaces)} height surfaces for {ion_type}")
+            print(f"  Created {len(ion_surfaces)} height surfaces for {ion_type}")
         
-        print(f"\n✅ PMF HEIGHT SURFACES COMPLETE!")
+        print(f"\nPMF HEIGHT SURFACES COMPLETE!")
         print(f"{'='*60}")
         
         total_surfaces = sum(len(data['surfaces']) for data in results['height_surfaces'].values())
-        print(f"📊 Summary:")
+        print(f"Summary:")
         print(f"  Ion types processed: {len(ion_types)}")
         print(f"  Total height surfaces: {total_surfaces}")
         print(f"  Smoothing applied: {'Yes' if smoothing else 'No'}")
         print(f"  Grid upsampling: {grid_upsampling_factor}x")
         print(f"  Z-scale factor: {z_scale_factor:.3f} Å/(kJ/mol)")
         
-        print(f"\n💡 Height Surface Interpretation:")
+        print(f"\nHeight Surface Interpretation:")
         print(f"  → Surface height = Target Z + (Centered PMF × scale_factor)")
         print(f"  → Surfaces are centered at their target z-positions")
         print(f"  → PMF mean removed to center variations around target_z")
@@ -3188,7 +3188,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             Dictionary containing coordination height surface data for plotting
         """
         
-        print(f"\n🧭 CREATING COORDINATION HEIGHT SURFACES")
+        print(f"\nCREATING COORDINATION HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Surface type: Height-based (Coordination as Z-coordinate)")
         print(f"Plot mode: {plot_mode}")
@@ -3206,7 +3206,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             if (hasattr(self.results, 'solvation_shells_xy_spatial') and 
                 self.results.solvation_shells_xy_spatial is not None):
                 coordination_results = self.results.solvation_shells_xy_spatial
-                print(f"✓ Found coordination data in: results.solvation_shells_xy_spatial")
+                print(f"Found coordination data in: results.solvation_shells_xy_spatial")
             else:
                 raise ValueError("No coordination results found. Run calculate_solvation_shells_vs_z_detailed() with enable_spatial_analysis=True first.")
         
@@ -3220,7 +3220,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             z_center = layer['z_center']
             layer_data[z_center] = layer
         
-        print(f"✓ Converted {len(coordination_results['z_slices'])} z_slices to layer_data dict")
+        print(f"Converted {len(coordination_results['z_slices'])} z_slices to layer_data dict")
         
         # Get coordinate arrays from first layer
         first_layer = list(layer_data.values())[0]
@@ -3230,8 +3230,8 @@ class ZDirectionalAnalysis(AnalysisBase):
         x_centers = first_layer['x_centers']
         y_centers = first_layer['y_centers']
         
-        print(f"✓ Found {len(layer_data)} z-layers in coordination results")
-        print(f"✓ Grid dimensions: {len(x_centers)} × {len(y_centers)}")
+        print(f"Found {len(layer_data)} z-layers in coordination results")
+        print(f"Grid dimensions: {len(x_centers)} × {len(y_centers)}")
         
         # Get available data structure
         available_ions = set()
@@ -3268,7 +3268,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠️ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -3342,10 +3342,10 @@ class ZDirectionalAnalysis(AnalysisBase):
         }
         
         # Create surfaces for each ion type
-        print(f"\n📊 Creating height surfaces...")
+        print(f"\nCreating height surfaces...")
         
         for ion_type in ion_types:
-            print(f"\n🔹 Processing {ion_type}:")
+            print(f"\nProcessing {ion_type}:")
             
             ion_surfaces = {}
             
@@ -3425,10 +3425,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                             'height_range': (np.nanmin(height_surface), np.nanmax(height_surface))
                         }
                         
-                        print(f"      ✓ {shell_type}: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
+                        print(f"      {shell_type}: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
                     
                     else:
-                        print(f"      ⚠️ No data found for {ion_type} {shell_type}")
+                        print(f"      Warning: No data found for {ion_type} {shell_type}")
             
             elif plot_mode == 'z_slices':
                 # Create surfaces for different Z-layers (aggregated across shells)
@@ -3502,11 +3502,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                                 'height_range': (np.nanmin(height_surface), np.nanmax(height_surface))
                             }
                             
-                            print(f"      ✓ z = {z_layer:.1f}: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
+                            print(f"      z = {z_layer:.1f}: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
                         else:
-                            print(f"      ⚠️ No data found for {ion_type} at z = {z_layer}")
+                            print(f"      Warning: No data found for {ion_type} at z = {z_layer}")
                     else:
-                        print(f"      ⚠️ No coordination_grids found for z = {z_layer}")
+                        print(f"      Warning: No coordination_grids found for z = {z_layer}")
             
             # Store ion data in results
             results['height_surfaces'][ion_type] = {
@@ -3515,14 +3515,14 @@ class ZDirectionalAnalysis(AnalysisBase):
                 'alpha': alphas[ion_type]
             }
             
-            print(f"  ✓ {ion_type}: {len(ion_surfaces)} surfaces created")
+            print(f"  {ion_type}: {len(ion_surfaces)} surfaces created")
         
         # Store the results in analysis object
         self.results.coordination_height_surfaces = results
         
         # Print summary
         total_surfaces = sum(len(ion_data['surfaces']) for ion_data in results['height_surfaces'].values())
-        print(f"\n✅ COORDINATION HEIGHT SURFACES CREATED")
+        print(f"\nCOORDINATION HEIGHT SURFACES CREATED")
         print(f"{'='*60}")
         print(f"Ion types: {len(ion_types)} ({ion_types})")
         print(f"Plot mode: {plot_mode}")
@@ -3533,7 +3533,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         print(f"Grid upsampling: {grid_upsampling_factor}x")
         print(f"Z-scale factor: {z_scale_factor}")
         
-        print(f"\n💡 Coordination Height Surface Interpretation:")
+        print(f"\nCoordination Height Surface Interpretation:")
         print(f"  → Surface height = Base height + (Coordination × scale_factor)")
         print(f"  → Higher peaks: More coordinated sites (higher coordination number)")
         print(f"  → Lower valleys: Less coordinated sites (lower coordination number)")
@@ -3544,7 +3544,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Store results in self.results for plotting method to find
         self.results.coordination_height_surfaces = results
-        print(f"💾 Height surface data stored in results.coordination_height_surfaces")
+        print(f"Height surface data stored in results.coordination_height_surfaces")
         
         return results
 
@@ -3637,7 +3637,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         Temperature in Kelvin for PMF calculation
     #     """
         
-    #     print("🔍 CUBE COUNTING + NA DENSITY + PMF DEBUG SCRIPT")
+    #     print("CUBE COUNTING + NA DENSITY + PMF DEBUG SCRIPT")
     #     print("=" * 70)
         
     #     # Physical constants
@@ -3645,14 +3645,14 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     kT_J = kB * temperature  # J
     #     kT_kJ_mol = kT_J * 6.02214076e23 / 1000  # kJ/mol
         
-    #     print(f"🌡️  Temperature: {temperature:.2f} K")
+    #     print(f" Temperature: {temperature:.2f} K")
     #     print(f"   kT = {kT_kJ_mol:.4f} kJ/mol")
         
     #     # Get simulation box dimensions
     #     box_dims = z_analysis.universe.dimensions
     #     box_x, box_y, box_z = box_dims[0], box_dims[1], box_dims[2]
         
-    #     print(f"\n📦 Simulation Box Dimensions:")
+    #     print(f"\nSimulation Box Dimensions:")
     #     print(f"   X: {box_x:.2f} Å")
     #     print(f"   Y: {box_y:.2f} Å") 
     #     print(f"   Z: {box_z:.2f} Å")
@@ -3662,7 +3662,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     n_x_cubes = int(np.ceil(box_x / xy_grid_size))
     #     n_y_cubes = int(np.ceil(box_y / xy_grid_size))
         
-    #     print(f"\n🔲 XY Grid Calculation:")
+    #     print(f"\nXY Grid Calculation:")
     #     print(f"   XY grid size: {xy_grid_size:.1f} Å")
     #     print(f"   X cubes: {box_x:.1f} Å ÷ {xy_grid_size:.1f} Å = {n_x_cubes} cubes")
     #     print(f"   Y cubes: {box_y:.1f} Å ÷ {xy_grid_size:.1f} Å = {n_y_cubes} cubes")
@@ -3670,7 +3670,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     # Calculate cube volume
     #     cube_volume = xy_grid_size * xy_grid_size * z_slice_width
-    #     print(f"\n📏 Individual Cube Properties:")
+    #     print(f"\nIndividual Cube Properties:")
     #     print(f"   Cube dimensions: {xy_grid_size:.1f} × {xy_grid_size:.1f} × {z_slice_width:.1f} Å")
     #     print(f"   Cube volume: {cube_volume:.2f} Å³")
         
@@ -3683,9 +3683,9 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     # Get NA atoms
     #     try:
     #         na_atoms = z_analysis.universe.select_atoms("name NA")
-    #         print(f"\n🧂 Found {len(na_atoms)} NA atoms in system")
+    #         print(f"\nFound {len(na_atoms)} NA atoms in system")
     #     except:
-    #         print("\n❌ No NA atoms found in system!")
+    #         print("\nNo NA atoms found in system!")
     #         return None
         
     #     # Get z-offset for centering
@@ -3699,7 +3699,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     slab_results = {}
     #     slab_total_densities = {}
         
-    #     print(f"\n🎯 Z-SLAB ANALYSIS WITH NA DENSITY + PMF:")
+    #     print(f"\nZ-SLAB ANALYSIS WITH NA DENSITY + PMF:")
     #     print(f"   Target z-values: {target_z_values}")
     #     print(f"   Z-slice width: {z_slice_width:.1f} Å")
     #     print(f"   Reference position: z = 0.0 Å (bulk)")
@@ -3707,7 +3707,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     # Process each frame to get average NA density
     #     frame_indices = range(0, len(z_analysis.universe.trajectory), step)
-    #     print(f"📊 Sampling {len(frame_indices)} frames (every {step} frames) for NA density calculation...")
+    #     print(f"Sampling {len(frame_indices)} frames (every {step} frames) for NA density calculation...")
         
     #     # Initialize density grids for each slab
     #     slab_density_grids = {}
@@ -3756,20 +3756,20 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     if reference_slab_idx is not None:
     #         bulk_density = np.mean(slab_density_grids[reference_slab_idx])
-    #         print(f"📍 Reference bulk density (z = 0.0 Å): {bulk_density:.8f} ions/Å³")
+    #         print(f"Reference bulk density (z = 0.0 Å): {bulk_density:.8f} ions/Å³")
     #     else:
     #         # Fallback: use overall average
     #         all_densities = []
     #         for i in range(len(target_z_values)):
     #             all_densities.extend(slab_density_grids[i].flatten())
     #         bulk_density = np.mean(all_densities)
-    #         print(f"📍 Fallback bulk density (overall average): {bulk_density:.8f} ions/Å³")
+    #         print(f"Fallback bulk density (overall average): {bulk_density:.8f} ions/Å³")
         
     #     print()
         
     #     # Analyze each z-slab
     #     for i, target_z in enumerate(target_z_values):
-    #         print(f"📍 Z-SLAB {i+1}: z = {target_z:.1f} Å")
+    #         print(f"Z-SLAB {i+1}: z = {target_z:.1f} Å")
             
     #         # Calculate z-slab boundaries
     #         z_min = target_z - z_slice_width / 2
@@ -3796,7 +3796,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             overlap_thickness = overlap_max - overlap_min
     #             overlap_fraction = overlap_thickness / z_slice_width
                 
-    #             print(f"   ✅ Z-slab overlaps with simulation box")
+    #             print(f"   Z-slab overlaps with simulation box")
     #             print(f"   Overlap region: {overlap_min:.1f} to {overlap_max:.1f} Å")
     #             print(f"   Overlap thickness: {overlap_thickness:.1f} Å ({overlap_fraction*100:.1f}% of slab)")
                 
@@ -3813,7 +3813,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             # Store total density for comparison
     #             slab_total_densities[i] = total_density
                 
-    #             print(f"   🧂 NA DENSITY ANALYSIS:")
+    #             print(f"   NA DENSITY ANALYSIS:")
     #             print(f"     Total cubes: {n_x_cubes * n_y_cubes}")
     #             print(f"     Cubes with NA: {non_zero_cubes}")
     #             print(f"     Empty cubes: {n_x_cubes * n_y_cubes - non_zero_cubes}")
@@ -3823,7 +3823,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             print(f"     Min density: {min_density:.6f} ions/Å³")
                 
     #             # Calculate PMF for this slab
-    #             print(f"   ⚡ PMF ANALYSIS:")
+    #             print(f"   PMF ANALYSIS:")
                 
     #             # Calculate PMF for mean density of this slab
     #             if bulk_density > 0 and mean_density > 0:
@@ -3865,7 +3865,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
     #             # Reference comparison
     #             if i == reference_slab_idx:
-    #                 print(f"     🎯 REFERENCE SLAB (bulk)")
+    #                 print(f"     REFERENCE SLAB (bulk)")
     #                 print(f"       This slab defines bulk density: {bulk_density:.8f} ions/Å³")
     #                 print(f"       PMF should be ~0 kJ/mol: {pmf_mean:.3f} kJ/mol")
     #             else:
@@ -3941,7 +3941,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             }
                 
     #         else:
-    #             print(f"   ❌ Z-slab is OUTSIDE simulation box!")
+    #             print(f"   Z-slab is OUTSIDE simulation box!")
     #             slab_total_densities[i] = 0.0
                 
     #         print()
@@ -3952,7 +3952,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         max_density_value = slab_total_densities[max_density_slab]
     #         max_density_z = target_z_values[max_density_slab]
             
-    #         print(f"🏆 HIGHEST TOTAL NA DENSITY:")
+    #         print(f"HIGHEST TOTAL NA DENSITY:")
     #         print(f"   Z-SLAB {max_density_slab + 1} (z = {max_density_z:.1f} Å)")
     #         print(f"   Total density: {max_density_value:.6f} ions/Å³")
     #         print(f"   This represents the z-position with highest NA accumulation")
@@ -3964,11 +3964,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             print(f"   PMF at highest density slab: {max_slab_pmf:.3f} kJ/mol")
             
     #         # Show comparison with PMF
-    #         print(f"\n📊 DENSITY AND PMF COMPARISON BETWEEN SLABS:")
+    #         print(f"\nDENSITY AND PMF COMPARISON BETWEEN SLABS:")
     #         for i, (slab_idx, total_dens) in enumerate(slab_total_densities.items()):
     #             z_val = target_z_values[slab_idx]
     #             percentage = (total_dens / max_density_value * 100) if max_density_value > 0 else 0
-    #             marker = "🥇" if slab_idx == max_density_slab else "  "
+    #             marker = "" if slab_idx == max_density_slab else "  "
                 
     #             pmf_info = ""
     #             if slab_idx in slab_results:
@@ -3986,7 +3986,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     print("=" * 70)
         
     #     # PMF Summary
-    #     print(f"\n⚡ PMF SUMMARY:")
+    #     print(f"\nPMF SUMMARY:")
     #     print(f"   Reference conditions:")
     #     print(f"     Temperature: {temperature:.2f} K")
     #     print(f"     kT: {kT_kJ_mol:.4f} kJ/mol")
@@ -4103,7 +4103,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         if verbose:
             print("\n" + "="*80)
-            print("🧊 3D VOLUMETRIC PMF CALCULATION")
+            print("3D VOLUMETRIC PMF CALCULATION")
             print("="*80)
             
         # Validate inputs and set defaults
@@ -4120,7 +4120,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             raise ValueError("No ion types found in debug_results")
             
         if verbose:
-            print(f"📋 Ion types to analyze: {ion_types}")
+            print(f"Ion types to analyze: {ion_types}")
             
         # Get box dimensions - now it's a tuple (x, y, z)
         if isinstance(box_dims, tuple) and len(box_dims) == 3:
@@ -4129,7 +4129,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             raise ValueError("Invalid box dimensions format in debug_results")
         
         if verbose:
-            print(f"📦 Simulation box: {box_x:.1f} × {box_y:.1f} × {box_z:.1f} Å³")
+            print(f"Simulation box: {box_x:.1f} × {box_y:.1f} × {box_z:.1f} Å³")
             
         # Set coordinate ranges
         if self.center_box:
@@ -4148,7 +4148,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 z_range = (0, box_z)
                 
         if verbose:
-            print(f"📍 Analysis ranges:")
+            print(f"Analysis ranges:")
             print(f"   X: {x_range[0]:.1f} to {x_range[1]:.1f} Å")
             print(f"   Y: {y_range[0]:.1f} to {y_range[1]:.1f} Å") 
             print(f"   Z: {z_range[0]:.1f} to {z_range[1]:.1f} Å")
@@ -4160,7 +4160,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                                         z_range[1] - z_slice_width/2, n_slices)
             
         if verbose:
-            print(f"🔬 Z-slice analysis:")
+            print(f"Z-slice analysis:")
             print(f"   Number of slices: {len(target_z_values)}")
             print(f"   Slice width: {z_slice_width:.1f} Å")
             print(f"   Z-coordinates: {target_z_values[0]:.1f} to {target_z_values[-1]:.1f} Å")
@@ -4175,7 +4175,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         z_coords = target_z_values.copy()
         
         if verbose:
-            print(f"📐 Volume grid dimensions: {n_x} × {n_y} × {n_z}")
+            print(f"Volume grid dimensions: {n_x} × {n_y} × {n_z}")
             print(f"   Cube size: {cube_size:.1f} Å")
             
         # Initialize results storage
@@ -4200,7 +4200,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Process each ion type
         for ion_idx, ion_type in enumerate(ion_types):
             if verbose:
-                print(f"\n🧊 Processing ion type {ion_idx+1}/{len(ion_types)}: {ion_type}")
+                print(f"\nProcessing ion type {ion_idx+1}/{len(ion_types)}: {ion_type}")
                 
             # Check if ion type exists in the slab_results data
             ion_found = False
@@ -4213,12 +4213,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                         
             if not ion_found:
                 if verbose:
-                    print(f"⚠️  Ion type {ion_type} not found in debug_results slab data, skipping...")
+                    print(f"Warning: Ion type {ion_type} not found in debug_results slab data, skipping...")
                 continue
                 
             # Calculate PMF height surfaces for this ion type
             if verbose:
-                print(f"📊 Calculating PMF height surfaces...")
+                print(f"Calculating PMF height surfaces...")
                 
             surface_results = self.create_pmf_height_surfaces(
                 debug_results, 
@@ -4236,12 +4236,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                 surface_y = surface_results['y_centers']
                 
                 if verbose:
-                    print(f"✅ Height surfaces calculated: {len(height_data)} Z-slices")
+                    print(f"Height surfaces calculated: {len(height_data)} Z-slices")
                     print(f"   Surface grid: {len(surface_x)} × {len(surface_y)}")
                 
                 # Interpolate height surfaces to volume grid
                 if verbose:
-                    print(f"🔄 Interpolating to volume grid...")
+                    print(f"Interpolating to volume grid...")
                     
                 # Initialize 3D PMF volume
                 pmf_volume = np.zeros((n_x, n_y, n_z))
@@ -4264,10 +4264,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                                 # Transpose the PMF surface to match coordinate order
                                 pmf_surface = pmf_surface.T
                                 if verbose:
-                                    print(f"    🔄 Transposed PMF grid for z={target_z} to match coordinates")
+                                    print(f"    Transposed PMF grid for z={target_z} to match coordinates")
                             else:
                                 if verbose:
-                                    print(f"    ⚠️ Cannot fix dimension mismatch for z={target_z}: PMF shape {pmf_surface.shape}, coords ({len(pmf_x_centers)}, {len(pmf_y_centers)})")
+                                    print(f"    Warning: Cannot fix dimension mismatch for z={target_z}: PMF shape {pmf_surface.shape}, coords ({len(pmf_x_centers)}, {len(pmf_y_centers)})")
                                 continue
                         
                         # Clean infinite and extreme values for interpolation
@@ -4276,11 +4276,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                         n_total = pmf_surface.size
                         
                         if verbose:
-                            print(f"    📊 z={target_z}: {n_finite}/{n_total} finite PMF values ({100*n_finite/n_total:.1f}%)")
+                            print(f"    z={target_z}: {n_finite}/{n_total} finite PMF values ({100*n_finite/n_total:.1f}%)")
                         
                         if n_finite == 0:
                             if verbose:
-                                print(f"    ⚠️ No finite PMF values for z={target_z}, skipping slice")
+                                print(f"    Warning: No finite PMF values for z={target_z}, skipping slice")
                             continue
                         
                         # Replace infinite values with reasonable bounds
@@ -4294,7 +4294,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         pmf_cleaned[np.isnan(pmf_surface)] = 0.0  # Set NaN to bulk-like (0 kJ/mol)
                         
                         if verbose and not np.array_equal(pmf_surface, pmf_cleaned):
-                            print(f"    🧹 Cleaned infinite values, range: {pmf_min:.1f} to {pmf_max:.1f} kJ/mol")
+                            print(f"    Cleaned infinite values, range: {pmf_min:.1f} to {pmf_max:.1f} kJ/mol")
                             
                         # Interpolate surface to volume grid
                         from scipy.interpolate import RegularGridInterpolator
@@ -4361,14 +4361,14 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 if verbose:
                     stats = pmf_volumes[ion_type]['volume_statistics']
-                    print(f"📈 Volume statistics:")
+                    print(f"Volume statistics:")
                     print(f"   PMF range: {stats['min_pmf']:.2f} to {stats['max_pmf']:.2f} kJ/mol")
                     print(f"   Mean ± std: {stats['mean_pmf']:.2f} ± {stats['std_pmf']:.2f} kJ/mol")
                     print(f"   Valid points: {stats['valid_points']:,} / {stats['total_points']:,}")
                     
             else:
                 if verbose:
-                    print(f"⚠️  No height surface data found for {ion_type}")
+                    print(f"Warning: No height surface data found for {ion_type}")
                     
         # Compile final results
         results = {
@@ -4380,9 +4380,9 @@ class ZDirectionalAnalysis(AnalysisBase):
         }
         
         if verbose:
-            print(f"\n✅ 3D volumetric PMF calculation complete!")
-            print(f"📊 Generated volumes for {len(pmf_volumes)} ion types")
-            print(f"🧊 Volume grid: {n_x} × {n_y} × {n_z} points")
+            print(f"\n3D volumetric PMF calculation complete!")
+            print(f"Generated volumes for {len(pmf_volumes)} ion types")
+            print(f"Volume grid: {n_x} × {n_y} × {n_z} points")
             print("="*80)
             
         return results
@@ -4412,7 +4412,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         where ρ_bulk is density in reference_region (-3,3).
         """
         
-        print(f"\n🔧 3D PMF CALCULATION - CORRECTED BULK REGION")
+        print(f"\n3D PMF CALCULATION - CORRECTED BULK REGION")
         print(f"CRITICAL FIX: Bulk region is CENTER ({reference_region}), not edges!")
         
         # Unit conversion
@@ -4431,7 +4431,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             raise ValueError(f"Unknown units: {units}")
         
         unit_factor = conversion_factors[units]
-        print(f"✓ Unit factor: {unit_factor:.6f}")
+        print(f"Unit factor: {unit_factor:.6f}")
         
         # Get ion types
         if ion_types is None:
@@ -4447,8 +4447,8 @@ class ZDirectionalAnalysis(AnalysisBase):
         z_edges = self.z_edges.copy()
         z_centers = self.z_centers.copy()
         
-        print(f"✓ Using 1D z-grid: {len(z_centers)} points")
-        print(f"✓ Reference region (BULK): {reference_region} Å")
+        print(f"Using 1D z-grid: {len(z_centers)} points")
+        print(f"Reference region (BULK): {reference_region} Å")
         
         # Create XY grid
         box_x = self.universe.dimensions[0]
@@ -4484,7 +4484,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Process each ion type
         for ion_type in ion_types:
-            print(f"\n🔍 Processing {ion_type} (CORRECTED BULK CALCULATION)...")
+            print(f"\nProcessing {ion_type} (CORRECTED BULK CALCULATION)...")
             
             ion_selection = self._get_ion_selection(ion_type)
             if ion_selection is None or len(ion_selection) == 0:
@@ -4492,40 +4492,40 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             print(f"  Found {len(ion_selection)} {ion_type} ions")
             
-            # ✅ CRITICAL FIX: Use 1D density for bulk calculation
-            print(f"  📊 Calculating bulk density from 1D analysis (CORRECTED)...")
+            # Use 1D density for bulk calculation
+            print(f"  Calculating bulk density from 1D analysis (CORRECTED)...")
             
             # Get 1D density profile for this ion
             if ion_type not in self.results.ion_densities_by_type:
-                print(f"    ❌ No 1D density data for {ion_type}")
+                print(f"    No 1D density data for {ion_type}")
                 continue
                 
             density_1d = self.results.ion_densities_by_type[ion_type]
             
-            # ✅ CORRECT BULK CALCULATION: Use reference region as bulk
+            # CORRECT BULK CALCULATION: Use reference region as bulk
             bulk_z_min, bulk_z_max = reference_region
             bulk_z_mask = (z_centers >= bulk_z_min) & (z_centers <= bulk_z_max)
             
             if not np.any(bulk_z_mask):
-                print(f"    ❌ No z-bins in reference region {reference_region}")
+                print(f"    No z-bins in reference region {reference_region}")
                 continue
                 
             # Calculate bulk density from 1D profile in reference region
             bulk_density = np.mean(density_1d[bulk_z_mask])
             n_bulk_points = np.sum(bulk_z_mask)
             
-            print(f"    ✅ CORRECTED bulk density calculation:")
+            print(f"    CORRECTED bulk density calculation:")
             print(f"      Reference region: {bulk_z_min:.1f} to {bulk_z_max:.1f} Å")
             print(f"      Z-bins used: {n_bulk_points}")
             print(f"      Bulk density (ρ_bulk): {bulk_density:.8f} ions/Å³")
             
             # Verify this matches expected bulk behavior
             if bulk_density <= 0:
-                print(f"    ❌ Invalid bulk density: {bulk_density}")
+                print(f"    Invalid bulk density: {bulk_density}")
                 continue
             
             # Calculate 3D density for target z-slices
-            print(f"  🔄 Calculating 3D density distribution...")
+            print(f"  Calculating 3D density distribution...")
             
             if target_z_values is not None:
                 z_slice_results = {}
@@ -4570,12 +4570,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                     slice_volume = xy_area * z_slice_width
                     density_2d = density_2d / (frame_count * slice_volume)
                     
-                    print(f"      ✓ Z-slice processed:")
+                    print(f"      Z-slice processed:")
                     print(f"        Total ions in slice: {ions_in_slice_count}")
                     print(f"        Density range: {np.min(density_2d):.8f} to {np.max(density_2d):.8f} ions/Å³")
                     
-                    # ✅ CORRECTED PMF CALCULATION
-                    print(f"      🧮 Calculating PMF using CORRECTED formula...")
+                    # CORRECTED PMF CALCULATION
+                    print(f"      Calculating PMF using CORRECTED formula...")
                     print(f"        PMF(z) = -kT ln(ρ(z) / ρ_bulk)")
                     print(f"        ρ_bulk = {bulk_density:.8f} ions/Å³ (from reference region)")
                     
@@ -4583,7 +4583,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     min_density = bulk_density * (density_cutoff_value / 100.0)
                     density_2d_safe = np.maximum(density_2d, min_density)
                     
-                    # ✅ CORRECT PMF CALCULATION using bulk from reference region
+                    # CORRECT PMF CALCULATION using bulk from reference region
                     pmf_2d = -unit_factor * np.log(density_2d_safe / bulk_density)
                     
                     # Apply range limiting
@@ -4592,10 +4592,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                     
                     print(f"        PMF range: {np.min(pmf_2d):.3f} to {np.max(pmf_2d):.3f} {units}")
                     
-                    # ✅ CORRECTED SHIFTING: Set reference region to zero
+                    # CORRECTED SHIFTING: Set reference region to zero
                     if target_z >= bulk_z_min and target_z <= bulk_z_max:
                         # This z-slice is in the reference region, it should be ~0 after shifting
-                        print(f"        🎯 This z-slice is in reference region - PMF should be ~0")
+                        print(f"        This z-slice is in reference region - PMF should be ~0")
                         
                         # Calculate average PMF in this reference slice
                         avg_pmf_in_ref = np.mean(pmf_2d)
@@ -4638,19 +4638,19 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             results['ion_pmf_data'][ion_type] = ion_results
             
-            print(f"  ✅ {ion_type} completed with CORRECTED bulk calculation")
+            print(f"  {ion_type} completed with CORRECTED bulk calculation")
             print(f"      Bulk density (ρ_bulk): {bulk_density:.8f} ions/Å³")
             print(f"      Reference region: {reference_region} Å")
         
         # Store results
         self.results.pmf_3d_spatial_distribution = results
         
-        print(f"\n✅ 3D PMF CALCULATION COMPLETE (CORRECTED)")
+        print(f"\n3D PMF CALCULATION COMPLETE (CORRECTED)")
         print(f"Key corrections applied:")
-        print(f"  ✓ Bulk region correctly identified as reference region {reference_region}")
-        print(f"  ✓ PMF formula: PMF(z) = -kT ln(ρ(z) / ρ_bulk)")
-        print(f"  ✓ ρ_bulk calculated from 1D density in reference region")
-        print(f"  ✓ Shifting makes reference region PMF ≈ 0")
+        print(f"  Bulk region correctly identified as reference region {reference_region}")
+        print(f"  PMF formula: PMF(z) = -kT ln(ρ(z) / ρ_bulk)")
+        print(f"  ρ_bulk calculated from 1D density in reference region")
+        print(f"  Shifting makes reference region PMF ≈ 0")
         
         return results
 
@@ -4674,14 +4674,14 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                                         gaussian_sigma=1.0,
     #                                         use_cache=True,
     #                                         cache_filename='pmf_3d_spatial_cache.npz',
-    #                                         # NEW PARAMETER 1: Target Z-values
+    #                                         # 1: Target Z-values
     #                                         target_z_values=None,
-    #                                         # NEW PARAMETER 2: Surface smoothing
+    #                                         # 2: Surface smoothing
     #                                         smooth_surfaces=False,
     #                                         surface_smoothing_method='adaptive_gaussian',
     #                                         smoothing_sigma=1.0,
     #                                         preserve_minima=True,
-    #                                         # NEW PARAMETER 4: Isosurface extraction
+    #                                         # 4: Isosurface extraction
     #                                         extract_isosurfaces=False,
     #                                         isosurface_levels=None,  # e.g., [0.5, 1.0, 2.0] kT
     #                                         isosurface_method='marching_cubes',
@@ -4782,7 +4782,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     if enable_gaussian_smoothing:
     #         print(f"  Smoothing sigma: {gaussian_sigma:.2f} grid units")
         
-    #     # NEW PARAMETER LOGGING
+    #     # LOGGING
     #     if target_z_values is not None:
     #         print(f"Target Z-values: {'ENABLED' if target_z_values is not None else 'DISABLED'}")
     #         if target_z_values is not None:
@@ -4809,7 +4809,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     cache_exists = os.path.exists(cache_filename)
         
     #     if use_cache and cache_exists:
-    #         print(f"📦 Loading PMF data from cache: {cache_filename}")
+    #         print(f"Loading PMF data from cache: {cache_filename}")
     #         try:
     #             cache_data = np.load(cache_filename, allow_pickle=True)
                 
@@ -4829,19 +4829,19 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             )
                 
     #             if params_match:
-    #                 print("✓ Cache parameters match - loading cached data")
+    #                 print("Cache parameters match - loading cached data")
     #                 results = cache_data['results'].item()
                     
     #                 # Store results in the expected locations where plotter looks
     #                 self.results.pmf_3d_spatial_distribution = results
     #                 self.results.pmf_3d_spatial = results
                     
-    #                 print(f"✓ Loaded PMF data from cache")
+    #                 print(f"Loaded PMF data from cache")
     #                 return results
     #             else:
-    #                 print("⚠ Cache parameters don't match - recalculating")
+    #                 print("Warning: Cache parameters don't match - recalculating")
     #         except Exception as e:
-    #             print(f"⚠ Error loading cache: {e}")
+    #             print(f"Warning: Error loading cache: {e}")
     #             print("  Computing from scratch...")
         
     #     # Handle ion types
@@ -4909,7 +4909,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     bin_volume = xy_grid_size * xy_grid_size * (z_edges[1] - z_edges[0])  # Volume of each 3D bin
     #     print(f"Bin volume: {bin_volume:.6f} Å³")
         
-    #     print(f"\n📐 3D Grid setup:")
+    #     print(f"\n3D Grid setup:")
     #     print(f"  Box dimensions: {box_x:.1f} × {box_y:.1f} × {box_z:.1f} Å")
     #     print(f"  Grid dimensions: {n_x} × {n_y} × {n_z} bins")
     #     print(f"  Total grid points: {n_x * n_y * n_z:,}")
@@ -4957,7 +4957,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             'memory_estimate_mb': memory_estimate_mb,
     #             'pmf_params': pmf_params
     #         },
-    #         # NEW PARAMETERS STORAGE
+    #         # STORAGE
     #         'target_z_values': target_z_values,
     #         'smooth_surfaces': smooth_surfaces,
     #         'surface_smoothing_method': surface_smoothing_method if smooth_surfaces else None,
@@ -4970,7 +4970,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     # Process each ion type
     #     for ion_type in ion_types:
-    #         print(f"\n🔍 Processing {ion_type}...")
+    #         print(f"\nProcessing {ion_type}...")
             
     #         # Get ion group properly by using existing ion types
     #         ion_group = None
@@ -5014,7 +5014,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 ion_group = self.universe.select_atoms(f'name {ion_type}')
             
     #         if ion_group is None or len(ion_group) == 0:
-    #             print(f"  ❌ No atoms found for ion type {ion_type}")
+    #             print(f"  No atoms found for ion type {ion_type}")
     #             continue
             
     #         print(f"    Found {len(ion_group)} {ion_type} atoms")
@@ -5030,7 +5030,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         # Get z-offset for centering
     #         z_offset = box_z / 2 if self.center_box else 0
             
-    #         print(f"    📊 Collecting ion positions across trajectory...")
+    #         print(f"    Collecting ion positions across trajectory...")
     #         for ts in self.universe.trajectory:
     #             # Get ion positions
     #             positions = ion_group.positions.copy()
@@ -5046,28 +5046,28 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             n_frames_processed += 1
             
     #         ion_positions_all = np.array(ion_positions_all)
-    #         print(f"    ✓ Collected {len(ion_positions_all)} ion positions from {n_frames_processed} frames")
+    #         print(f"    Collected {len(ion_positions_all)} ion positions from {n_frames_processed} frames")
             
     #         if return_format == 'full_grid':
     #             # Create 3D histogram
-    #             print(f"    🔄 Building 3D density histogram...")
+    #             print(f"    Building 3D density histogram...")
     #             H, _ = np.histogramdd(ion_positions_all, 
     #                                 bins=[z_edges, y_edges, x_edges])
                 
-    #             # CRITICAL FIX: Proper volume normalization
+    #             # Proper volume normalization
     #             density_3d = H / (n_frames_processed * bin_volume)
-    #             print(f"    ✓ Applied volume normalization: density = counts / (frames × volume)")
+    #             print(f"    Applied volume normalization: density = counts / (frames × volume)")
     #             print(f"      Volume per bin: {bin_volume:.6f} Å³")
                 
     #             # Apply Gaussian smoothing if enabled
     #             if enable_gaussian_smoothing:
-    #                 print(f"    🌊 Applying Gaussian smoothing (σ = {gaussian_sigma:.2f})...")
+    #                 print(f"    Applying Gaussian smoothing (σ = {gaussian_sigma:.2f})...")
     #                 from scipy.ndimage import gaussian_filter
     #                 density_3d = gaussian_filter(density_3d, sigma=gaussian_sigma)
-    #                 print(f"    ✓ Smoothing applied")
+    #                 print(f"    Smoothing applied")
                 
     #             # Calculate bulk density for reference - USE CONSISTENT LOGIC
-    #             print(f"    📊 Calculating bulk density reference...")
+    #             print(f"    Calculating bulk density reference...")
     #             if reference_method == 'center_zero':
     #                 # Use same reference region as 1D method
     #                 ref_mask = (z_centers >= reference_region[0]) & (z_centers <= reference_region[1])
@@ -5077,7 +5077,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                     print(f"    Reference (z ∈ {reference_region} Å): {bulk_density:.6f} ions/Å³ ({n_ref_points} z-bins)")
     #                 else:
     #                     bulk_density = np.mean(density_3d)
-    #                     print(f"    ⚠ No reference region found, using global average: {bulk_density:.6f} ions/Å³")
+    #                     print(f"    Warning: No reference region found, using global average: {bulk_density:.6f} ions/Å³")
     #             elif reference_method == 'bulk_average':
     #                 # Use regions far from center
     #                 bulk_region_z = pmf_params.get('bulk_region_z', 20.0)
@@ -5088,7 +5088,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                     print(f"    Bulk (|z| > {bulk_region_z} Å): {bulk_density:.6f} ions/Å³ ({n_bulk_points} z-bins)")
     #                 else:
     #                     bulk_density = np.mean(density_3d)
-    #                     print(f"    ⚠ No bulk region found, using global average: {bulk_density:.6f} ions/Å³")
+    #                     print(f"    Warning: No bulk region found, using global average: {bulk_density:.6f} ions/Å³")
     #             elif reference_method == 'global_minimum':
     #                 bulk_density = np.max(density_3d)
     #                 print(f"    Reference (global max density): {bulk_density:.6f} ions/Å³")
@@ -5098,7 +5098,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
     #             # Apply density cutoff to identify problematic regions
     #             if limit_pmf_range:
-    #                 print(f"    🔧 Applying density-based PMF range limiting...")
+    #                 print(f"    Applying density-based PMF range limiting...")
                     
     #                 # Identify density cutoff threshold
     #                 if density_cutoff_method == 'percentile':
@@ -5127,7 +5127,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 density_safe = np.maximum(density_3d, 1e-10)
                 
     #             # Calculate 3D PMF
-    #             print(f"    ⚙️ Calculating 3D PMF...")
+    #             print(f"    Calculating 3D PMF...")
     #             pmf_3d = -kT * np.log(density_safe / bulk_density)
                 
     #             # Handle infinities and apply range limiting if requested
@@ -5135,7 +5135,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
     #             # Apply sophisticated PMF range limiting
     #             if limit_pmf_range:
-    #                 print(f"    🎯 Applying PMF range limiting (max: {max_pmf_value:.3f} {unit_label})...")
+    #                 print(f"    Applying PMF range limiting (max: {max_pmf_value:.3f} {unit_label})...")
                     
     #                 # Identify points exceeding maximum PMF
     #                 high_pmf_mask = pmf_3d > max_pmf_value
@@ -5196,11 +5196,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                                     
     #                                 print(f"      3D interpolation complete")
     #                             except Exception as e:
-    #                                 print(f"      ⚠ 3D interpolation failed: {e}, using capping instead")
+    #                                 print(f"      Warning: 3D interpolation failed: {e}, using capping instead")
     #                                 pmf_3d[high_pmf_mask] = max_pmf_value
                             
     #                         else:
-    #                             print(f"      ⚠ Insufficient valid points for 3D interpolation, using capping instead")
+    #                             print(f"      Warning: Insufficient valid points for 3D interpolation, using capping instead")
     #                             pmf_3d[high_pmf_mask] = max_pmf_value
                         
     #                     elif replace_high_pmf_method == 'extrapolate':
@@ -5217,9 +5217,9 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 max_pmf_basic = pmf_params.get('max_pmf_value', 10.0 * kT)
     #                 pmf_3d = np.clip(pmf_3d, 0, max_pmf_basic)
                 
-    #             # NEW IMPLEMENTATION 1: Target Z-values extraction
+    #             # Target Z-values extraction
     #             if target_z_values is not None:
-    #                 print(f"    🎯 Extracting PMF at target Z-values...")
+    #                 print(f"    Extracting PMF at target Z-values...")
     #                 target_z_array = np.array(target_z_values) if not isinstance(target_z_values, np.ndarray) else target_z_values
     #                 z_slice_surfaces = {}
                     
@@ -5238,13 +5238,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                         'surface_shape': pmf_surface.shape
     #                     }
                         
-    #                 print(f"      ✓ Extracted surfaces at {len(z_slice_surfaces)} target Z-values")
+    #                 print(f"      Extracted surfaces at {len(z_slice_surfaces)} target Z-values")
     #             else:
     #                 z_slice_surfaces = None
                 
     #             # Extract peak surfaces for memory efficiency or use existing peaks
     #             if target_z_values is None:
-    #                 print(f"    🏔️ Extracting peak surfaces...")
+    #                 print(f"    Extracting peak surfaces...")
     #                 peak_surface = np.zeros((n_y, n_x))
     #                 z_peak_positions = np.zeros((n_y, n_x))
                     
@@ -5267,10 +5267,10 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 peak_surface = None
     #                 z_peak_positions = None
                 
-    #             # NEW IMPLEMENTATION 2: Surface smoothing
+    #             # Surface smoothing
     #             smoothed_surfaces = None
     #             if smooth_surfaces and pmf_3d is not None:
-    #                 print(f"    🌊 Applying surface smoothing ({surface_smoothing_method})...")
+    #                 print(f"    Applying surface smoothing ({surface_smoothing_method})...")
                     
     #                 smoothed_pmf_3d = pmf_3d.copy()
                     
@@ -5307,13 +5307,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                     from scipy.ndimage import median_filter
     #                     smoothed_pmf_3d = median_filter(smoothed_pmf_3d, size=int(smoothing_sigma*2+1))
                     
-    #                 print(f"      ✓ Surface smoothing applied")
+    #                 print(f"      Surface smoothing applied")
     #                 smoothed_surfaces = smoothed_pmf_3d
                 
-    #             # NEW IMPLEMENTATION 4: Isosurface extraction
+    #             # Isosurface extraction
     #             isosurfaces = None
     #             if extract_isosurfaces and return_format == 'full_grid':
-    #                 print(f"    🎭 Extracting isosurfaces...")
+    #                 print(f"    Extracting isosurfaces...")
                     
     #                 # Set default levels if not provided
     #                 if isosurface_levels is None:
@@ -5364,13 +5364,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                                 }
                                     
     #                             except Exception as e:
-    #                                 print(f"      ⚠ Could not extract isosurface at level {level}: {e}")
+    #                                 print(f"      Warning: Could not extract isosurface at level {level}: {e}")
     #                                 continue
                             
-    #                         print(f"      ✓ Extracted {len(isosurfaces)} isosurfaces")
+    #                         print(f"      Extracted {len(isosurfaces)} isosurfaces")
                             
     #                     except ImportError:
-    #                         print(f"      ⚠ scikit-image not available for marching cubes")
+    #                         print(f"      Warning: scikit-image not available for marching cubes")
     #                         isosurfaces = None
                 
     #             # Store results
@@ -5385,7 +5385,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 'n_ions_total': len(ion_positions_all),
     #                 'density_threshold_used': density_threshold if limit_pmf_range else None,
     #                 'n_points_limited': n_high if limit_pmf_range else 0,
-    #                 # NEW RESULTS
+    #                 # RESULTS
     #                 'z_slice_surfaces': z_slice_surfaces,
     #                 'smoothed_pmf_3d': smoothed_surfaces,
     #                 'isosurfaces': isosurfaces
@@ -5393,14 +5393,14 @@ class ZDirectionalAnalysis(AnalysisBase):
             
     #         else:  # return_format == 'peaks'
     #             # Memory-efficient approach: calculate peaks directly with sophisticated limiting
-    #             print(f"    🏔️ Calculating peak surfaces directly (memory efficient)...")
+    #             print(f"    Calculating peak surfaces directly (memory efficient)...")
                 
     #             # Initialize peak surface arrays
     #             peak_surface = np.zeros((n_y, n_x))
     #             z_peak_positions = np.zeros((n_y, n_x))
                 
     #             # Calculate bulk density first using subsampling
-    #             print(f"    📊 Calculating bulk density reference...")
+    #             print(f"    Calculating bulk density reference...")
                 
     #             # Create coarse 3D histogram for bulk estimation
     #             n_z_coarse = min(20, n_z)
@@ -5410,7 +5410,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             H_coarse, _ = np.histogramdd(ion_positions_all, 
     #                                     bins=[z_edges_coarse, y_edges[::4], x_edges[::4]])
                 
-    #             # CRITICAL FIX: Proper volume normalization for bulk estimation
+    #             # Proper volume normalization for bulk estimation
     #             coarse_bin_volume = (z_edges_coarse[1] - z_edges_coarse[0]) * (xy_grid_size * 4) * (xy_grid_size * 4)
     #             density_coarse = H_coarse / (n_frames_processed * coarse_bin_volume)
                 
@@ -5424,7 +5424,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             else:
     #                 bulk_density = np.mean(density_coarse)
                 
-    #             print(f"    📊 Bulk density: {bulk_density:.8f} ions/Å³")
+    #             print(f"    Bulk density: {bulk_density:.8f} ions/Å³")
                 
     #             # Determine density threshold for range limiting
     #             density_threshold = 1e-10
@@ -5438,11 +5438,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 elif density_cutoff_method == 'bulk_fraction':
     #                     density_threshold = bulk_density * density_cutoff_value
                     
-    #                 print(f"    🔧 Density threshold: {density_threshold:.8f} ions/Å³")
+    #                 print(f"    Density threshold: {density_threshold:.8f} ions/Å³")
                 
-    #             # NEW IMPLEMENTATION 1: Target Z-values for peaks mode
+    #             # Target Z-values for peaks mode
     #             if target_z_values is not None:
-    #                 print(f"    🎯 Processing target Z-values for peaks mode...")
+    #                 print(f"    Processing target Z-values for peaks mode...")
     #                 target_z_array = np.array(target_z_values) if not isinstance(target_z_values, np.ndarray) else target_z_values
     #                 z_slice_surfaces = {}
                     
@@ -5487,13 +5487,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                             'surface_shape': (n_y, n_x)
     #                         }
                     
-    #                 print(f"      ✓ Processed {len(z_slice_surfaces)} target Z-surfaces")
+    #                 print(f"      Processed {len(z_slice_surfaces)} target Z-surfaces")
     #             else:
     #                 z_slice_surfaces = None
                 
     #             # Process each XY column to find peaks with sophisticated limiting
     #             if target_z_values is None:
-    #                 print(f"    ⚙️ Processing {n_x * n_y:,} XY columns for peak extraction...")
+    #                 print(f"    Processing {n_x * n_y:,} XY columns for peak extraction...")
                     
     #                 for i in range(n_y):
     #                     for j in range(n_x):
@@ -5518,7 +5518,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                         # Create 1D histogram in z
     #                         H_z, _ = np.histogram(z_positions_column, bins=z_edges)
                             
-    #                         # CRITICAL FIX: Proper volume normalization for 1D column
+    #                         # Proper volume normalization for 1D column
     #                         column_bin_volume = xy_grid_size * xy_grid_size * (z_edges[1] - z_edges[0])
     #                         density_z = H_z / (n_frames_processed * column_bin_volume)
                             
@@ -5572,10 +5572,10 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 peak_surface = None
     #                 z_peak_positions = None
                 
-    #             # NEW IMPLEMENTATION 2: Surface smoothing for peaks mode
+    #             # Surface smoothing for peaks mode
     #             smoothed_surfaces = None
     #             if smooth_surfaces:
-    #                 print(f"    🌊 Applying surface smoothing to peak surfaces...")
+    #                 print(f"    Applying surface smoothing to peak surfaces...")
                     
     #                 surfaces_to_smooth = []
                     
@@ -5619,7 +5619,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                     smoothed_data[surface_name] = smoothed_surface
                     
     #                 smoothed_surfaces = smoothed_data
-    #                 print(f"      ✓ Smoothed {len(smoothed_data)} surfaces")
+    #                 print(f"      Smoothed {len(smoothed_data)} surfaces")
                 
     #             # Store results (no full 3D grids)
     #             results['ion_pmf_data'][ion_type] = {
@@ -5631,17 +5631,17 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 'n_ions_total': len(ion_positions_all),
     #                 'density_threshold_used': density_threshold if limit_pmf_range else None,
     #                 'n_points_limited': 0,  # Not tracked in peaks mode
-    #                 # NEW RESULTS
+    #                 # RESULTS
     #                 'z_slice_surfaces': z_slice_surfaces,
     #                 'smoothed_surfaces': smoothed_surfaces,
     #                 'isosurfaces': None  # Not available in peaks mode
     #             }
             
-    #         print(f"    ✅ {ion_type} PMF calculation complete")
+    #         print(f"    {ion_type} PMF calculation complete")
     #         if results['ion_pmf_data'][ion_type]['pmf_range'][1] > 0:
     #             print(f"       Peak PMF range: {results['ion_pmf_data'][ion_type]['pmf_range'][0]:.2f} to {results['ion_pmf_data'][ion_type]['pmf_range'][1]:.2f} {unit_label}")
         
-    #     # CRITICAL FIX: Store results in the expected location where plotter looks
+    #     # Store results in the expected location where plotter looks
     #     self.results.pmf_3d_spatial_distribution = results
         
     #     # Also store in alternative location for backward compatibility
@@ -5649,7 +5649,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     # Save cache
     #     if use_cache:
-    #         print(f"\n💾 Saving PMF data to cache: {cache_filename}")
+    #         print(f"\nSaving PMF data to cache: {cache_filename}")
     #         try:
     #             np.savez(cache_filename,
     #                     parameters={
@@ -5678,12 +5678,12 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                         'pmf_params': pmf_params
     #                     },
     #                     results=results)
-    #             print("✓ Cache saved successfully")
+    #             print("Cache saved successfully")
     #         except Exception as e:
-    #             print(f"⚠ Warning: Could not save cache: {e}")
+    #             print(f"Warning: Could not save cache: {e}")
         
     #     print(f"\n{'='*70}")
-    #     print(f"✅ 3D PMF SPATIAL DISTRIBUTION COMPLETE")
+    #     print(f"3D PMF SPATIAL DISTRIBUTION COMPLETE")
     #     print(f"{'='*70}")
     #     print(f"Ion types processed: {len(results['ion_pmf_data'])}")
     #     print(f"Grid resolution: {xy_grid_size:.3f} Å (XY) × {z_bin_width:.1f} Å (Z)")
@@ -5691,7 +5691,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     print(f"Memory usage: ~{memory_estimate_mb:.1f} MB")
         
     #     if limit_pmf_range:
-    #         print(f"✅ PMF range limiting applied:")
+    #         print(f"PMF range limiting applied:")
     #         print(f"  Maximum PMF value: {max_pmf_value:.1f} {unit_label}")
     #         print(f"  Density cutoff method: {density_cutoff_method}")
     #         print(f"  Replace method: {replace_high_pmf_method}")
@@ -5700,40 +5700,40 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             print(f"  Points processed: {total_limited}")
         
     #     if enable_gaussian_smoothing:
-    #         print(f"✅ Gaussian smoothing applied (σ = {gaussian_sigma:.2f})")
+    #         print(f"Gaussian smoothing applied (σ = {gaussian_sigma:.2f})")
         
-    #     # NEW FEATURE SUMMARY
+    #     # FEATURE SUMMARY
     #     if target_z_values is not None:
-    #         print(f"✅ Target Z-values extraction: {len(target_z_values)} levels")
+    #         print(f"Target Z-values extraction: {len(target_z_values)} levels")
         
     #     if smooth_surfaces:
-    #         print(f"✅ Surface smoothing applied: {surface_smoothing_method}")
+    #         print(f"Surface smoothing applied: {surface_smoothing_method}")
     #         if preserve_minima:
     #             print(f"  → Minima preservation: ENABLED")
         
     #     if extract_isosurfaces:
     #         total_isosurfaces = sum(len(data.get('isosurfaces', {})) for data in results['ion_pmf_data'].values())
-    #         print(f"✅ Isosurface extraction: {total_isosurfaces} surfaces extracted")
+    #         print(f"Isosurface extraction: {total_isosurfaces} surfaces extracted")
         
     #     if return_format == 'peaks':
-    #         print(f"📊 Memory efficiency: ~{n_z:.0f}x reduction vs full 3D storage")
-    #         print(f"✓ Peak surfaces extracted for memory-efficient visualization")
+    #         print(f"Memory efficiency: ~{n_z:.0f}x reduction vs full 3D storage")
+    #         print(f"Peak surfaces extracted for memory-efficient visualization")
     #     else:
-    #         print(f"⚠️ Full 3D grids stored - high memory usage for large systems")
+    #         print(f"Warning: Full 3D grids stored - high memory usage for large systems")
         
-    #     print(f"🔧 Coordinate alignment: EXACT match with 1D analysis")
-    #     print(f"🔬 Volume normalization: APPLIED (density = counts / volume)")
-    #     print(f"📍 Reference region: {reference_region} Å")
+    #     print(f"Coordinate alignment: EXACT match with 1D analysis")
+    #     print(f"Volume normalization: APPLIED (density = counts / volume)")
+    #     print(f"Reference region: {reference_region} Å")
         
     #     # VERIFICATION: Check that data was stored correctly
     #     if hasattr(self.results, 'pmf_3d_spatial_distribution'):
     #         stored_data = self.results.pmf_3d_spatial_distribution
-    #         print(f"\n✅ VERIFICATION: PMF data successfully stored")
+    #         print(f"\nVERIFICATION: PMF data successfully stored")
     #         print(f"  Storage location: self.results.pmf_3d_spatial_distribution")
     #         print(f"  Ion data keys: {list(stored_data.get('ion_pmf_data', {}).keys())}")
     #         print(f"  Data structure: {type(stored_data)}")
     #     else:
-    #         print(f"\n❌ WARNING: PMF data was not stored properly!")
+    #         print(f"\nWARNING: PMF data was not stored properly!")
         
     #     print(f"{'='*70}\n")
         
@@ -5946,7 +5946,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         Dictionary containing clay interface boundary data
     #     """
         
-    #     print("🧱 CALCULATING CLAY INTERFACE BOUNDARIES...")
+    #     print("CALCULATING CLAY INTERFACE BOUNDARIES...")
     #     print("="*50)
         
     #     try:
@@ -5956,13 +5956,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         # mgo_atoms = self.universe.select_atoms("resname MMT and (name Mgo or name MGO)")
             
     #         if len(si_atoms) == 0 and len(mgo_atoms) == 0:
-    #             print("❌ No clay atoms found!")
+    #             print("No clay atoms found!")
     #             print("   Tried selections:")
     #             print("   - Si: 'resname MMT and (name Si or name SI or name Sio or name SIO)'")
     #             print("   - Mg: 'resname MMT and (name Mgo or name MGO or name Mg or name MG)'")
     #             return None
             
-    #         print(f"✅ Found clay atoms:")
+    #         print(f"Found clay atoms:")
     #         print(f"   Si atoms: {len(si_atoms)}")
     #         print(f"   Mg atoms: {len(mgo_atoms)}")
             
@@ -5998,7 +5998,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         all_clay_z = np.array(all_clay_z)
             
     #         if len(all_clay_z) == 0:
-    #             print("❌ No clay positions found!")
+    #             print("No clay positions found!")
     #             return None
             
     #         # Separate positive and negative regions
@@ -6062,7 +6062,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             self.results.clay_interface_boundaries = boundaries
             
     #         # Print summary
-    #         print(f"\n📊 CLAY INTERFACE BOUNDARIES SUMMARY:")
+    #         print(f"\nCLAY INTERFACE BOUNDARIES SUMMARY:")
     #         print(f"   Upper region (z > 0):")
     #         print(f"     Overall clay average: {boundaries['clay_average_z_positive']:.2f} Å")
     #         print(f"     Si layer average:     {boundaries['si_average_z_positive']:.2f} Å")
@@ -6076,12 +6076,12 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         print(f"     Mg atoms: {boundaries['n_mgo_atoms']}")
     #         print(f"     Total:    {boundaries['n_total_clay_atoms']}")
             
-    #         print("✅ Clay interface boundaries calculation completed!")
+    #         print("Clay interface boundaries calculation completed!")
             
     #         return boundaries
             
     #     except Exception as e:
-    #         print(f"❌ Error calculating clay interface boundaries: {e}")
+    #         print(f"Error calculating clay interface boundaries: {e}")
     #         import traceback
     #         traceback.print_exc()
     #         return None
@@ -6089,13 +6089,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     def calculate_clay_interface_boundaries(self, n_frames_average=50, start_frame=None, end_frame=None):
         """Calculate clay interface boundaries with configurable frame averaging for cleaved clay systems"""
         
-        print("🧱 CALCULATING CLAY INTERFACE BOUNDARIES...")
+        print("CALCULATING CLAY INTERFACE BOUNDARIES...")
         print("="*50)
         
         original_frame = self.universe.trajectory.ts.frame
         
         try:
-            # ✅ COLLECT BOTH SI AND MG POSITIONS FROM MULTIPLE FRAMES
+            # COLLECT BOTH SI AND MG POSITIONS FROM MULTIPLE FRAMES
             all_si_positions = []
             all_mg_positions = []
             all_ob_positions = []
@@ -6117,7 +6117,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             actual_frames = len(frame_range)
             
-            print(f"📊 Frame averaging configuration:")
+            print(f"Frame averaging configuration:")
             print(f"   Requested frames: {n_frames_average}")
             print(f"   Frame range: {frame_range[0]} to {frame_range[-1]}")
             print(f"   Actual frames: {actual_frames}")
@@ -6162,33 +6162,33 @@ class ZDirectionalAnalysis(AnalysisBase):
             mg_positions = np.array(all_mg_positions) if all_mg_positions else np.array([])
             ob_positions = np.array(all_ob_positions) if all_ob_positions else np.array([])
             
-            # ✅ CHECK FOR CLAY DETECTION FAILURE
+            # CHECK FOR CLAY DETECTION FAILURE
             if len(si_positions) == 0 and len(mg_positions) == 0:
-                print("❌ CLAY DETECTION FAILED: No Si or Mg atoms found")
+                print("CLAY DETECTION FAILED: No Si or Mg atoms found")
                 print("   Checked atom selections:")
                 print("   - Si/Al: '(resname MMT or resname MM001) and (name Si* or name SI* or name Al* or name AL*)'")
                 print("   - Mg: '(resname MMT or resname MM001) and (name Mgo or name MGO or name MG*)'")
                 return None
             
-            print(f"✅ Found clay atoms:")
+            print(f"Found clay atoms:")
             print(f"   Si positions analyzed: {len(si_positions)} (from {actual_frames} frames)")
             print(f"   Mg positions analyzed: {len(mg_positions)} (from {actual_frames} frames)")
             print(f"   Ob positions analyzed: {len(ob_positions)} (from {actual_frames} frames)")
             
-            # ✅ ANALYZE SI ATOMS (PRIMARY REFERENCE - ALWAYS SPLIT)
+            # ANALYZE SI ATOMS (PRIMARY REFERENCE - ALWAYS SPLIT)
             si_upper = si_positions[si_positions >= 0] if len(si_positions) > 0 else np.array([])
             si_lower = si_positions[si_positions < 0] if len(si_positions) > 0 else np.array([])
             
-            # ✅ ANALYZE MG ATOMS (VARIABLE DISTRIBUTION)
+            # ANALYZE MG ATOMS (VARIABLE DISTRIBUTION)
             mg_upper = mg_positions[mg_positions >= 0] if len(mg_positions) > 0 else np.array([])
             mg_lower = mg_positions[mg_positions < 0] if len(mg_positions) > 0 else np.array([])
 
-            # ✅ ANALYZE Ob ATOMS (BASAL OXYGENS)
+            # ANALYZE Ob ATOMS (BASAL OXYGENS)
             ob_upper = ob_positions[ob_positions >= 0] if len(ob_positions) > 0 else np.array([])
             ob_lower = ob_positions[ob_positions < 0] if len(ob_positions) > 0 else np.array([])
             
             # Print distribution analysis
-            print(f"\n📊 Cleaved clay distribution analysis:")
+            print(f"\nCleaved clay distribution analysis:")
             print(f"   Si atoms (always split):")
             print(f"     Upper region: {len(si_upper)} atoms")
             print(f"     Lower region: {len(si_lower)} atoms")
@@ -6199,17 +6199,17 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"     Upper region: {len(ob_upper)} atoms")
             print(f"     Lower region: {len(ob_lower)} atoms")
             
-            # ✅ ADDITIONAL VALIDATION: Check if we have reasonable clay distribution
+            # ADDITIONAL VALIDATION: Check if we have reasonable clay distribution
             if len(si_positions) > 0:
                 # For cleaved clay, we should have Si in both regions
                 if len(si_upper) == 0 or len(si_lower) == 0:
-                    print("⚠️  WARNING: Si atoms found only in one region")
+                    print("WARNING: Si atoms found only in one region")
                     print("   This might indicate:")
                     print("   1. Non-cleaved clay system")
                     print("   2. Unusual clay orientation")
                     print("   3. Insufficient sampling frames")
             
-            # ✅ CALCULATE BOUNDARIES USING KEYS EXPECTED BY PLOTTING METHOD
+            # CALCULATE BOUNDARIES USING KEYS EXPECTED BY PLOTTING METHOD
             boundaries = {
                 'system_type': 'cleaved_clay',
                 'si_distribution': 'always_split',
@@ -6275,7 +6275,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             self.results.clay_interface_boundaries = boundaries
             
             # Print summary with proper handling of None values
-            print(f"\n📊 CLAY INTERFACE BOUNDARIES SUMMARY:")
+            print(f"\nCLAY INTERFACE BOUNDARIES SUMMARY:")
             print(f"   System type: Cleaved clay (Si always split)")
             print(f"   Upper region (z > 0):")
             print(f"     Si layer average:     {boundaries['si_average_z_positive']:.2f} Å" if boundaries['si_average_z_positive'] is not None else "     Si layer average:     No Si atoms found")
@@ -6289,12 +6289,12 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"     Overall clay average: {boundaries['clay_average_z_negative']:.2f} Å" if boundaries['clay_average_z_negative'] is not None else "     Overall clay average: No atoms found")
             print(f"   Mg distribution: {boundaries['mg_distribution']}")
             print(f"   Frame averaging: {actual_frames} frames (requested: {n_frames_average})")
-            print(f"✅ Clay interface boundaries calculation completed!")
+            print(f"Clay interface boundaries calculation completed!")
             
             return boundaries
             
         except Exception as e:
-            print(f"❌ CLAY DETECTION FAILED: {e}")
+            print(f"CLAY DETECTION FAILED: {e}")
             print("   Error occurred during clay boundary calculation")
             import traceback
             traceback.print_exc()
@@ -6574,7 +6574,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # IMPORTANT: Save per_frame_histograms if it exists
         if hasattr(self.results, 'per_frame_histograms'):
             cache_data['per_frame_histograms'] = self.results.per_frame_histograms
-            print(f"💾 Saving per-frame histogram data to cache...")
+            print(f"Saving per-frame histogram data to cache...")
         
         try:
             with open(cache_filename, 'wb') as f:
@@ -6582,11 +6582,11 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             # Get file size for reporting
             file_size = os.path.getsize(cache_filename) / (1024*1024)  # MB
-            print(f"✓ Cache saved: {cache_filename}")
-            print(f"✓ Cache file size: {file_size:.2f} MB")
+            print(f"Cache saved: {cache_filename}")
+            print(f"Cache file size: {file_size:.2f} MB")
             
         except Exception as e:
-            print(f"❌ Error saving cache: {e}")
+            print(f"Error saving cache: {e}")
 
     def _load_cache(self, cache_filename):
         """Load analysis results from cache file, including per-frame data"""
@@ -6675,20 +6675,20 @@ class ZDirectionalAnalysis(AnalysisBase):
             # IMPORTANT: Restore per_frame_histograms if it exists in cache
             if 'per_frame_histograms' in cache_data:
                 self.results.per_frame_histograms = cache_data['per_frame_histograms']
-                print(f"✓ Restored per-frame histogram data from cache")
-                print(f"✓ Per-frame data keys: {list(self.results.per_frame_histograms.keys())}")
+                print(f"Restored per-frame histogram data from cache")
+                print(f"Per-frame data keys: {list(self.results.per_frame_histograms.keys())}")
             else:
-                print(f"⚠ No per-frame histogram data found in cache")
+                print(f"Warning: No per-frame histogram data found in cache")
             
             # Get file size for reporting
             file_size = os.path.getsize(cache_filename) / (1024*1024)  # MB
-            print(f"✓ Successfully loaded cached results ({self.n_frames_analyzed} frames)")
-            print(f"✓ Cache file size: {file_size:.2f} MB")
+            print(f"Successfully loaded cached results ({self.n_frames_analyzed} frames)")
+            print(f"Cache file size: {file_size:.2f} MB")
             
             return True
             
         except Exception as e:
-            print(f"❌ Error loading cache: {e}")
+            print(f"Error loading cache: {e}")
             return False
 
 
@@ -6730,8 +6730,8 @@ class ZDirectionalAnalysis(AnalysisBase):
                 if self._load_cache(cache_filename):
                     # Check if we have per_frame_data when bootstrap is requested
                     if collect_bootstrap_data and not hasattr(self.results, 'per_frame_histograms'):
-                        print(f"⚠ Cache doesn't contain per-frame data needed for bootstrap analysis")
-                        print(f"⚠ Forcing rerun to collect per-frame data...")
+                        print(f"Warning: Cache doesn't contain per-frame data needed for bootstrap analysis")
+                        print(f"Warning: Forcing rerun to collect per-frame data...")
                         # Continue to rerun analysis below
                     else:
                         print("Loading cached results...")
@@ -6744,7 +6744,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Initialize storage
         self.results = Results()
         
-        # CRITICAL FIX: Preserve original AtomGroup objects
+        # Preserve original AtomGroup objects
         # Store the original AtomGroup objects separately before any modifications
         original_cation_atomgroups = {}
         original_anion_atomgroups = {}
@@ -6761,7 +6761,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Initialize per-frame storage if bootstrap data is requested
         if collect_bootstrap_data:
             self.results.per_frame_histograms = {}
-            print(f"📊 Collecting per-frame data for bootstrap analysis...")
+            print(f"Collecting per-frame data for bootstrap analysis...")
         
         # Initialize counters and accumulators
         frame_count = 0
@@ -6821,7 +6821,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             if self.center_box:
                 water_z = water_z - box_z / 2  # Center around z=0
             
-            # FIXED: Use self.z_edges instead of calculating new bins
+            # Use self.z_edges instead of calculating new bins
             water_hist, _ = np.histogram(water_z, bins=self.z_edges)
             water_density_frame = water_hist / (self.bin_width * self.universe.dimensions[0] * self.universe.dimensions[1])
             water_density_sum += water_density_frame
@@ -6837,7 +6837,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     if self.center_box:
                         cation_z = cation_z - box_z / 2
                     
-                    # FIXED: Use self.z_edges
+                    # Use self.z_edges
                     ion_hist, _ = np.histogram(cation_z, bins=self.z_edges)
                     ion_density = ion_hist / (self.bin_width * self.universe.dimensions[0] * self.universe.dimensions[1])
                     ion_density_sums[ion_type] += ion_density
@@ -6853,7 +6853,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     if self.center_box:
                         anion_z = anion_z - box_z / 2
                     
-                    # FIXED: Use self.z_edges
+                    # Use self.z_edges
                     ion_hist, _ = np.histogram(anion_z, bins=self.z_edges)
                     ion_density = ion_hist / (self.bin_width * self.universe.dimensions[0] * self.universe.dimensions[1])
                     ion_density_sums[ion_type] += ion_density
@@ -6875,7 +6875,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         ion_mask = np.char.upper(cation_names.astype(str)) == ion_type
                         if np.any(ion_mask):
                             ion_z_positions = cation_z[ion_mask]
-                            # FIXED: Use self.z_edges
+                            # Use self.z_edges
                             ion_hist, _ = np.histogram(ion_z_positions, bins=self.z_edges)
                             ion_density = ion_hist / (self.bin_width * self.universe.dimensions[0] * self.universe.dimensions[1])
                             ion_density_sums[ion_type] += ion_density
@@ -6896,7 +6896,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         ion_mask = np.char.upper(anion_names.astype(str)) == ion_type
                         if np.any(ion_mask):
                             ion_z_positions = anion_z[ion_mask]
-                            # FIXED: Use self.z_edges
+                            # Use self.z_edges
                             ion_hist, _ = np.histogram(ion_z_positions, bins=self.z_edges)
                             ion_density = ion_hist / (self.bin_width * self.universe.dimensions[0] * self.universe.dimensions[1])
                             ion_density_sums[ion_type] += ion_density
@@ -6932,7 +6932,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             dipole_unit_vectors = dipole_vectors[valid_dipoles] / dipole_magnitudes[valid_dipoles][:, np.newaxis]
                             cos_angles = np.dot(dipole_unit_vectors, z_unit)
                             cos_angles = np.clip(cos_angles, -1, 1)  # Ensure valid range
-                            # FIXED: Remove np.abs() to get full 0-180° range
+                            # Remove np.abs() to get full 0-180° range
                             angles = np.degrees(np.arccos(cos_angles))
                             
                             # Store positions and angles
@@ -6978,7 +6978,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 self.results.ion_densities_by_type[ion_type] = density_sum / frame_count
                 self.results.ion_counts_by_type[ion_type] = ion_count_sums[ion_type] / frame_count
         
-        # CRITICAL FIX: Restore original AtomGroup objects to maintain compatibility
+        # Restore original AtomGroup objects to maintain compatibility
         # This ensures that calculate_ion_spatial_distribution_xy can still access .positions
         self.cation_types = original_cation_atomgroups.copy()
         self.anion_types = original_anion_atomgroups.copy()
@@ -7036,18 +7036,18 @@ class ZDirectionalAnalysis(AnalysisBase):
         self.results.z_centers = self.z_centers
         self.results.z_edges = self.z_edges
 
-        print(f"✓ Ion types identified: Cations={list(self.cation_types.keys())}, Anions={list(self.anion_types.keys())}")
+        print(f"Ion types identified: Cations={list(self.cation_types.keys())}, Anions={list(self.anion_types.keys())}")
         
         if collect_bootstrap_data:
             n_frames_collected = len(self.results.per_frame_histograms)
-            print(f"✓ Collected per-frame data for {n_frames_collected} frames")
+            print(f"Collected per-frame data for {n_frames_collected} frames")
         
         # Save to cache after analysis
         if use_cache:
             cache_filename = self._get_cache_filename()
             self._save_cache(cache_filename)
         
-        print("✓ Analysis complete!")
+        print("Analysis complete!")
 
 
     def check_cache_status(self, cache_filename=None, step=None, start=None, stop=None):
@@ -7109,7 +7109,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             try:
                 os.remove(cache_filename)
-                print(f"✓ Cache deleted: {cache_filename}")
+                print(f"Cache deleted: {cache_filename}")
                 return True
             except Exception as e:
                 print(f"Failed to delete cache: {e}")
@@ -7753,43 +7753,43 @@ class ZDirectionalAnalysis(AnalysisBase):
         individual objects (circles, lines, markers) that plotting methods expect.
         """
         
-        print(f"\n🔄 Converting clay grids to individual objects for plotting...")
-        print(f"📋 DEBUG: Clay data structure:")
+        print(f"\nConverting clay grids to individual objects for plotting...")
+        print(f"DEBUG: Clay data structure:")
         
         if not clay_data:
-            print("❌ No clay_data provided")
+            print("No clay_data provided")
             return None
         
         if 'z_slices' not in clay_data:
-            print("❌ No 'z_slices' key in clay_data")
+            print("No 'z_slices' key in clay_data")
             print(f"   Available keys: {list(clay_data.keys())}")
             return None
         
-        print(f"   ✓ Found {len(clay_data['z_slices'])} z-slices")
+        print(f"   Found {len(clay_data['z_slices'])} z-slices")
         
         # Debug first slice to understand structure
         if len(clay_data['z_slices']) > 0:
             first_slice = clay_data['z_slices'][0]
-            print(f"   📊 First slice keys: {list(first_slice.keys())}")
+            print(f"   First slice keys: {list(first_slice.keys())}")
             
             # Check for coordinate arrays
             for coord_key in ['x_centers', 'y_centers', 'x_edges', 'y_edges']:
                 if coord_key in first_slice:
                     coord_array = first_slice[coord_key]
-                    print(f"   ✓ {coord_key}: shape {np.array(coord_array).shape}, type {type(coord_array)}")
+                    print(f"   {coord_key}: shape {np.array(coord_array).shape}, type {type(coord_array)}")
                 else:
-                    print(f"   ❌ Missing {coord_key}")
+                    print(f"   Missing {coord_key}")
             
             # Check for grid data
             for grid_key in ['mg_grid', 'si_grid', 'combined_grid']:
                 if grid_key in first_slice:
                     grid_array = first_slice[grid_key]
                     if hasattr(grid_array, 'shape'):
-                        print(f"   ✓ {grid_key}: shape {grid_array.shape}, max {np.max(grid_array):.3f}")
+                        print(f"   {grid_key}: shape {grid_array.shape}, max {np.max(grid_array):.3f}")
                     else:
-                        print(f"   ⚠ {grid_key}: not an array, type {type(grid_array)}")
+                        print(f"   Warning: {grid_key}: not an array, type {type(grid_array)}")
                 else:
-                    print(f"   ❌ Missing {grid_key}")
+                    print(f"   Missing {grid_key}")
         
         # Initialize converted results - preserve all original data
         converted_results = clay_data.copy()
@@ -7800,20 +7800,20 @@ class ZDirectionalAnalysis(AnalysisBase):
         mg_vdw_radius = clay_data.get('mg_vdw_radius', 0.72)
         si_vdw_radius = clay_data.get('si_vdw_radius', 1.11)
         
-        print(f"\n🎨 Object creation parameters:")
+        print(f"\nObject creation parameters:")
         print(f"   Mg VdW: {mg_vdw_radius:.2f} Å × {mg_vdw_scaling} = {mg_vdw_radius * mg_vdw_scaling:.2f} Å")
         print(f"   Si VdW: {si_vdw_radius:.2f} Å × {si_vdw_scaling} = {si_vdw_radius * si_vdw_scaling:.2f} Å")
         
         # Convert each z-slice
         for slice_idx, slice_data in enumerate(clay_data['z_slices']):
-            print(f"\n  🔍 Processing z-slice {slice_idx + 1}/{len(clay_data['z_slices'])}...")
+            print(f"\n  Processing z-slice {slice_idx + 1}/{len(clay_data['z_slices'])}...")
             
             # Initialize object lists
             slice_data['mg_footprints'] = []
             slice_data['si_connections'] = []
             slice_data['si_centers'] = []
             
-            # CRITICAL: Validate coordinate arrays exist and are accessible
+            # Validate coordinate arrays exist and are accessible
             coordinate_arrays = {}
             coordinate_valid = True
             
@@ -7827,19 +7827,19 @@ class ZDirectionalAnalysis(AnalysisBase):
                             coord_array = np.array(coord_array)
                             slice_data[coord_name] = coord_array  # Update in place
                         except:
-                            print(f"    ❌ Failed to convert {coord_name} to array")
+                            print(f"    Failed to convert {coord_name} to array")
                             coordinate_valid = False
                             break
                     
                     coordinate_arrays[coord_name] = coord_array
-                    print(f"    ✓ {coord_name}: {len(coord_array)} points")
+                    print(f"    {coord_name}: {len(coord_array)} points")
                 else:
-                    print(f"    ❌ Missing required coordinate array: {coord_name}")
+                    print(f"    Missing required coordinate array: {coord_name}")
                     coordinate_valid = False
                     break
             
             if not coordinate_valid:
-                print(f"    ⚠ Skipping slice {slice_idx + 1} due to invalid coordinates")
+                print(f"    Warning: Skipping slice {slice_idx + 1} due to invalid coordinates")
                 continue
             
             x_centers = coordinate_arrays['x_centers']
@@ -7848,9 +7848,9 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Create meshgrid for distance calculations
             try:
                 X_grid, Y_grid = np.meshgrid(x_centers, y_centers)
-                print(f"    ✓ Created meshgrid: {X_grid.shape}")
+                print(f"    Created meshgrid: {X_grid.shape}")
             except Exception as e:
-                print(f"    ❌ Failed to create meshgrid: {e}")
+                print(f"    Failed to create meshgrid: {e}")
                 continue
             
             # Process Mg grid
@@ -7861,11 +7861,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     try:
                         mg_grid = np.array(mg_grid)
                     except:
-                        print(f"    ❌ Invalid mg_grid data")
+                        print(f"    Invalid mg_grid data")
                         mg_grid = None
                 
                 if mg_grid is not None and mg_grid.size > 0:
-                    print(f"    🟢 Processing Mg grid: shape {mg_grid.shape}, max {np.max(mg_grid):.3f}")
+                    print(f"    Processing Mg grid: shape {mg_grid.shape}, max {np.max(mg_grid):.3f}")
                     
                     # Find peaks using simple thresholding
                     mg_max = np.max(mg_grid)
@@ -7875,7 +7875,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     peak_positions = np.where(mg_grid > threshold)
                     
                     if len(peak_positions[0]) > 0:
-                        print(f"      ✓ Found {len(peak_positions[0])} Mg peaks above threshold {threshold:.3f}")
+                        print(f"      Found {len(peak_positions[0])} Mg peaks above threshold {threshold:.3f}")
                         
                         # Create Mg footprints
                         for peak_y_idx, peak_x_idx in zip(peak_positions[0], peak_positions[1]):
@@ -7905,7 +7905,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             
                             slice_data['mg_footprints'].append(footprint)
                     else:
-                        print(f"      ⚠ No Mg peaks found above threshold {threshold:.3f}")
+                        print(f"      Warning: No Mg peaks found above threshold {threshold:.3f}")
             
             # Process Si grid
             if 'si_grid' in slice_data and slice_data['si_grid'] is not None:
@@ -7915,11 +7915,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     try:
                         si_grid = np.array(si_grid)
                     except:
-                        print(f"    ❌ Invalid si_grid data")
+                        print(f"    Invalid si_grid data")
                         si_grid = None
                 
                 if si_grid is not None and si_grid.size > 0:
-                    print(f"    🟠 Processing Si grid: shape {si_grid.shape}, max {np.max(si_grid):.3f}")
+                    print(f"    Processing Si grid: shape {si_grid.shape}, max {np.max(si_grid):.3f}")
                     
                     # Find Si peaks
                     si_max = np.max(si_grid)
@@ -7928,7 +7928,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     peak_positions = np.where(si_grid > threshold)
                     
                     if len(peak_positions[0]) > 0:
-                        print(f"      ✓ Found {len(peak_positions[0])} Si peaks above threshold {threshold:.3f}")
+                        print(f"      Found {len(peak_positions[0])} Si peaks above threshold {threshold:.3f}")
                         
                         # Extract Si positions
                         si_positions = []
@@ -7986,27 +7986,27 @@ class ZDirectionalAnalysis(AnalysisBase):
                                     }
                                     slice_data['si_connections'].append(connection)
                     else:
-                        print(f"      ⚠ No Si peaks found above threshold {threshold:.3f}")
+                        print(f"      Warning: No Si peaks found above threshold {threshold:.3f}")
             
             # Print conversion results
-            print(f"    ✅ Conversion complete:")
+            print(f"    Conversion complete:")
             print(f"      Mg footprints: {len(slice_data['mg_footprints'])}")
             print(f"      Si connections: {len(slice_data['si_connections'])}")
             print(f"      Si centers: {len(slice_data['si_centers'])}")
         
-        print(f"\n✅ Clay grid-to-objects conversion complete!")
+        print(f"\nClay grid-to-objects conversion complete!")
         
         total_mg = sum(len(s.get('mg_footprints', [])) for s in converted_results['z_slices'])
         total_si_centers = sum(len(s.get('si_centers', [])) for s in converted_results['z_slices'])
         total_si_connections = sum(len(s.get('si_connections', [])) for s in converted_results['z_slices'])
         
-        print(f"📊 Final object counts:")
+        print(f"Final object counts:")
         print(f"   Total Mg footprints: {total_mg}")
         print(f"   Total Si centers: {total_si_centers}")
         print(f"   Total Si connections: {total_si_connections}")
         
         if total_mg == 0 and total_si_centers == 0:
-            print("\n⚠️ WARNING: No clay objects were created!")
+            print("\nWARNING: No clay objects were created!")
             print("   This could mean:")
             print("   1. Clay grids are empty or very low intensity")
             print("   2. Coordinate arrays are missing or invalid")
@@ -8123,7 +8123,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         Clay spatial distribution results in requested format
     #     """
         
-    #     print(f"\n🧱 FAST Clay Spatial Distribution Analysis")
+    #     print(f"\nFAST Clay Spatial Distribution Analysis")
     #     print(f"{'='*50}")
     #     print(f"  Return format: {return_format.upper()}")
     #     print(f"  Grid approach: FAST O(N) vectorized operations")
@@ -8135,31 +8135,31 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     cache_exists = os.path.exists(cache_filename)
         
     #     if use_cache and cache_exists:
-    #         print(f"📦 Loading clay data from cache: {cache_filename}")
+    #         print(f"Loading clay data from cache: {cache_filename}")
     #         try:
     #             cache_data = np.load(cache_filename, allow_pickle=True)
     #             results = cache_data['clay_data'].item()
                 
     #             # Check if cache has the format we need
     #             if return_format == 'grids':
-    #                 print(f"✓ Loaded grid-based clay data from cache")
+    #                 print(f"Loaded grid-based clay data from cache")
     #                 return results
     #             elif return_format == 'objects':
     #                 # Check if cache already has objects, otherwise convert
     #                 if 'mg_footprints' in results.get('z_slices', [{}])[0]:
-    #                     print(f"✓ Loaded object-based clay data from cache")
+    #                     print(f"Loaded object-based clay data from cache")
     #                     return results
     #                 else:
-    #                     print(f"⚠ Cache has grids, converting to objects...")
+    #                     print(f"Warning: Cache has grids, converting to objects...")
     #                     return self._convert_clay_grids_to_objects(results)
     #             elif return_format == 'both':
     #                 # Always convert to ensure both formats are available
     #                 converted = self._convert_clay_grids_to_objects(results)
-    #                 print(f"✓ Loaded clay data from cache (both formats)")
+    #                 print(f"Loaded clay data from cache (both formats)")
     #                 return converted
                 
     #         except Exception as e:
-    #             print(f"⚠ Error loading cache: {e}")
+    #             print(f"Warning: Error loading cache: {e}")
     #             print("  Computing from scratch...")
         
     #     # Get clay atoms
@@ -8173,11 +8173,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         print(f"Found {len(si_atoms)} Si atoms")
             
     #         if len(mg_atoms) == 0 and len(si_atoms) == 0:
-    #             print("❌ No clay atoms found!")
+    #             print("No clay atoms found!")
     #             return None
                 
     #     except Exception as e:
-    #         print(f"❌ Error selecting clay atoms: {e}")
+    #         print(f"Error selecting clay atoms: {e}")
     #         return None
         
     #     # Set up z-slices
@@ -8326,37 +8326,37 @@ class ZDirectionalAnalysis(AnalysisBase):
             
     #         results['z_slices'].append(z_slice_data)
             
-    #         print(f"    ✓ Mg grid max: {np.max(z_slice_data['mg_grid']):.2f}")
-    #         print(f"    ✓ Si grid max: {np.max(z_slice_data['si_grid']):.2f}")
+    #         print(f"    Mg grid max: {np.max(z_slice_data['mg_grid']):.2f}")
+    #         print(f"    Si grid max: {np.max(z_slice_data['si_grid']):.2f}")
         
     #     # Save grid-based cache
     #     if use_cache:
-    #         print(f"💾 Saving clay grid data to cache: {cache_filename}")
+    #         print(f"Saving clay grid data to cache: {cache_filename}")
     #         try:
     #             np.savez(cache_filename, clay_data=results)
-    #             print(f"✓ Cache saved successfully")
+    #             print(f"Cache saved successfully")
     #         except Exception as e:
-    #             print(f"⚠ Warning: Could not save cache: {e}")
+    #             print(f"Warning: Could not save cache: {e}")
         
     #     # Apply return format
     #     if return_format == 'grids':
-    #         print(f"✅ Fast clay spatial distribution complete (GRID format)")
+    #         print(f"Fast clay spatial distribution complete (GRID format)")
     #         return results
         
     #     elif return_format == 'objects':
-    #         print(f"🔄 Converting grids to objects for plotting...")
+    #         print(f"Converting grids to objects for plotting...")
     #         converted_results = self._convert_clay_grids_to_objects(results)
-    #         print(f"✅ Fast clay spatial distribution complete (OBJECT format)")
+    #         print(f"Fast clay spatial distribution complete (OBJECT format)")
     #         return converted_results
         
     #     elif return_format == 'both':
-    #         print(f"🔄 Converting grids to objects (both formats)...")
+    #         print(f"Converting grids to objects (both formats)...")
     #         converted_results = self._convert_clay_grids_to_objects(results)
-    #         print(f"✅ Fast clay spatial distribution complete (BOTH formats)")
+    #         print(f"Fast clay spatial distribution complete (BOTH formats)")
     #         return converted_results
         
     #     else:
-    #         print(f"❌ Unknown return_format: {return_format}")
+    #         print(f"Unknown return_format: {return_format}")
     #         return results
 
 
@@ -8471,7 +8471,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             Clay spatial distribution results in requested format
         """
         
-        print(f"\n🧱 FAST Clay Spatial Distribution Analysis")
+        print(f"\nFAST Clay Spatial Distribution Analysis")
         print(f"{'='*50}")
         print(f"  Return format: {return_format.upper()}")
         print(f"  Grid approach: FAST O(N) vectorized operations")
@@ -8479,16 +8479,16 @@ class ZDirectionalAnalysis(AnalysisBase):
         print(f"  Si VdW scaling: {si_vdw_scaling}x")
         
         if combine_mg_layers:
-            print(f"  🔗 Mg layer combination: ENABLED (showing Mg from both clay layers)")
+            print(f"  Mg layer combination: ENABLED (showing Mg from both clay layers)")
         else:
-            print(f"  🔗 Mg layer combination: DISABLED (separating Mg by layer)")
+            print(f"  Mg layer combination: DISABLED (separating Mg by layer)")
         
         # Cache handling using the working water dipole pattern
         import os
         cache_exists = os.path.exists(cache_filename)
         
         if use_cache and cache_exists:
-            print(f"📦 Loading clay data from cache: {cache_filename}")
+            print(f"Loading clay data from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename, allow_pickle=True)
                 
@@ -8505,31 +8505,31 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
                 
                 if params_match:
-                    print("✓ Cache parameters match - loading cached data")
+                    print("Cache parameters match - loading cached data")
                     results = cache_data['results'].item()
                     
                     # Check if cache has the format we need
                     if return_format == 'grids':
-                        print(f"✓ Loaded grid-based clay data from cache")
+                        print(f"Loaded grid-based clay data from cache")
                         return results
                     elif return_format == 'objects':
                         # Check if cache already has objects, otherwise convert
                         if 'mg_footprints' in results.get('z_slices', [{}])[0]:
-                            print(f"✓ Loaded object-based clay data from cache")
+                            print(f"Loaded object-based clay data from cache")
                             return results
                         else:
-                            print(f"⚠ Cache has grids, converting to objects...")
+                            print(f"Warning: Cache has grids, converting to objects...")
                             return self._convert_clay_grids_to_objects(results)
                     elif return_format == 'both':
                         # Always convert to ensure both formats are available
                         converted = self._convert_clay_grids_to_objects(results)
-                        print(f"✓ Loaded clay data from cache (both formats)")
+                        print(f"Loaded clay data from cache (both formats)")
                         return converted
                 else:
-                    print("⚠ Cache parameters don't match - recalculating")
+                    print("Warning: Cache parameters don't match - recalculating")
                     
             except Exception as e:
-                print(f"⚠ Error loading cache: {e}")
+                print(f"Warning: Error loading cache: {e}")
                 print("  Computing from scratch...")
         
         # Get clay atoms
@@ -8543,11 +8543,11 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"Found {len(si_atoms)} Si/Al atoms")
             
             if len(mg_atoms) == 0 and len(si_atoms) == 0:
-                print("❌ No clay atoms found!")
+                print("No clay atoms found!")
                 return None
                 
         except Exception as e:
-            print(f"❌ Error selecting clay atoms: {e}")
+            print(f"Error selecting clay atoms: {e}")
             return None
         
         # Set up z-slices
@@ -8642,10 +8642,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                         mg_positions[:, 2] -= box_center_z
                     
                     if combine_mg_layers:
-                        # ✅ NEW: Include ALL Mg atoms regardless of z-position
+                        # Include ALL Mg atoms regardless of z-position
                         mg_in_slice = mg_positions
                     else:
-                        # ✅ ORIGINAL: Filter by z-slice (layer separation)
+                        # ORIGINAL: Filter by z-slice (layer separation)
                         z_mask = np.abs(mg_positions[:, 2] - z_center) <= (z_slice_width / 2)
                         mg_in_slice = mg_positions[z_mask]
                     
@@ -8701,12 +8701,12 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             results['z_slices'].append(z_slice_data)
             
-            print(f"    ✓ Mg grid max: {np.max(z_slice_data['mg_grid']):.2f}")
-            print(f"    ✓ Si grid max: {np.max(z_slice_data['si_grid']):.2f}")
+            print(f"    Mg grid max: {np.max(z_slice_data['mg_grid']):.2f}")
+            print(f"    Si grid max: {np.max(z_slice_data['si_grid']):.2f}")
         
         # Save cache using the working water dipole pattern
         if use_cache:
-            print(f"💾 Saving clay data to cache: {cache_filename}")
+            print(f"Saving clay data to cache: {cache_filename}")
             try:
                 np.savez(cache_filename,
                         parameters={'z_slice_centers': z_slice_centers,
@@ -8723,29 +8723,29 @@ class ZDirectionalAnalysis(AnalysisBase):
                                 'step': step,
                                 'max_frames': max_frames},
                         results=results)
-                print("✓ Cache saved successfully")
+                print("Cache saved successfully")
             except Exception as e:
-                print(f"⚠ Warning: Could not save cache: {e}")
+                print(f"Warning: Could not save cache: {e}")
         
         # Apply return format
         if return_format == 'grids':
-            print(f"✅ Fast clay spatial distribution complete (GRID format)")
+            print(f"Fast clay spatial distribution complete (GRID format)")
             return results
         
         elif return_format == 'objects':
-            print(f"🔄 Converting grids to objects for plotting...")
+            print(f"Converting grids to objects for plotting...")
             converted_results = self._convert_clay_grids_to_objects(results)
-            print(f"✅ Fast clay spatial distribution complete (OBJECT format)")
+            print(f"Fast clay spatial distribution complete (OBJECT format)")
             return converted_results
         
         elif return_format == 'both':
-            print(f"🔄 Converting grids to objects (both formats)...")
+            print(f"Converting grids to objects (both formats)...")
             converted_results = self._convert_clay_grids_to_objects(results)
-            print(f"✅ Fast clay spatial distribution complete (BOTH formats)")
+            print(f"Fast clay spatial distribution complete (BOTH formats)")
             return converted_results
         
         else:
-            print(f"❌ Unknown return_format: {return_format}")
+            print(f"Unknown return_format: {return_format}")
             return results
 
 
@@ -8968,7 +8968,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Save table to CSV
             if save_table:
                 peaks_df.to_csv(table_filename, index=False)
-                print(f"\n✓ Peak data table saved as: {table_filename}")
+                print(f"\nPeak data table saved as: {table_filename}")
                 print(f"  Contains {len(peaks_df)} peaks from {len(ion_types)} ion types")
             
             # Store results
@@ -8985,7 +8985,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             }
         
         else:
-            print("\n⚠ No peaks found with current detection parameters")
+            print("\nWarning: No peaks found with current detection parameters")
             print(f"  Try reducing peak_height_threshold (current: {peak_height_threshold})")
             print(f"  or peak_distance (current: {peak_distance} Å)")
             return None
@@ -9094,17 +9094,17 @@ class ZDirectionalAnalysis(AnalysisBase):
         """
         
         print(f"\n{'='*70}")
-        print(f"🧱 CENTRALIZED CLAY SPATIAL DISTRIBUTION CALCULATION")
+        print(f"CENTRALIZED CLAY SPATIAL DISTRIBUTION CALCULATION")
         print(f"{'='*70}")
         
-        # ✅ CACHE IMPLEMENTATION
+        # CACHE IMPLEMENTATION
         import os
         from datetime import datetime
         
         cache_exists = os.path.exists(cache_filename)
         
         if use_cache and cache_exists:
-            print(f"📦 Loading clay data from cache: {cache_filename}")
+            print(f"Loading clay data from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename, allow_pickle=True)
                 clay_results = cache_data['clay_results'].item()
@@ -9125,47 +9125,47 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
                 
                 if params_match:
-                    print(f"✓ Cache parameters match - using cached data")
+                    print(f"Cache parameters match - using cached data")
                     print(f"  Loaded {len(clay_results['z_slices'])} z-slices")
                     self.results.clay_spatial_xy = clay_results
                     return clay_results
                 else:
-                    print(f"⚠ Cache parameters don't match - recalculating")
+                    print(f"Warning: Cache parameters don't match - recalculating")
                     use_cache = False
             except Exception as e:
-                print(f"⚠ Error loading cache: {e}")
+                print(f"Warning: Error loading cache: {e}")
                 use_cache = False
         
-        # ✅ CALCULATE VdW SCALING
+        # CALCULATE VdW SCALING
         mg_scaled_radius = mg_vdw_radius * mg_vdw_scaling
         si_scaled_radius = si_vdw_radius * si_vdw_scaling
         
-        print(f"🔹 Mg VdW radius: {mg_vdw_radius:.2f} Å → {mg_scaled_radius:.2f} Å ({mg_vdw_scaling}x)")
-        print(f"🔸 Si VdW radius: {si_vdw_radius:.2f} Å → {si_scaled_radius:.2f} Å ({si_vdw_scaling}x)")
-        print(f"🎨 Visualization settings:")
+        print(f"Mg VdW radius: {mg_vdw_radius:.2f} Å → {mg_scaled_radius:.2f} Å ({mg_vdw_scaling}x)")
+        print(f"Si VdW radius: {si_vdw_radius:.2f} Å → {si_scaled_radius:.2f} Å ({si_vdw_scaling}x)")
+        print(f"Visualization settings:")
         print(f"   Mg color: {mgo_color}, fade: {mgo_radial_fade} ({fade_method})")
         print(f"   Si color: {si_color}, connections: {si_connection_style}")
         print(f"   Si network threshold: {si_connection_threshold:.1f} Å")
         
-        # ✅ GET CLAY ATOMS
+        # GET CLAY ATOMS
         try:
             # Select clay atoms with comprehensive name matching
             si_atoms = self.universe.select_atoms("resname MMT and (name Si* or name SI* or name Sio* or name SIO*)")
             mg_atoms = self.universe.select_atoms("resname MMT and (name Mg* or name MG* or name Mgo* or name MGO*)")
             
-            print(f"🔍 Found clay atoms:")
+            print(f"Found clay atoms:")
             print(f"   Si atoms: {len(si_atoms)}")
             print(f"   Mg atoms: {len(mg_atoms)}")
             
             if len(si_atoms) == 0 and len(mg_atoms) == 0:
-                print("❌ No clay atoms found! Check atom selection.")
+                print("No clay atoms found! Check atom selection.")
                 return None
                 
         except Exception as e:
-            print(f"❌ Error selecting clay atoms: {e}")
+            print(f"Error selecting clay atoms: {e}")
             return None
         
-        # ✅ DETERMINE Z-SLICES
+        # DETERMINE Z-SLICES
         if z_slice_centers is None:
             if hasattr(self, 'z_min') and hasattr(self, 'z_max'):
                 z_min = self.z_min
@@ -9182,16 +9182,16 @@ class ZDirectionalAnalysis(AnalysisBase):
         z_slice_centers = np.array(z_slice_centers)
         n_slices = len(z_slice_centers)
         
-        print(f"📏 Z-slice configuration:")
+        print(f"Z-slice configuration:")
         print(f"   Centers: {z_slice_centers[0]:.1f} to {z_slice_centers[-1]:.1f} Å")
         print(f"   Width: {z_slice_width:.1f} Å")
         print(f"   Count: {n_slices}")
         
-        # ✅ BOX DIMENSIONS
+        # BOX DIMENSIONS
         box_dims = self.universe.dimensions[:3] if self.universe.dimensions is not None else [100, 100, 100]
-        print(f"📦 Box dimensions: {box_dims[0]:.1f} × {box_dims[1]:.1f} × {box_dims[2]:.1f} Å")
+        print(f"Box dimensions: {box_dims[0]:.1f} × {box_dims[1]:.1f} × {box_dims[2]:.1f} Å")
         
-        # ✅ XY GRID SETUP
+        # XY GRID SETUP
         if self.center_box:
             x_edges = np.arange(-box_dims[0]/2, box_dims[0]/2 + xy_grid_size, xy_grid_size)
             y_edges = np.arange(-box_dims[1]/2, box_dims[1]/2 + xy_grid_size, xy_grid_size)
@@ -9202,17 +9202,17 @@ class ZDirectionalAnalysis(AnalysisBase):
         x_centers = (x_edges[:-1] + x_edges[1:]) / 2
         y_centers = (y_edges[:-1] + y_edges[1:]) / 2
         
-        print(f"🗂️ XY grid: {len(x_centers)} × {len(y_centers)} points (spacing: {xy_grid_size:.2f} Å)")
+        print(f"XY grid: {len(x_centers)} × {len(y_centers)} points (spacing: {xy_grid_size:.2f} Å)")
         
-        # ✅ FRAME SAMPLING
+        # FRAME SAMPLING
         n_frames = len(self.universe.trajectory)
         if max_frames is not None and max_frames < n_frames:
             n_frames = max_frames
         
         frame_indices = np.arange(0, n_frames, step)
-        print(f"🎬 Frame sampling: {len(frame_indices)} frames (every {step}, max: {max_frames or 'all'})")
+        print(f"Frame sampling: {len(frame_indices)} frames (every {step}, max: {max_frames or 'all'})")
         
-        # ✅ HELPER FUNCTIONS FOR CLAY VISUALIZATION
+        # HELPER FUNCTIONS FOR CLAY VISUALIZATION
         def create_mg_vdw_footprint(x_pos, y_pos, radius, color, texture_intensity=0.7):
             """Create VdW-scaled Mg atom footprint with Gaussian grainy texture"""
             
@@ -9303,13 +9303,13 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             return connections, si_centers
         
-        # ✅ MAIN CALCULATION LOOP
-        print(f"\n🔄 Processing {n_slices} z-slices across {len(frame_indices)} frames...")
+        # MAIN CALCULATION LOOP
+        print(f"\nProcessing {n_slices} z-slices across {len(frame_indices)} frames...")
         
         z_slice_results = []
         
         for slice_idx, z_center in enumerate(z_slice_centers):
-            print(f"\n📍 Processing z-slice {slice_idx+1}/{n_slices}: z = {z_center:.1f} Å")
+            print(f"\nProcessing z-slice {slice_idx+1}/{n_slices}: z = {z_center:.1f} Å")
             
             # Initialize slice data
             slice_mg_positions = []
@@ -9334,7 +9334,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 if self.center_box:
                     z_offset = box_dims[2] / 2
                 
-                # ✅ PROCESS MG ATOMS
+                # PROCESS MG ATOMS
                 if len(mg_atoms) > 0:
                     mg_positions = mg_atoms.positions.copy()
                     mg_z = mg_positions[:, 2] - z_offset
@@ -9353,7 +9353,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         x, y = mg_pos[0], mg_pos[1]
                         slice_mg_positions.append((x, y))
                 
-                # ✅ PROCESS SI ATOMS
+                # PROCESS SI ATOMS
                 if len(si_atoms) > 0:
                     si_positions = si_atoms.positions.copy()
                     si_z = si_positions[:, 2] - z_offset
@@ -9421,7 +9421,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 slice_si_positions = unique_si_positions
             
-            # ✅ CREATE MG VdW FOOTPRINTS
+            # CREATE MG VdW FOOTPRINTS
             for mg_pos in slice_mg_positions:
                 x, y = mg_pos
                 footprint = create_mg_vdw_footprint(
@@ -9429,12 +9429,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
                 slice_mg_footprints.append(footprint)
             
-            # ✅ CREATE SI NETWORK CONNECTIONS
+            # CREATE SI NETWORK CONNECTIONS
             si_connections, si_centers = create_si_network_connections(
                 slice_si_positions, si_connection_threshold
             )
             
-            # ✅ CREATE OPTIONAL COMBINED SPATIAL GRID (for backward compatibility)
+            # CREATE OPTIONAL COMBINED SPATIAL GRID (for backward compatibility)
             combined_grid = np.zeros((len(y_centers), len(x_centers)))
             
             # Add Mg contributions to grid
@@ -9454,31 +9454,31 @@ class ZDirectionalAnalysis(AnalysisBase):
                             contrib = np.exp(-(distance/(radius/2))**2)
                             combined_grid[j, i] += contrib
             
-            # ✅ STORE SLICE RESULTS WITH PLOTTING-READY DATA
+            # STORE SLICE RESULTS WITH PLOTTING-READY DATA
             slice_result = {
                 'z_center': z_center,
                 'z_bounds': (z_min_slice, z_max_slice),
                 
-                # ✅ PLOTTING-READY DATA FOR MG ATOMS
+                # PLOTTING-READY DATA FOR MG ATOMS
                 'mg_positions': slice_mg_positions,
                 'mg_footprints': slice_mg_footprints,
                 'mg_scaled_radius': mg_scaled_radius,
                 'mg_color': mgo_color,
                 
-                # ✅ PLOTTING-READY DATA FOR SI ATOMS  
+                # PLOTTING-READY DATA FOR SI ATOMS
                 'si_positions': slice_si_positions,
                 'si_connections': si_connections,
                 'si_centers': si_centers,
                 'si_color': si_color,
                 
-                # ✅ GRID DATA (for backward compatibility)
+                # GRID DATA (for backward compatibility)
                 'combined_grid': combined_grid,
                 'x_centers': x_centers.copy(),
                 'y_centers': y_centers.copy(),
                 'x_edges': x_edges.copy(),
                 'y_edges': y_edges.copy(),
                 
-                # ✅ METADATA
+                # METADATA
                 'frame_count': frame_count,
                 'mg_count': len(slice_mg_positions),
                 'si_count': len(slice_si_positions),
@@ -9487,10 +9487,10 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             z_slice_results.append(slice_result)
             
-            print(f"   ✓ Mg atoms: {len(slice_mg_positions)}, Si atoms: {len(slice_si_positions)}")
-            print(f"   ✓ Si connections: {len(si_connections)}, Frames: {frame_count}")
+            print(f"   Mg atoms: {len(slice_mg_positions)}, Si atoms: {len(slice_si_positions)}")
+            print(f"   Si connections: {len(si_connections)}, Frames: {frame_count}")
         
-        # ✅ COMPILE FINAL RESULTS
+        # COMPILE FINAL RESULTS
         clay_results = {
             'z_slices': z_slice_results,
             'parameters': {
@@ -9527,41 +9527,41 @@ class ZDirectionalAnalysis(AnalysisBase):
             'calculation_timestamp': datetime.now().isoformat()
         }
         
-        # ✅ SAVE TO CACHE
+        # SAVE TO CACHE
         if use_cache:
-            print(f"\n💾 Saving clay data to cache: {cache_filename}")
+            print(f"\nSaving clay data to cache: {cache_filename}")
             try:
                 np.savez(cache_filename, clay_results=clay_results)
-                print(f"✓ Cache saved successfully")
+                print(f"Cache saved successfully")
             except Exception as e:
-                print(f"⚠ Warning: Could not save cache: {e}")
+                print(f"Warning: Could not save cache: {e}")
         
-        # ✅ STORE IN RESULTS
+        # STORE IN RESULTS
         self.results.clay_spatial_xy = clay_results
         
-        # ✅ PRINT COMPREHENSIVE SUMMARY
+        # PRINT COMPREHENSIVE SUMMARY
         print(f"\n{'='*70}")
-        print(f"🎯 CLAY SPATIAL DISTRIBUTION CALCULATION COMPLETE")
+        print(f"CLAY SPATIAL DISTRIBUTION CALCULATION COMPLETE")
         print(f"{'='*70}")
         
         total_mg = sum(len(s['mg_positions']) for s in z_slice_results)
         total_si = sum(len(s['si_positions']) for s in z_slice_results)
         total_connections = sum(len(s['si_connections']) for s in z_slice_results)
         
-        print(f"📊 Summary Statistics:")
+        print(f"Summary Statistics:")
         print(f"   Z-slices processed: {n_slices}")
         print(f"   Frames analyzed: {len(frame_indices)}")
         print(f"   Total Mg atoms: {total_mg}")
         print(f"   Total Si atoms: {total_si}")
         print(f"   Total Si connections: {total_connections}")
         
-        print(f"\n🎨 Visualization Data Generated:")
-        print(f"   ✓ Mg VdW footprints with {fade_method} fade")
-        print(f"   ✓ Si network connections ({si_connection_style})")
-        print(f"   ✓ Combined spatial grids")
-        print(f"   ✓ All plotting-ready coordinates")
+        print(f"\nVisualization Data Generated:")
+        print(f"   Mg VdW footprints with {fade_method} fade")
+        print(f"   Si network connections ({si_connection_style})")
+        print(f"   Combined spatial grids")
+        print(f"   All plotting-ready coordinates")
         
-        print(f"\n🔧 Parameters Used:")
+        print(f"\nParameters Used:")
         print(f"   Mg VdW: {mg_vdw_radius:.2f} → {mg_scaled_radius:.2f} Å")
         print(f"   Si VdW: {si_vdw_radius:.2f} → {si_scaled_radius:.2f} Å")
         print(f"   Grid spacing: {xy_grid_size:.2f} Å")
@@ -9678,7 +9678,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         and all sophisticated visualization objects preserved
     #     """
         
-    #     print(f"\n🧱 CLAY SPATIAL DISTRIBUTION - VISUAL ALIGNMENT MODE")
+    #     print(f"\nCLAY SPATIAL DISTRIBUTION - VISUAL ALIGNMENT MODE")
     #     print(f"{'='*60}")
     #     print(f"  Coordinate Alignment: EXACT match with water dipole grids")
     #     print(f"  Visualization: FULL sophisticated features preserved")
@@ -9690,16 +9690,16 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     cache_exists = os.path.exists(cache_filename)
         
     #     if use_cache and cache_exists:
-    #         print(f"📦 Loading clay visual data from cache: {cache_filename}")
+    #         print(f"Loading clay visual data from cache: {cache_filename}")
     #         try:
     #             cache_data = np.load(cache_filename, allow_pickle=True)
     #             results = cache_data['clay_data'].item()
                 
-    #             print(f"✓ Loaded sophisticated clay visualization from cache")
+    #             print(f"Loaded sophisticated clay visualization from cache")
     #             return results
                 
     #         except Exception as e:
-    #             print(f"⚠ Error loading cache: {e}")
+    #             print(f"Warning: Error loading cache: {e}")
     #             print("  Computing from scratch...")
         
     #     # Get clay atoms
@@ -9713,11 +9713,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         print(f"Found {len(si_atoms)} Si atoms")
             
     #         if len(mg_atoms) == 0 and len(si_atoms) == 0:
-    #             print("❌ No clay atoms found!")
+    #             print("No clay atoms found!")
     #             return None
                 
     #     except Exception as e:
-    #         print(f"❌ Error selecting clay atoms: {e}")
+    #         print(f"Error selecting clay atoms: {e}")
     #         return None
         
     #     # Set up z-slices
@@ -9726,11 +9726,11 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     print(f"Processing {len(z_slice_centers)} z-slices...")
         
-    #     # CRITICAL: Get box dimensions and create EXACT grid matching water dipole method
+    #     # Get box dimensions and create EXACT grid matching water dipole method
     #     box_x, box_y = self.universe.dimensions[0], self.universe.dimensions[1]
     #     box_center_z = self.universe.dimensions[2] / 2 if self.center_box else 0
         
-    #     # 🔧 EXACT GRID CREATION - MATCHES water dipole calculation
+    #     # EXACT GRID CREATION - MATCHES water dipole calculation
     #     n_x = int(np.ceil(box_x / xy_grid_size))
     #     n_y = int(np.ceil(box_y / xy_grid_size))
         
@@ -9742,7 +9742,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     x_centers = (x_edges[:-1] + x_edges[1:]) / 2
     #     y_centers = (y_edges[:-1] + y_edges[1:]) / 2
         
-    #     print(f"🔧 COORDINATE ALIGNMENT CHECK:")
+    #     print(f"COORDINATE ALIGNMENT CHECK:")
     #     print(f"   XY grid: {n_x} × {n_y} bins")
     #     print(f"   X range: {x_edges[0]:.2f} to {x_edges[-1]:.2f} Å")
     #     print(f"   Y range: {y_edges[0]:.2f} to {y_edges[-1]:.2f} Å")
@@ -9770,7 +9770,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         'box_dimensions': (box_x, box_y),
     #         'grid_dimensions': (n_x, n_y),
             
-    #         # 🎨 SOPHISTICATED VISUALIZATION PARAMETERS
+    #         # SOPHISTICATED VISUALIZATION PARAMETERS
     #         'mg_vdw_scaling': mg_vdw_scaling,
     #         'si_vdw_scaling': si_vdw_scaling,
     #         'mg_vdw_radius': mg_vdw_radius,
@@ -9801,7 +9801,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         'si_network_thickness': si_network_thickness
     #     }
         
-    #     # 🎨 SOPHISTICATED VISUALIZATION HELPER FUNCTIONS
+    #     # SOPHISTICATED VISUALIZATION HELPER FUNCTIONS
     #     def create_mg_vdw_footprint(x_pos, y_pos, radius, color, texture_intensity=0.7):
     #         """Create VdW-scaled Mg atom footprint with Gaussian grainy texture"""
             
@@ -9918,7 +9918,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             'z_center': z_center,
     #             'z_slice_width': z_slice_width,
                 
-    #             # 🔧 CRITICAL: EXACT coordinate arrays matching water dipole
+    #             # EXACT coordinate arrays matching water dipole
     #             'x_centers': x_centers.copy(),
     #             'y_centers': y_centers.copy(),
     #             'x_edges': x_edges.copy(),
@@ -9929,7 +9929,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             'grid_dimensions': (n_x, n_y),
     #             'xy_grid_size': xy_grid_size,
                 
-    #             # 🎨 SOPHISTICATED VISUALIZATION OBJECTS (empty initially)
+    #             # SOPHISTICATED VISUALIZATION OBJECTS (empty initially)
     #             'mg_footprints': [],
     #             'si_connections': [],
     #             'si_centers': [],
@@ -10029,7 +10029,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         else:
     #             si_positions_final = []
             
-    #         # 🎨 CREATE SOPHISTICATED MG VdW FOOTPRINTS
+    #         # CREATE SOPHISTICATED MG VdW FOOTPRINTS
     #         for mg_pos in mg_positions_final:
     #             x, y = mg_pos
                 
@@ -10039,7 +10039,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             )
     #             z_slice_data['mg_footprints'].append(footprint)
             
-    #         # 🎨 CREATE SOPHISTICATED SI NETWORK CONNECTIONS
+    #         # CREATE SOPHISTICATED SI NETWORK CONNECTIONS
     #         si_connections, si_centers = create_si_network_connections(
     #             si_positions_final, si_connection_threshold
     #         )
@@ -10055,44 +10055,44 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         # Store slice result
     #         results['z_slices'].append(z_slice_data)
             
-    #         print(f"    ✓ Mg atoms: {len(mg_positions_final)} sophisticated footprints")
-    #         print(f"    ✓ Si atoms: {len(si_positions_final)} atoms, {len(si_connections)} connections")
-    #         print(f"    ✓ Coordinate arrays: EXACT alignment ensured")
+    #         print(f"    Mg atoms: {len(mg_positions_final)} sophisticated footprints")
+    #         print(f"    Si atoms: {len(si_positions_final)} atoms, {len(si_connections)} connections")
+    #         print(f"    Coordinate arrays: EXACT alignment ensured")
         
     #     # Save to cache
     #     if use_cache:
-    #         print(f"💾 Saving sophisticated clay visual data to cache: {cache_filename}")
+    #         print(f"Saving sophisticated clay visual data to cache: {cache_filename}")
     #         try:
     #             np.savez(cache_filename, clay_data=results)
-    #             print(f"✓ Cache saved successfully")
+    #             print(f"Cache saved successfully")
     #         except Exception as e:
-    #             print(f"⚠ Warning: Could not save cache: {e}")
+    #             print(f"Warning: Could not save cache: {e}")
         
-    #     print(f"\n✅ SOPHISTICATED CLAY SPATIAL DISTRIBUTION COMPLETE")
+    #     print(f"\nSOPHISTICATED CLAY SPATIAL DISTRIBUTION COMPLETE")
     #     print(f"{'='*60}")
         
     #     total_mg = sum(len(s['mg_footprints']) for s in results['z_slices'])
     #     total_si_centers = sum(len(s['si_centers']) for s in results['z_slices'])
     #     total_si_connections = sum(len(s['si_connections']) for s in results['z_slices'])
         
-    #     print(f"📊 Final visualization object counts:")
+    #     print(f"Final visualization object counts:")
     #     print(f"   Mg sophisticated footprints: {total_mg}")
     #     print(f"   Si centers (hexagonal): {total_si_centers}")
     #     print(f"   Si network connections: {total_si_connections}")
     #     print(f"   Z-slices processed: {len(results['z_slices'])}")
         
-    #     print(f"\n🎨 Visualization features preserved:")
-    #     print(f"   ✓ Mg VdW footprints with {fade_method} fade ({fade_steps} steps)")
-    #     print(f"   ✓ Gaussian grainy texture (intensity: {mg_texture_intensity})")
-    #     print(f"   ✓ Si network connectivity (threshold: {si_connection_threshold:.1f} Å)")
-    #     print(f"   ✓ Hexagonal structure markers")
-    #     print(f"   ✓ All sophisticated styling parameters")
+    #     print(f"\nVisualization features preserved:")
+    #     print(f"   Mg VdW footprints with {fade_method} fade ({fade_steps} steps)")
+    #     print(f"   Gaussian grainy texture (intensity: {mg_texture_intensity})")
+    #     print(f"   Si network connectivity (threshold: {si_connection_threshold:.1f} Å)")
+    #     print(f"   Hexagonal structure markers")
+    #     print(f"   All sophisticated styling parameters")
         
-    #     print(f"\n🔧 Coordinate alignment guaranteed:")
-    #     print(f"   ✓ X-centers: {len(x_centers)} points, {x_centers[0]:.3f} to {x_centers[-1]:.3f}")
-    #     print(f"   ✓ Y-centers: {len(y_centers)} points, {y_centers[0]:.3f} to {y_centers[-1]:.3f}")
-    #     print(f"   ✓ Grid spacing: {xy_grid_size:.3f} Å")
-    #     print(f"   ✓ EXACT match with water dipole grids")
+    #     print(f"\nCoordinate alignment guaranteed:")
+    #     print(f"   X-centers: {len(x_centers)} points, {x_centers[0]:.3f} to {x_centers[-1]:.3f}")
+    #     print(f"   Y-centers: {len(y_centers)} points, {y_centers[0]:.3f} to {y_centers[-1]:.3f}")
+    #     print(f"   Grid spacing: {xy_grid_size:.3f} Å")
+    #     print(f"   EXACT match with water dipole grids")
         
     #     return results
 
@@ -10202,17 +10202,17 @@ class ZDirectionalAnalysis(AnalysisBase):
         """
         # 
         print(f"\n{'='*70}")
-        print(f"🧱 CENTRALIZED CLAY SPATIAL DISTRIBUTION CALCULATION")
+        print(f"CENTRALIZED CLAY SPATIAL DISTRIBUTION CALCULATION")
         print(f"{'='*70}")
         # 
-        # ✅ CACHE IMPLEMENTATION
+        # CACHE IMPLEMENTATION
         import os
         from datetime import datetime
         # 
         cache_exists = os.path.exists(cache_filename)
         # 
         if use_cache and cache_exists:
-            print(f"📦 Loading clay data from cache: {cache_filename}")
+            print(f"Loading clay data from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename, allow_pickle=True)
                 clay_results = cache_data['clay_results'].item()
@@ -10233,47 +10233,47 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
                 # 
                 if params_match:
-                    print(f"✓ Cache parameters match - using cached data")
+                    print(f"Cache parameters match - using cached data")
                     print(f"  Loaded {len(clay_results['z_slices'])} z-slices")
                     self.results.clay_spatial_xy = clay_results
                     return clay_results
                 else:
-                    print(f"⚠ Cache parameters don't match - recalculating")
+                    print(f"Warning: Cache parameters don't match - recalculating")
                     use_cache = False
             except Exception as e:
-                print(f"⚠ Error loading cache: {e}")
+                print(f"Warning: Error loading cache: {e}")
                 use_cache = False
         # 
-        # ✅ CALCULATE VdW SCALING
+        # CALCULATE VdW SCALING
         mg_scaled_radius = mg_vdw_radius * mg_vdw_scaling
         si_scaled_radius = si_vdw_radius * si_vdw_scaling
         # 
-        print(f"🔹 Mg VdW radius: {mg_vdw_radius:.2f} Å → {mg_scaled_radius:.2f} Å ({mg_vdw_scaling}x)")
-        print(f"🔸 Si VdW radius: {si_vdw_radius:.2f} Å → {si_scaled_radius:.2f} Å ({si_vdw_scaling}x)")
-        print(f"🎨 Visualization settings:")
+        print(f"Mg VdW radius: {mg_vdw_radius:.2f} Å → {mg_scaled_radius:.2f} Å ({mg_vdw_scaling}x)")
+        print(f"Si VdW radius: {si_vdw_radius:.2f} Å → {si_scaled_radius:.2f} Å ({si_vdw_scaling}x)")
+        print(f"Visualization settings:")
         print(f"   Mg color: {mgo_color}, fade: {mgo_radial_fade} ({fade_method})")
         print(f"   Si color: {si_color}, connections: {si_connection_style}")
         print(f"   Si network threshold: {si_connection_threshold:.1f} Å")
         # 
-        # ✅ GET CLAY ATOMS
+        # GET CLAY ATOMS
         try:
             # Select clay atoms with comprehensive name matching
             si_atoms = self.universe.select_atoms("resname MMT and (name Si* or name SI* or name Sio* or name SIO*)")
             mg_atoms = self.universe.select_atoms("resname MMT and (name Mg* or name MG* or name Mgo* or name MGO*)")
             # 
-            print(f"🔍 Found clay atoms:")
+            print(f"Found clay atoms:")
             print(f"   Si atoms: {len(si_atoms)}")
             print(f"   Mg atoms: {len(mg_atoms)}")
             # 
             if len(si_atoms) == 0 and len(mg_atoms) == 0:
-                print("❌ No clay atoms found! Check atom selection.")
+                print("No clay atoms found! Check atom selection.")
                 return None
                 # 
         except Exception as e:
-            print(f"❌ Error selecting clay atoms: {e}")
+            print(f"Error selecting clay atoms: {e}")
             return None
         # 
-        # ✅ DETERMINE Z-SLICES
+        # DETERMINE Z-SLICES
         if z_slice_centers is None:
             if hasattr(self, 'z_min') and hasattr(self, 'z_max'):
                 z_min = self.z_min
@@ -10290,16 +10290,16 @@ class ZDirectionalAnalysis(AnalysisBase):
         z_slice_centers = np.array(z_slice_centers)
         n_slices = len(z_slice_centers)
         # 
-        print(f"📏 Z-slice configuration:")
+        print(f"Z-slice configuration:")
         print(f"   Centers: {z_slice_centers[0]:.1f} to {z_slice_centers[-1]:.1f} Å")
         print(f"   Width: {z_slice_width:.1f} Å")
         print(f"   Count: {n_slices}")
         # 
-        # ✅ BOX DIMENSIONS
+        # BOX DIMENSIONS
         box_dims = self.universe.dimensions[:3] if self.universe.dimensions is not None else [100, 100, 100]
-        print(f"📦 Box dimensions: {box_dims[0]:.1f} × {box_dims[1]:.1f} × {box_dims[2]:.1f} Å")
+        print(f"Box dimensions: {box_dims[0]:.1f} × {box_dims[1]:.1f} × {box_dims[2]:.1f} Å")
         # 
-        # ✅ XY GRID SETUP
+        # XY GRID SETUP
         if self.center_box:
             x_edges = np.arange(-box_dims[0]/2, box_dims[0]/2 + xy_grid_size, xy_grid_size)
             y_edges = np.arange(-box_dims[1]/2, box_dims[1]/2 + xy_grid_size, xy_grid_size)
@@ -10310,17 +10310,17 @@ class ZDirectionalAnalysis(AnalysisBase):
         x_centers = (x_edges[:-1] + x_edges[1:]) / 2
         y_centers = (y_edges[:-1] + y_edges[1:]) / 2
         # 
-        print(f"🗂️ XY grid: {len(x_centers)} × {len(y_centers)} points (spacing: {xy_grid_size:.2f} Å)")
+        print(f"XY grid: {len(x_centers)} × {len(y_centers)} points (spacing: {xy_grid_size:.2f} Å)")
         # 
-        # ✅ FRAME SAMPLING
+        # FRAME SAMPLING
         n_frames = len(self.universe.trajectory)
         if max_frames is not None and max_frames < n_frames:
             n_frames = max_frames
         # 
         frame_indices = np.arange(0, n_frames, step)
-        print(f"🎬 Frame sampling: {len(frame_indices)} frames (every {step}, max: {max_frames or 'all'})")
+        print(f"Frame sampling: {len(frame_indices)} frames (every {step}, max: {max_frames or 'all'})")
         # 
-        # ✅ HELPER FUNCTIONS FOR CLAY VISUALIZATION
+        # HELPER FUNCTIONS FOR CLAY VISUALIZATION
         def create_mg_vdw_footprint(x_pos, y_pos, radius, color, texture_intensity=0.7):
             """Create VdW-scaled Mg atom footprint with Gaussian grainy texture"""
             # 
@@ -10411,13 +10411,13 @@ class ZDirectionalAnalysis(AnalysisBase):
             # 
             return connections, si_centers
         # 
-        # ✅ MAIN CALCULATION LOOP
-        print(f"\n🔄 Processing {n_slices} z-slices across {len(frame_indices)} frames...")
+        # MAIN CALCULATION LOOP
+        print(f"\nProcessing {n_slices} z-slices across {len(frame_indices)} frames...")
         # 
         z_slice_results = []
         # 
         for slice_idx, z_center in enumerate(z_slice_centers):
-            print(f"\n📍 Processing z-slice {slice_idx+1}/{n_slices}: z = {z_center:.1f} Å")
+            print(f"\nProcessing z-slice {slice_idx+1}/{n_slices}: z = {z_center:.1f} Å")
             # 
             # Initialize slice data
             slice_mg_positions = []
@@ -10442,7 +10442,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 if self.center_box:
                     z_offset = box_dims[2] / 2
                 # 
-                # ✅ PROCESS MG ATOMS
+                # PROCESS MG ATOMS
                 if len(mg_atoms) > 0:
                     mg_positions = mg_atoms.positions.copy()
                     mg_z = mg_positions[:, 2] - z_offset
@@ -10461,7 +10461,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         x, y = mg_pos[0], mg_pos[1]
                         slice_mg_positions.append((x, y))
                 # 
-                # ✅ PROCESS SI ATOMS
+                # PROCESS SI ATOMS
                 if len(si_atoms) > 0:
                     si_positions = si_atoms.positions.copy()
                     si_z = si_positions[:, 2] - z_offset
@@ -10529,7 +10529,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 # 
                 slice_si_positions = unique_si_positions
             # 
-            # ✅ CREATE MG VdW FOOTPRINTS
+            # CREATE MG VdW FOOTPRINTS
             for mg_pos in slice_mg_positions:
                 x, y = mg_pos
                 footprint = create_mg_vdw_footprint(
@@ -10537,12 +10537,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
                 slice_mg_footprints.append(footprint)
             # 
-            # ✅ CREATE SI NETWORK CONNECTIONS
+            # CREATE SI NETWORK CONNECTIONS
             si_connections, si_centers = create_si_network_connections(
                 slice_si_positions, si_connection_threshold
             )
             # 
-            # ✅ CREATE OPTIONAL COMBINED SPATIAL GRID (for backward compatibility)
+            # CREATE OPTIONAL COMBINED SPATIAL GRID (for backward compatibility)
             combined_grid = np.zeros((len(y_centers), len(x_centers)))
             # 
             # Add Mg contributions to grid
@@ -10562,31 +10562,31 @@ class ZDirectionalAnalysis(AnalysisBase):
                             contrib = np.exp(-(distance/(radius/2))**2)
                             combined_grid[j, i] += contrib
             # 
-            # ✅ STORE SLICE RESULTS WITH PLOTTING-READY DATA
+            # STORE SLICE RESULTS WITH PLOTTING-READY DATA
             slice_result = {
                 'z_center': z_center,
                 'z_bounds': (z_min_slice, z_max_slice),
                 # 
-                # ✅ PLOTTING-READY DATA FOR MG ATOMS
+                # PLOTTING-READY DATA FOR MG ATOMS
                 'mg_positions': slice_mg_positions,
                 'mg_footprints': slice_mg_footprints,
                 'mg_scaled_radius': mg_scaled_radius,
                 'mg_color': mgo_color,
                 # 
-                # ✅ PLOTTING-READY DATA FOR SI ATOMS  
+                # PLOTTING-READY DATA FOR SI ATOMS
                 'si_positions': slice_si_positions,
                 'si_connections': si_connections,
                 'si_centers': si_centers,
                 'si_color': si_color,
                 # 
-                # ✅ GRID DATA (for backward compatibility)
+                # GRID DATA (for backward compatibility)
                 'combined_grid': combined_grid,
                 'x_centers': x_centers.copy(),
                 'y_centers': y_centers.copy(),
                 'x_edges': x_edges.copy(),
                 'y_edges': y_edges.copy(),
                 # 
-                # ✅ METADATA
+                # METADATA
                 'frame_count': frame_count,
                 'mg_count': len(slice_mg_positions),
                 'si_count': len(slice_si_positions),
@@ -10595,10 +10595,10 @@ class ZDirectionalAnalysis(AnalysisBase):
             # 
             z_slice_results.append(slice_result)
             # 
-            print(f"   ✓ Mg atoms: {len(slice_mg_positions)}, Si atoms: {len(slice_si_positions)}")
-            print(f"   ✓ Si connections: {len(si_connections)}, Frames: {frame_count}")
+            print(f"   Mg atoms: {len(slice_mg_positions)}, Si atoms: {len(slice_si_positions)}")
+            print(f"   Si connections: {len(si_connections)}, Frames: {frame_count}")
         # 
-        # ✅ COMPILE FINAL RESULTS
+        # COMPILE FINAL RESULTS
         clay_results = {
             'z_slices': z_slice_results,
             'parameters': {
@@ -10635,41 +10635,41 @@ class ZDirectionalAnalysis(AnalysisBase):
             'calculation_timestamp': datetime.now().isoformat()
         }
         # 
-        # ✅ SAVE TO CACHE
+        # SAVE TO CACHE
         if use_cache:
-            print(f"\n💾 Saving clay data to cache: {cache_filename}")
+            print(f"\nSaving clay data to cache: {cache_filename}")
             try:
                 np.savez(cache_filename, clay_results=clay_results)
-                print(f"✓ Cache saved successfully")
+                print(f"Cache saved successfully")
             except Exception as e:
-                print(f"⚠ Warning: Could not save cache: {e}")
+                print(f"Warning: Could not save cache: {e}")
         # 
-        # ✅ STORE IN RESULTS
+        # STORE IN RESULTS
         self.results.clay_spatial_xy = clay_results
         # 
-        # ✅ PRINT COMPREHENSIVE SUMMARY
+        # PRINT COMPREHENSIVE SUMMARY
         print(f"\n{'='*70}")
-        print(f"🎯 CLAY SPATIAL DISTRIBUTION CALCULATION COMPLETE")
+        print(f"CLAY SPATIAL DISTRIBUTION CALCULATION COMPLETE")
         print(f"{'='*70}")
         # 
         total_mg = sum(len(s['mg_positions']) for s in z_slice_results)
         total_si = sum(len(s['si_positions']) for s in z_slice_results)
         total_connections = sum(len(s['si_connections']) for s in z_slice_results)
         # 
-        print(f"📊 Summary Statistics:")
+        print(f"Summary Statistics:")
         print(f"   Z-slices processed: {n_slices}")
         print(f"   Frames analyzed: {len(frame_indices)}")
         print(f"   Total Mg atoms: {total_mg}")
         print(f"   Total Si atoms: {total_si}")
         print(f"   Total Si connections: {total_connections}")
         # 
-        print(f"\n🎨 Visualization Data Generated:")
-        print(f"   ✓ Mg VdW footprints with {fade_method} fade")
-        print(f"   ✓ Si network connections ({si_connection_style})")
-        print(f"   ✓ Combined spatial grids")
-        print(f"   ✓ All plotting-ready coordinates")
+        print(f"\nVisualization Data Generated:")
+        print(f"   Mg VdW footprints with {fade_method} fade")
+        print(f"   Si network connections ({si_connection_style})")
+        print(f"   Combined spatial grids")
+        print(f"   All plotting-ready coordinates")
         # 
-        print(f"\n🔧 Parameters Used:")
+        print(f"\nParameters Used:")
         print(f"   Mg VdW: {mg_vdw_radius:.2f} → {mg_scaled_radius:.2f} Å")
         print(f"   Si VdW: {si_vdw_radius:.2f} → {si_scaled_radius:.2f} Å")
         print(f"   Grid spacing: {xy_grid_size:.2f} Å")
@@ -10969,7 +10969,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         print(f"Total integrated charge: {total_charge:.6f} e·Å")
         
         if abs(total_charge) > 1e-3:
-            print(f"⚠️  Warning: System is not charge neutral (total = {total_charge:.6f})")
+            print(f"Warning: System is not charge neutral (total = {total_charge:.6f})")
             print("   Consider adjusting charge_dict or checking ion assignments")
         
         # Convert to proper units for calculation
@@ -11050,7 +11050,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         print(f"  Method: {method}")
         print(f"  Potential range: {np.min(potential_profile):.3f} to {np.max(potential_profile):.3f} {unit_label}")
         print(f"  Charge density range: {np.min(charge_density_profile):.6f} to {np.max(charge_density_profile):.6f} e/Å³")
-        print(f"  System charge neutrality: {'✓' if abs(total_charge) < 1e-3 else '✗'}")
+        print(f"  System charge neutrality: {'' if abs(total_charge) < 1e-3 else ''}")
         
         return potential_profile
 
@@ -11083,7 +11083,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             # For periodic BC, must have exactly zero total charge
             total_charge_rhs = np.sum(rhs) * dz
             if abs(total_charge_rhs) > 1e-10:
-                print(f"  ⚠️  Periodic BC requires charge neutrality. Subtracting mean charge...")
+                print(f"  Warning: Periodic BC requires charge neutrality. Subtracting mean charge...")
                 print(f"     Total charge before: {total_charge_rhs:.3e} C·m/F")
                 rhs -= np.mean(rhs)
                 print(f"     Total charge after: {np.sum(rhs) * dz:.3e} C·m/F")
@@ -11267,7 +11267,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             print(f"  Warning: Ion type '{ion_type}' not found in results")
     #             continue
             
-    #         print(f"\n🔍 Processing {ion_type}:")
+    #         print(f"\nProcessing {ion_type}:")
             
     #         # Get density profile
     #         density = self.results.ion_densities_by_type[ion_type].copy()
@@ -11281,7 +11281,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             density_sym = self._symmetrize_density_profile(density, z_centers, symmetrize_method)
     #             density = density_sym
                 
-    #             print(f"    ✓ Symmetrization applied successfully")
+    #             print(f"    Symmetrization applied successfully")
             
     #         # Apply smoothing if requested
     #         if smoothing:
@@ -11305,7 +11305,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 window_size = max(1, int(gaussian_sigma))
     #                 density = np.convolve(density, np.ones(window_size)/window_size, mode='same')
                 
-    #             print(f"    ✓ Smoothing applied (σ={gaussian_sigma})")
+    #             print(f"    Smoothing applied (σ={gaussian_sigma})")
             
     #         # Handle zero/near-zero densities
     #         min_density = 1e-10
@@ -11365,13 +11365,13 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 if np.any(ref_mask) and not np.all(np.isnan(pmf[ref_mask])):
     #                     shift_value = np.nanmean(pmf[ref_mask])
     #                     pmf -= shift_value
-    #                     print(f"    ✓ PMF shifted by {shift_value:.3f} {unit_label} (reference region → 0)")
+    #                     print(f"    PMF shifted by {shift_value:.3f} {unit_label} (reference region → 0)")
     #             elif reference_method == 'global_minimum':
     #                 # Shift so global minimum is zero
     #                 if not np.all(np.isnan(pmf)):
     #                     shift_value = np.nanmin(pmf)
     #                     pmf -= shift_value
-    #                     print(f"    ✓ PMF shifted by {shift_value:.3f} {unit_label} (global min → 0)")
+    #                     print(f"    PMF shifted by {shift_value:.3f} {unit_label} (global min → 0)")
             
     #         # Analyze features and flag potential noise
     #         valid_mask = np.isfinite(pmf)
@@ -11396,7 +11396,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                     n_features = len(peaks) + len(valleys)
                         
     #                     if n_features > 0:
-    #                         print(f"    ⚠ Potential noise detected in {noise_region} Å region:")
+    #                         print(f"    Warning: Potential noise detected in {noise_region} Å region:")
     #                         print(f"      Found {n_features} features (peaks: {len(peaks)}, valleys: {len(valleys)})")
     #                         print(f"      Consider smoothing or increasing statistics")
                             
@@ -11429,7 +11429,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 minima_z, minima_values = np.array([]), np.array([])
     #                 maxima_z, maxima_values = np.array([]), np.array([])
                 
-    #             print(f"    📊 PMF Statistics:")
+    #             print(f"    PMF Statistics:")
     #             print(f"      Range: {pmf_min:.3f} to {pmf_max:.3f} {unit_label} (Δ = {pmf_range:.3f})")
     #             print(f"      Binding sites: {len(minima_indices)} found")
     #             print(f"      Energy barriers: {len(maxima_indices)} found")
@@ -11443,7 +11443,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 print(f"      Highest barrier: {maxima_values[highest_idx]:.3f} {unit_label} at z = {maxima_z[highest_idx]:.2f} Å")
             
     #         else:
-    #             print(f"    ⚠ Warning: No finite PMF values found for {ion_type}")
+    #             print(f"    Warning: No finite PMF values found for {ion_type}")
     #             minima_z, minima_values = np.array([]), np.array([])
     #             maxima_z, maxima_values = np.array([]), np.array([])
     #             pmf_min = pmf_max = pmf_range = np.nan
@@ -11506,7 +11506,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
     #         # Add confidence intervals if requested (placeholder - would need bootstrap)
     #         if confidence_intervals:
-    #             print(f"    📈 Confidence intervals: Not yet implemented (requires trajectory data)")
+    #             print(f"    Confidence intervals: Not yet implemented (requires trajectory data)")
     #             pmf_results[ion_type]['confidence_intervals'] = {
     #                 'method': 'bootstrap',
     #                 'implemented': False,
@@ -11518,7 +11518,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     self.results.pmf_vs_z = pmf_results
         
     #     print(f"\n{'='*70}")
-    #     print(f"✅ ENHANCED PMF CALCULATION COMPLETE")
+    #     print(f"ENHANCED PMF CALCULATION COMPLETE")
     #     print(f"{'='*70}")
     #     print(f"Ion types analyzed: {len(pmf_results)}")
     #     print(f"Units: {unit_label}")
@@ -11685,7 +11685,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 print(f"  Warning: Ion type '{ion_type}' not found in results")
                 continue
             
-            print(f"\n🔍 Processing {ion_type}:")
+            print(f"\nProcessing {ion_type}:")
             
             # Get density profile
             density = self.results.ion_densities_by_type[ion_type].copy()
@@ -11696,7 +11696,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 print(f"  → Applying symmetrization ({symmetrize_method})")
                 density_sym = self._symmetrize_density_profile(density, z_centers, symmetrize_method)
                 density = density_sym
-                print(f"    ✓ Symmetrization applied successfully")
+                print(f"    Symmetrization applied successfully")
             
             # Apply smoothing if requested
             if smoothing:
@@ -11717,7 +11717,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     window_size = max(1, int(gaussian_sigma))
                     density = np.convolve(density, np.ones(window_size)/window_size, mode='same')
                 
-                print(f"    ✓ Smoothing applied (σ={gaussian_sigma})")
+                print(f"    Smoothing applied (σ={gaussian_sigma})")
             
             # Apply density cutoff to identify problematic regions
             if limit_pmf_range:
@@ -11860,7 +11860,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             print(f"    Interpolation complete")
                         
                         else:
-                            print(f"    ⚠ Insufficient valid points for interpolation, using capping instead")
+                            print(f"    Warning: Insufficient valid points for interpolation, using capping instead")
                             pmf[high_pmf_mask] = max_pmf_value
                     
                     elif replace_high_pmf_method == 'extrapolate':
@@ -11915,13 +11915,13 @@ class ZDirectionalAnalysis(AnalysisBase):
                     if np.any(ref_mask) and not np.all(np.isnan(pmf[ref_mask])):
                         shift_value = np.nanmean(pmf[ref_mask])
                         pmf -= shift_value
-                        print(f"    ✓ PMF shifted by {shift_value:.3f} {unit_label} (reference region → 0)")
+                        print(f"    PMF shifted by {shift_value:.3f} {unit_label} (reference region → 0)")
                 elif reference_method == 'global_minimum':
                     # Shift so global minimum is zero
                     if not np.all(np.isnan(pmf)):
                         shift_value = np.nanmin(pmf)
                         pmf -= shift_value
-                        print(f"    ✓ PMF shifted by {shift_value:.3f} {unit_label} (global min → 0)")
+                        print(f"    PMF shifted by {shift_value:.3f} {unit_label} (global min → 0)")
             
             # Analyze features and flag potential noise
             valid_mask = np.isfinite(pmf)
@@ -11946,7 +11946,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         n_features = len(peaks) + len(valleys)
                         
                         if n_features > 0:
-                            print(f"    ⚠ Potential noise detected in {noise_region} Å region:")
+                            print(f"    Warning: Potential noise detected in {noise_region} Å region:")
                             print(f"      Found {n_features} features (peaks: {len(peaks)}, valleys: {len(valleys)})")
                             print(f"      Consider smoothing or increasing statistics")
                             
@@ -11979,7 +11979,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     minima_z, minima_values = np.array([]), np.array([])
                     maxima_z, maxima_values = np.array([]), np.array([])
                 
-                print(f"    📊 PMF Statistics:")
+                print(f"    PMF Statistics:")
                 print(f"      Range: {pmf_min:.3f} to {pmf_max:.3f} {unit_label} (Δ = {pmf_range:.3f})")
                 print(f"      Binding sites: {len(minima_indices)} found")
                 print(f"      Energy barriers: {len(maxima_indices)} found")
@@ -11993,7 +11993,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     print(f"      Highest barrier: {maxima_values[highest_idx]:.3f} {unit_label} at z = {maxima_z[highest_idx]:.2f} Å")
             
             else:
-                print(f"    ⚠ Warning: No finite PMF values found for {ion_type}")
+                print(f"    Warning: No finite PMF values found for {ion_type}")
                 minima_z, minima_values = np.array([]), np.array([])
                 maxima_z, maxima_values = np.array([]), np.array([])
                 pmf_min = pmf_max = pmf_range = np.nan
@@ -12065,7 +12065,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             # Add confidence intervals if requested (placeholder - would need bootstrap)
             if confidence_intervals:
-                print(f"    📈 Confidence intervals: Not yet implemented (requires trajectory data)")
+                print(f"    Confidence intervals: Not yet implemented (requires trajectory data)")
                 pmf_results[ion_type]['confidence_intervals'] = {
                     'method': 'bootstrap',
                     'implemented': False,
@@ -12077,7 +12077,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         self.results.pmf_vs_z = pmf_results
         
         print(f"\n{'='*70}")
-        print(f"✅ ENHANCED PMF CALCULATION WITH RANGE LIMITING COMPLETE")
+        print(f"ENHANCED PMF CALCULATION WITH RANGE LIMITING COMPLETE")
         print(f"{'='*70}")
         print(f"Ion types analyzed: {len(pmf_results)}")
         print(f"Units: {unit_label}")
@@ -12394,7 +12394,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Block resampling to preserve temporal correlation
             n_blocks = total_frames // block_size
             if n_blocks < 2:
-                print(f"⚠ Warning: Only {n_blocks} blocks with block_size={block_size}")
+                print(f"Warning: Only {n_blocks} blocks with block_size={block_size}")
                 print(f"  Switching to simple resampling")
                 block_resampling = False
             else:
@@ -12437,7 +12437,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             per_frame_data = self.results.per_frame_histograms
             
-            # FIXED: Check if per_frame_data is a dictionary with frame keys
+            # Check if per_frame_data is a dictionary with frame keys
             if not isinstance(per_frame_data, dict):
                 raise ValueError("Per-frame histograms not in expected format. Run analysis with bootstrap data collection enabled.")
             
@@ -12446,7 +12446,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             if len(available_frames) == 0:
                 raise ValueError("No per-frame data available. Run analysis with bootstrap data collection enabled.")
             
-            # FIXED: Get first frame to check structure
+            # Get first frame to check structure
             first_frame_key = available_frames[0]
             first_frame_data = per_frame_data[first_frame_key]
             
@@ -12456,7 +12456,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             print(f"  Found per-frame data for {len(available_frames)} frames")
             
-            # FIXED: Collect densities for this ion type across all available frames
+            # Collect densities for this ion type across all available frames
             stored_densities = []
             for frame_key in available_frames:
                 frame_data = per_frame_data[frame_key]
@@ -12592,7 +12592,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         all_results = {}
         
         for ion_type in ion_types:
-            print(f"\n🔍 Processing {ion_type}:")
+            print(f"\nProcessing {ion_type}:")
             
             # Check if we have per-frame data for this ion type
             if not hasattr(self.results, 'per_frame_histograms'):
@@ -12600,7 +12600,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             per_frame_data = self.results.per_frame_histograms
             
-            # FIXED: Check the actual data structure
+            # Check the actual data structure
             if not isinstance(per_frame_data, dict) or len(per_frame_data) == 0:
                 print(f"  Warning: No per-frame data available for {ion_type}, skipping...")
                 continue
@@ -12631,7 +12631,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             }
             
             # Main bootstrap loop with REAL resampling
-            print(f"\n🔄 Running {n_bootstrap} bootstrap iterations for {ion_type}...")
+            print(f"\nRunning {n_bootstrap} bootstrap iterations for {ion_type}...")
             
             for i in range(n_bootstrap):
                 if (i + 1) % max(1, n_bootstrap // 10) == 0:
@@ -12657,14 +12657,14 @@ class ZDirectionalAnalysis(AnalysisBase):
                             convergence_data['std_evolution'].append(np.nanmean(current_std))
                 
                 except Exception as e:
-                    print(f"    ⚠ Bootstrap iteration {i+1} failed: {e}")
+                    print(f"    Warning: Bootstrap iteration {i+1} failed: {e}")
                     continue
             
             if len(bootstrap_pmfs) == 0:
-                print(f"  ❌ No successful bootstrap iterations for {ion_type}")
+                print(f"  No successful bootstrap iterations for {ion_type}")
                 continue
             
-            print(f"\n✓ Bootstrap iterations complete for {ion_type}")
+            print(f"\nBootstrap iterations complete for {ion_type}")
             print(f"  Successful iterations: {len(bootstrap_pmfs)}/{n_bootstrap}")
             
             # Convert to numpy array for analysis
@@ -12735,7 +12735,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         n_features = len(peaks) + len(valleys)
                         
                         if n_features > 0:
-                            print(f"    ⚠ Potential noise detected in {noise_region} Å region:")
+                            print(f"    Warning: Potential noise detected in {noise_region} Å region:")
                             print(f"      Found {n_features} features (peaks: {len(peaks)}, valleys: {len(valleys)})")
                             print(f"      Consider smoothing or increasing statistics")
                             
@@ -12759,8 +12759,8 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Compile results (using CORRECT KEY NAMES expected by plotting method)
             ion_results = {
                 # Core PMF data (CORRECT KEYS - matches what plotting method expects)
-                'mean_pmf': mean_pmf,  # ✅ CORRECT - plotting method expects this key
-                'pmf_std': pmf_std,    # ✅ CORRECT - plotting method expects this key
+                'mean_pmf': mean_pmf,  # CORRECT - plotting method expects this key
+                'pmf_std': pmf_std,    # CORRECT - plotting method expects this key
                 'confidence_intervals': confidence_intervals,  # Multiple or single CI support
                 'z_centers': z_centers.copy(),  # Matches calculate_pmf_vs_z
                 'units': unit_label,  # Matches calculate_pmf_vs_z
@@ -12836,7 +12836,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         name, ext = os.path.splitext(bootstrap_filename)
                         bootstrap_filename = f'{name}_{ion_type}{ext}'
                 
-                print(f"💾 Saving bootstrap data for {ion_type}: {bootstrap_filename}")
+                print(f"Saving bootstrap data for {ion_type}: {bootstrap_filename}")
                 try:
                     np.savez(bootstrap_filename,
                             bootstrap_pmfs=bootstrap_pmfs,
@@ -12845,9 +12845,9 @@ class ZDirectionalAnalysis(AnalysisBase):
                             confidence_intervals=confidence_intervals,
                             z_centers=z_centers,
                             parameters=ion_results)
-                    print(f"✓ Bootstrap data saved successfully")
+                    print(f"Bootstrap data saved successfully")
                 except Exception as e:
-                    print(f"⚠ Warning: Could not save bootstrap data: {e}")
+                    print(f"Warning: Could not save bootstrap data: {e}")
             
             # Store results for this ion type
             all_results[ion_type] = ion_results
@@ -12880,10 +12880,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                 print(f"  Reliability: {reliability:.1f}% of points have uncertainty < 1 kT")
             
             if not converged:
-                print(f"\n⚠ Bootstrap for {ion_type} may not have converged. Consider increasing n_bootstrap.")
+                print(f"\nWarning: Bootstrap for {ion_type} may not have converged. Consider increasing n_bootstrap.")
         
         print(f"\n{'='*70}")
-        print(f"✅ BOOTSTRAP PMF UNCERTAINTY COMPLETE")
+        print(f"BOOTSTRAP PMF UNCERTAINTY COMPLETE")
         print(f"{'='*70}")
         print(f"Ion types analyzed: {len(ion_types)}")
         print(f"Units: {unit_label}")
@@ -13052,7 +13052,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     cache_exists = os.path.exists(cache_filename)
         
     #     if use_cache and cache_exists:
-    #         print(f"\n📦 Loading from cache: {cache_filename}")
+    #         print(f"\nLoading from cache: {cache_filename}")
     #         try:
     #             cache_data = np.load(cache_filename, allow_pickle=True)
                 
@@ -13067,18 +13067,18 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             )
                 
     #             if params_match:
-    #                 print("✓ Cache parameters match - loading cached data")
+    #                 print("Cache parameters match - loading cached data")
     #                 results = cache_data['results'].item()
     #                 self.results.electrostatic_potential_xy = results
     #                 return results
     #             else:
-    #                 print("⚠ Cache parameters don't match - recalculating")
+    #                 print("Warning: Cache parameters don't match - recalculating")
     #         except Exception as e:
-    #             print(f"⚠ Error loading cache: {e} - recalculating")
+    #             print(f"Warning: Error loading cache: {e} - recalculating")
         
     #     # Determine z-slice centers (same logic as other methods)
     #     if z_slice_centers is None:
-    #         print("\n🔍 Auto-detecting z-slice positions...")
+    #         print("\nAuto-detecting z-slice positions...")
             
     #         if hasattr(self.results, 'clay_interface_boundaries') and self.results.clay_interface_boundaries:
     #             boundaries = self.results.clay_interface_boundaries
@@ -13106,12 +13106,12 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             z_slice_centers = np.linspace(z_min + 5, z_max - 5, n_slices).tolist()
         
     #     z_slice_centers = np.array(z_slice_centers) if isinstance(z_slice_centers, list) else z_slice_centers
-    #     print(f"\n🎯 Z-slice centers ({len(z_slice_centers)}): {[f'{z:.1f}' for z in z_slice_centers]}")
+    #     print(f"\nZ-slice centers ({len(z_slice_centers)}): {[f'{z:.1f}' for z in z_slice_centers]}")
         
     #     # Get box dimensions and create CONSISTENT XY grids (same as other methods)
     #     box_x, box_y = self.universe.dimensions[0], self.universe.dimensions[1]
         
-    #     # CRITICAL: Ensure grid covers EXACT box dimensions
+    #     # Ensure grid covers EXACT box dimensions
     #     n_x = int(np.ceil(box_x / xy_grid_size))
     #     n_y = int(np.ceil(box_y / xy_grid_size))
         
@@ -13126,7 +13126,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     # Create meshgrids for distance calculations
     #     X_grid, Y_grid = np.meshgrid(x_centers, y_centers)
         
-    #     print(f"\n📐 Grid setup:")
+    #     print(f"\nGrid setup:")
     #     print(f"  XY box: {box_x:.2f} × {box_y:.2f} Å")
     #     print(f"  Grid dimensions: {n_x} × {n_y} bins")
     #     print(f"  X edges: {x_edges[0]:.2f} to {x_edges[-1]:.2f} Å")
@@ -13262,7 +13262,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
     #     # Process each z-slice
     #     for z_idx, z_center in enumerate(z_slice_centers):
-    #         print(f"\n🔍 Processing z-slice {z_idx + 1}/{len(z_slice_centers)}: z = {z_center:.2f} Å...")
+    #         print(f"\nProcessing z-slice {z_idx + 1}/{len(z_slice_centers)}: z = {z_center:.2f} Å...")
             
     #         z_min_slice = z_center - z_slice_width / 2
     #         z_max_slice = z_center + z_slice_width / 2
@@ -13342,7 +13342,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
     #             frame_count += 1
             
-    #         print(f"  ✓ Analyzed {frame_count} frames")
+    #         print(f"  Analyzed {frame_count} frames")
             
     #         # Average over frames
     #         if frame_count > 0:
@@ -13385,7 +13385,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             'cutoff_distance': cutoff_distance
     #         }
             
-    #         print(f"  📊 Statistics:")
+    #         print(f"  Statistics:")
     #         print(f"    Potential range: {np.min(potential_grid):.3f} to {np.max(potential_grid):.3f}")
     #         if return_negative_potential:
     #             print(f"    Negative potential range: {np.min(negative_potential_grid):.3f} to {np.max(negative_potential_grid):.3f}")
@@ -13397,7 +13397,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     self.results.electrostatic_potential_xy = results
         
     #     # Save cache
-    #     print(f"\n💾 Saving to cache: {cache_filename}")
+    #     print(f"\nSaving to cache: {cache_filename}")
     #     try:
     #         np.savez(cache_filename,
     #                 parameters={'z_slice_centers': z_slice_centers,
@@ -13409,20 +13409,20 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                         'dielectric_screening': dielectric_screening,
     #                         'relative_permittivity': relative_permittivity},
     #                 results=results)
-    #         print("✓ Cache saved successfully")
+    #         print("Cache saved successfully")
     #     except Exception as e:
-    #         print(f"⚠ Warning: Could not save cache: {e}")
+    #         print(f"Warning: Could not save cache: {e}")
         
     #     print(f"\n{'='*70}")
     #     print(f"ELECTROSTATIC POTENTIAL XY ANALYSIS COMPLETE")
     #     print(f"{'='*70}")
-    #     print(f"✓ Electrostatic potential calculated for {len(z_slice_centers)} z-slices")
-    #     print(f"✓ Grid dimensions: {n_x} × {n_y} bins")
-    #     print(f"✓ Method: {potential_calculation_method}")
+    #     print(f"Electrostatic potential calculated for {len(z_slice_centers)} z-slices")
+    #     print(f"Grid dimensions: {n_x} × {n_y} bins")
+    #     print(f"Method: {potential_calculation_method}")
     #     if dielectric_screening:
-    #         print(f"✓ Dielectric screening applied (ε_r = {relative_permittivity})")
+    #         print(f"Dielectric screening applied (ε_r = {relative_permittivity})")
     #     if return_negative_potential:
-    #         print(f"✓ Negative potential prepared for 3D histogram visualization")
+    #         print(f"Negative potential prepared for 3D histogram visualization")
     #         print(f"  → Use 'negative_potential_grid' for bar heights")
     #         print(f"  → Higher bars = more negative potential = stronger negative charge accumulation")
         
@@ -13606,7 +13606,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         cache_exists = os.path.exists(cache_filename)
         
         if use_cache and cache_exists:
-            print(f"\n📦 Loading from cache: {cache_filename}")
+            print(f"\nLoading from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename, allow_pickle=True)
                 
@@ -13621,7 +13621,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
                 
                 if params_match:
-                    print("✓ Cache parameters match - loading cached data")
+                    print("Cache parameters match - loading cached data")
                     results = cache_data['results'].item()
                     
                     # Add surface peaks if requested and not in cache
@@ -13632,13 +13632,13 @@ class ZDirectionalAnalysis(AnalysisBase):
                     self.results.electrostatic_potential_xy = results
                     return results
                 else:
-                    print("⚠ Cache parameters don't match - recalculating")
+                    print("Warning: Cache parameters don't match - recalculating")
             except Exception as e:
-                print(f"⚠ Error loading cache: {e} - recalculating")
+                print(f"Warning: Error loading cache: {e} - recalculating")
         
         # Determine z-slice centers (same logic as other methods)
         if z_slice_centers is None:
-            print("\n🔍 Auto-detecting z-slice positions...")
+            print("\nAuto-detecting z-slice positions...")
             
             if hasattr(self.results, 'clay_interface_boundaries') and self.results.clay_interface_boundaries:
                 boundaries = self.results.clay_interface_boundaries
@@ -13666,12 +13666,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                 z_slice_centers = np.linspace(z_min + 5, z_max - 5, n_slices).tolist()
         
         z_slice_centers = np.array(z_slice_centers) if isinstance(z_slice_centers, list) else z_slice_centers
-        print(f"\n🎯 Z-slice centers ({len(z_slice_centers)}): {[f'{z:.1f}' for z in z_slice_centers]}")
+        print(f"\nZ-slice centers ({len(z_slice_centers)}): {[f'{z:.1f}' for z in z_slice_centers]}")
         
         # Get box dimensions and create CONSISTENT XY grids (same as other methods)
         box_x, box_y = self.universe.dimensions[0], self.universe.dimensions[1]
         
-        # CRITICAL: Ensure grid covers EXACT box dimensions
+        # Ensure grid covers EXACT box dimensions
         n_x = int(np.ceil(box_x / xy_grid_size))
         n_y = int(np.ceil(box_y / xy_grid_size))
         
@@ -13686,7 +13686,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Create meshgrids for distance calculations
         X_grid, Y_grid = np.meshgrid(x_centers, y_centers)
         
-        print(f"\n📐 Grid setup:")
+        print(f"\nGrid setup:")
         print(f"  XY box: {box_x:.2f} × {box_y:.2f} Å")
         print(f"  Grid dimensions: {n_x} × {n_y} bins")
         print(f"  X edges: {x_edges[0]:.2f} to {x_edges[-1]:.2f} Å")
@@ -13824,7 +13824,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Process each z-slice
         for z_idx, z_center in enumerate(z_slice_centers):
-            print(f"\n🔍 Processing z-slice {z_idx + 1}/{len(z_slice_centers)}: z = {z_center:.2f} Å...")
+            print(f"\nProcessing z-slice {z_idx + 1}/{len(z_slice_centers)}: z = {z_center:.2f} Å...")
             
             z_min_slice = z_center - z_slice_width / 2
             z_max_slice = z_center + z_slice_width / 2
@@ -13904,7 +13904,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 frame_count += 1
             
-            print(f"  ✓ Analyzed {frame_count} frames")
+            print(f"  Analyzed {frame_count} frames")
             
             # Average over frames
             if frame_count > 0:
@@ -13947,7 +13947,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 'cutoff_distance': cutoff_distance
             }
             
-            print(f"  📊 Statistics:")
+            print(f"  Statistics:")
             print(f"    Potential range: {np.min(potential_grid):.3f} to {np.max(potential_grid):.3f}")
             if return_negative_potential:
                 print(f"    Negative potential range: {np.min(negative_potential_grid):.3f} to {np.max(negative_potential_grid):.3f}")
@@ -13957,14 +13957,14 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         # Extract surface peaks if requested
         if return_surface_peaks:
-            print(f"\n🏔️ Extracting surface peaks using {surface_peak_method} method...")
+            print(f"\nExtracting surface peaks using {surface_peak_method} method...")
             results = self._add_surface_peaks_to_results(results, surface_peak_method)
         
         # Store results
         self.results.electrostatic_potential_xy = results
         
         # Save cache
-        print(f"\n💾 Saving to cache: {cache_filename}")
+        print(f"\nSaving to cache: {cache_filename}")
         try:
             np.savez(cache_filename,
                     parameters={'z_slice_centers': z_slice_centers,
@@ -13978,24 +13978,24 @@ class ZDirectionalAnalysis(AnalysisBase):
                             'return_surface_peaks': return_surface_peaks,
                             'surface_peak_method': surface_peak_method},
                     results=results)
-            print("✓ Cache saved successfully")
+            print("Cache saved successfully")
         except Exception as e:
-            print(f"⚠ Warning: Could not save cache: {e}")
+            print(f"Warning: Could not save cache: {e}")
         
         print(f"\n{'='*70}")
         print(f"ELECTROSTATIC POTENTIAL XY ANALYSIS COMPLETE")
         print(f"{'='*70}")
-        print(f"✓ Electrostatic potential calculated for {len(z_slice_centers)} z-slices")
-        print(f"✓ Grid dimensions: {n_x} × {n_y} bins")
-        print(f"✓ Method: {potential_calculation_method}")
+        print(f"Electrostatic potential calculated for {len(z_slice_centers)} z-slices")
+        print(f"Grid dimensions: {n_x} × {n_y} bins")
+        print(f"Method: {potential_calculation_method}")
         if dielectric_screening:
-            print(f"✓ Dielectric screening applied (ε_r = {relative_permittivity})")
+            print(f"Dielectric screening applied (ε_r = {relative_permittivity})")
         if return_negative_potential:
-            print(f"✓ Negative potential prepared for 3D histogram visualization")
+            print(f"Negative potential prepared for 3D histogram visualization")
             print(f"  → Use 'negative_potential_grid' for bar heights")
             print(f"  → Higher bars = more negative potential = stronger negative charge accumulation")
         if return_surface_peaks:
-            print(f"✓ Surface peaks extracted using {surface_peak_method} method")
+            print(f"Surface peaks extracted using {surface_peak_method} method")
             print(f"  → Memory-efficient surface data created from histogram peaks")
             print(f"  → Use results['surface_peaks'] for 3D surface plotting")
         
@@ -14019,7 +14019,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         """
         
         if len(results['z_slices']) == 0:
-            print("  ⚠ No z-slices available for surface extraction")
+            print("  Warning: No z-slices available for surface extraction")
             return results
         
         # Get grid information from first slice
@@ -14077,7 +14077,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Add to results
         results['surface_peaks'] = surface_peaks
         
-        print(f"  ✅ Surface extraction complete!")
+        print(f"  Surface extraction complete!")
         print(f"    Peak surface range: {np.min(peak_surface):.3f} to {np.max(peak_surface):.3f}")
         print(f"    Z-position range: {np.min(z_peak_positions):.1f} to {np.max(z_peak_positions):.1f} Å")
         print(f"    Memory reduction: ~100x compared to full 3D histograms")
@@ -14302,7 +14302,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Check cache
         if not force_rerun and os.path.exists(cache_file):
             try:
-                print(f"📦 Loading from cache: {cache_file}")
+                print(f"Loading from cache: {cache_file}")
                 with open(cache_file, 'rb') as f:
                     cached_data = pickle.load(f)
                 
@@ -14314,13 +14314,13 @@ class ZDirectionalAnalysis(AnalysisBase):
                     cached_params['step'] == step and
                     cached_params.get('z_step', None) == z_step):
                     
-                    print("✓ Cache parameters match - using cached data")
+                    print("Cache parameters match - using cached data")
                     self.results.rdf_vs_z = cached_data
                     return cached_data
                 else:
-                    print("⚠ Cache parameters don't match - recalculating")
+                    print("Warning: Cache parameters don't match - recalculating")
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e} - recalculating")
+                print(f"Warning: Failed to load cache: {e} - recalculating")
         
         # Get box dimensions and z-offset early (needed for auto-detection)
         box_dims = self.universe.dimensions[:3]
@@ -14330,7 +14330,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         if z_range is None:
             # Auto-detect water region boundaries if requested
             if auto_detect_z_range:
-                print("\n🔍 Auto-detecting water region boundaries...")
+                print("\nAuto-detecting water region boundaries...")
                 
                 # Get water oxygen atoms for detection
                 water_oxygens_temp = self.universe.select_atoms('name O or name OW or name OH2')
@@ -14352,7 +14352,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 z_min = np.percentile(water_z_all, 1)
                 z_max = np.percentile(water_z_all, 99)
                 
-                print(f"  ✓ Detected water region: {z_min:.1f} to {z_max:.1f} Å")
+                print(f"  Detected water region: {z_min:.1f} to {z_max:.1f} Å")
                 print(f"    (Using 1st-99th percentile of centered water positions)")
             else:
                 # Use default or stored z-range
@@ -14371,7 +14371,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         n_z_bins = len(z_centers)
         n_r_bins = len(r_centers)
         
-        print(f"\n📊 Configuration:")
+        print(f"\nConfiguration:")
         print(f"  Ion pairs: {', '.join(ion_pairs)}")
         print(f"  Z-range: {z_min:.1f} to {z_max:.1f} Å ({n_z_bins} bins)")
         print(f"  Z-centers: {z_centers[0]:.1f} to {z_centers[-1]:.1f} Å")
@@ -14389,14 +14389,14 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"  Water oxygens: {len(water_oxygens)} atoms")
         except:
             water_oxygens = None
-            print(f"  ⚠ No water oxygen atoms found - ion-water RDFs will be skipped")
+            print(f"  Warning: No water oxygen atoms found - ion-water RDFs will be skipped")
         
         # Validate ion selections and classify pair types
         validated_pairs = {}
         for pair in ion_pairs:
             parts = pair.split('-')
             if len(parts) != 2:
-                print(f"  ⚠ Skipping invalid pair format: {pair}")
+                print(f"  Warning: Skipping invalid pair format: {pair}")
                 continue
             
             ion1_type, ion2_type = parts
@@ -14406,7 +14406,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             if is_water:
                 if water_oxygens is None:
-                    print(f"  ⚠ Skipping {pair} - no water atoms")
+                    print(f"  Warning: Skipping {pair} - no water atoms")
                     continue
                 pair_type = 'ion-water'
                 
@@ -14418,7 +14418,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         break
                 
                 if ion_group is None or len(ion_group) == 0:
-                    print(f"  ⚠ Skipping {pair} - ion type not found")
+                    print(f"  Warning: Skipping {pair} - ion type not found")
                     continue
                 
                 validated_pairs[pair] = {
@@ -14442,10 +14442,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                         ion2_group = igroup
                 
                 if ion1_group is None or ion2_group is None:
-                    print(f"  ⚠ Skipping {pair} - ion type not found")
+                    print(f"  Warning: Skipping {pair} - ion type not found")
                     continue
                 if len(ion1_group) == 0 or len(ion2_group) == 0:
-                    print(f"  ⚠ Skipping {pair} - no ions of this type")
+                    print(f"  Warning: Skipping {pair} - no ions of this type")
                     continue
                 
                 validated_pairs[pair] = {
@@ -14459,7 +14459,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         if not validated_pairs:
             raise ValueError("No valid ion pairs found!")
         
-        print(f"\n✓ Validated {len(validated_pairs)} pairs:")
+        print(f"\nValidated {len(validated_pairs)} pairs:")
         for pair, info in validated_pairs.items():
             n1 = len(info['ion1'])
             n2 = len(info['ion2']) if info['type'] == 'ion-water' else len(info['ion2'])
@@ -14469,7 +14469,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         box_volume = box_dims[0] * box_dims[1] * box_dims[2]
         box_xy_area = box_dims[0] * box_dims[1]
         
-        print(f"\n📦 Box: {box_dims[0]:.2f} × {box_dims[1]:.2f} × {box_dims[2]:.2f} Å")
+        print(f"\nBox: {box_dims[0]:.2f} × {box_dims[1]:.2f} × {box_dims[2]:.2f} Å")
         print(f"  Volume: {box_volume:.2f} Å³")
         
         # ====================================================================
@@ -14507,7 +14507,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         
         n_frames = len(frame_indices)
         
-        print(f"\n🔄 Processing {n_frames} frames...")
+        print(f"\nProcessing {n_frames} frames...")
         
         for frame_idx, frame_num in enumerate(frame_indices):
             if frame_idx % max(1, n_frames // 10) == 0:
@@ -14592,13 +14592,13 @@ class ZDirectionalAnalysis(AnalysisBase):
                             count = np.sum(distance_bins == r_idx)
                             results[pair]['pair_counts'][z_idx, r_idx] += count
         
-        print(f"\n✓ Accumulation complete")
+        print(f"\nAccumulation complete")
         
         # ====================================================================
         # PHASE 4: NORMALIZATION
         # ====================================================================
         
-        print(f"\n🔢 Normalizing RDFs...")
+        print(f"\nNormalizing RDFs...")
         
         if debug:
             print(f"  n_z_bins = {n_z_bins}, n_frames = {n_frames}")
@@ -14819,7 +14819,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # PHASE 5: POST-PROCESSING & ANALYSIS
         # ====================================================================
         
-        print(f"\n📈 Analyzing RDF features...")
+        print(f"\nAnalyzing RDF features...")
         
         for pair, pair_data in results.items():
             rdf_matrix = pair_data['rdf_matrix']
@@ -14909,15 +14909,15 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(results, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size = os.path.getsize(cache_file) / 1024 / 1024
-                print(f"\n💾 Saved to cache: {cache_file} ({file_size:.2f} MB)")
+                print(f"\nSaved to cache: {cache_file} ({file_size:.2f} MB)")
             except Exception as e:
-                print(f"\n⚠ Failed to save cache: {e}")
+                print(f"\nWarning: Failed to save cache: {e}")
         
         # Store in results
         self.results.rdf_vs_z = results
         
         print(f"\n{'='*70}")
-        print(f"✅ RDF vs Z CALCULATION COMPLETE")
+        print(f"RDF vs Z CALCULATION COMPLETE")
         print(f"{'='*70}")
         print(f"Pairs analyzed: {len(results) - 1}")  # -1 for metadata
         print(f"Frames: {n_frames}")
@@ -14984,7 +14984,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 cache_params.get('dr') == dr):
                     
     #                 self.results.rdf_vs_z = cached_data['rdf_vs_z']
-    #                 print(f"✓ Successfully loaded cached RDF vs z data")
+    #                 print(f"Successfully loaded cached RDF vs z data")
     #                 print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
     #                 print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
     #                 print(f"  Ion pairs: {', '.join(cached_data.get('ion_pairs', []))}")
@@ -15004,10 +15004,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                     
     #                 return self.results.rdf_vs_z
     #             else:
-    #                 print("⚠ Cache parameters don't match, recalculating...")
+    #                 print("Warning: Cache parameters don't match, recalculating...")
             
     #         except Exception as e:
-    #             print(f"⚠ Failed to load cache: {e}")
+    #             print(f"Warning: Failed to load cache: {e}")
     #             print("Recalculating...")
         
     #     # If we get here, need to calculate
@@ -15375,11 +15375,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
     #             file_size_mb = os.path.getsize(cache_file) / 1024 / 1024
-    #             print(f"\n✓ Saved RDF vs z data to cache: {cache_file}")
+    #             print(f"\nSaved RDF vs z data to cache: {cache_file}")
     #             print(f"  Cache size: {file_size_mb:.2f} MB")
             
     #         except Exception as e:
-    #             print(f"⚠ Failed to save cache: {e}")
+    #             print(f"Warning: Failed to save cache: {e}")
     #     else:
     #         print("\nCache saving skipped (save_cache=False)")
         
@@ -15441,16 +15441,16 @@ class ZDirectionalAnalysis(AnalysisBase):
                     cache_params.get('dr') == dr):
                     
                     self.results.rdf_vs_z = cached_data['rdf_vs_z']
-                    print(f"✓ Successfully loaded cached RDF vs z data")
+                    print(f"Successfully loaded cached RDF vs z data")
                     print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
                     print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                     print(f"  Ion pairs: {', '.join(cached_data.get('ion_pairs', []))}")
                     return self.results.rdf_vs_z
                 else:
-                    print("⚠ Cache parameters don't match, recalculating...")
+                    print("Warning: Cache parameters don't match, recalculating...")
             
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e}")
+                print(f"Warning: Failed to load cache: {e}")
                 print("Recalculating...")
         
         # If we get here, need to calculate
@@ -15722,11 +15722,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size_mb = os.path.getsize(cache_file) / 1024 / 1024
-                print(f"\n✓ Saved RDF vs z data to cache: {cache_file}")
+                print(f"\nSaved RDF vs z data to cache: {cache_file}")
                 print(f"  Cache size: {file_size_mb:.2f} MB")
             
             except Exception as e:
-                print(f"⚠ Failed to save cache: {e}")
+                print(f"Warning: Failed to save cache: {e}")
         else:
             print("\nCache saving skipped (save_cache=False)")
         
@@ -15776,15 +15776,15 @@ class ZDirectionalAnalysis(AnalysisBase):
                     cached_data.get('n_bins') == self.n_bins):
                     
                     self.results.water_structure = cached_data['water_structure']
-                    print(f"✓ Successfully loaded cached water structure data")
+                    print(f"Successfully loaded cached water structure data")
                     print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
                     print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                     return self.results.water_structure
                 else:
-                    print("⚠ Cache parameters don't match current analysis, recalculating...")
+                    print("Warning: Cache parameters don't match current analysis, recalculating...")
             
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e}")
+                print(f"Warning: Failed to load cache: {e}")
                 print("Recalculating...")
         
         # If we get here, need to calculate
@@ -15914,11 +15914,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size_kb = os.path.getsize(cache_file) / 1024
-                print(f"✓ Saved water structure data to cache: {cache_file}")
+                print(f"Saved water structure data to cache: {cache_file}")
                 print(f"  Cache size: {file_size_kb:.1f} KB")
             
             except Exception as e:
-                print(f"⚠ Failed to save cache: {e}")
+                print(f"Warning: Failed to save cache: {e}")
         else:
             print("Cache saving skipped (save_cache=False)")
         
@@ -15973,7 +15973,7 @@ class ZDirectionalAnalysis(AnalysisBase):
 
     def calculate_solvation_shells_vs_z_detailed(self, shell_radii=[3.5, 6.0, 9.0], 
                                                 force_rerun=False, step=None, n_frames_sample=None,
-                                                # NEW XY spatial analysis parameters
+                                                # XY spatial analysis parameters
                                                 ion_types=None,
                                                 ion_specific_radii=None,
                                                 target_z_values=None,
@@ -16040,13 +16040,13 @@ class ZDirectionalAnalysis(AnalysisBase):
                     import pickle
                     with open(cache_filename, 'rb') as f:
                         cached_data = pickle.load(f)
-                    print(f"✓ Loaded spatial solvation shell data from cache: {cache_filename}")
+                    print(f"Loaded spatial solvation shell data from cache: {cache_filename}")
                     self.results.solvation_shells_vs_z = cached_data['z_analysis']
                     if 'spatial_analysis' in cached_data:
                         self.results.solvation_shells_xy_spatial = cached_data['spatial_analysis']
                     return cached_data['z_analysis']
                 except Exception as e:
-                    print(f"⚠ Error loading spatial cache: {e}")
+                    print(f"Warning: Error loading spatial cache: {e}")
             
             # Fallback to checking existing z-only data
             elif hasattr(self.results, 'solvation_shells_vs_z') and self.results.solvation_shells_vs_z is not None:
@@ -16063,9 +16063,9 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Set default target_z_values if not provided
             if target_z_values is None:
                 target_z_values = [-21.6, 0.0, 22.8]
-                print(f"🌐 Using default target Z-values: {target_z_values}")
+                print(f"Using default target Z-values: {target_z_values}")
             
-            print(f"🌐 3D VOLUME MODE ENABLED:")
+            print(f"3D VOLUME MODE ENABLED:")
             print(f"   Ion types: {ion_types}")
             print(f"   Target Z-values: {target_z_values}")
             print(f"   Z-slice width: {z_slice_width:.1f} Å")
@@ -16228,7 +16228,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         for ion_type in all_ion_types:
             solvation_data['coordination_numbers'][ion_type] /= n_frames
         
-        # CRITICAL: Store results in self.results
+        # Store results in self.results
         self.results.solvation_shells_vs_z = solvation_data
         
         print("Solvation shell analysis complete")
@@ -16243,12 +16243,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                     print(f"    {ion_type}: {avg_waters:.2f} waters")
         
         # ===============================================
-        # NEW: 3D VOLUME-BASED SPATIAL ANALYSIS
+        # 3D VOLUME-BASED SPATIAL ANALYSIS
         # ===============================================
         spatial_data = None
         if enable_spatial_analysis:
             print(f"\n{'='*70}")
-            print(f"🧊 3D VOLUME-BASED SOLVATION SHELL ANALYSIS")
+            print(f"3D VOLUME-BASED SOLVATION SHELL ANALYSIS")
             print(f"{'='*70}")
             print(f"Analyzing coordination in 3D volume regions...")
             
@@ -16264,7 +16264,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             x_centers = (x_edges[:-1] + x_edges[1:]) / 2
             y_centers = (y_edges[:-1] + y_edges[1:]) / 2
             
-            print(f"📐 3D Volume Grid Setup:")
+            print(f"3D Volume Grid Setup:")
             print(f"  XY box: {box_x:.1f} × {box_y:.1f} Å")
             print(f"  XY grid: {n_x} × {n_y} = {n_x * n_y} cells")
             print(f"  Volume element size: {xy_grid_size:.1f} × {xy_grid_size:.1f} × {z_slice_width:.1f} Å³")
@@ -16292,7 +16292,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             
             # Process each target Z-layer for 3D volume analysis
             for z_idx, z_center in enumerate(target_z_array):
-                print(f"\n🧊 Processing 3D volume layer {z_idx + 1}/{len(target_z_array)}: Z = {z_center:.1f} Å")
+                print(f"\nProcessing 3D volume layer {z_idx + 1}/{len(target_z_array)}: Z = {z_center:.1f} Å")
                 print(f"   Volume layer: {z_center - z_slice_width/2:.1f} to {z_center + z_slice_width/2:.1f} Å")
                 
                 z_min_layer = z_center - z_slice_width / 2
@@ -16353,7 +16353,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         if len(ion_group) == 0:
                             continue
                         
-                        # 🧊 3D VOLUME FILTERING: Get ions within this Z-layer
+                        # 3D VOLUME FILTERING: Get ions within this Z-layer
                         ion_z_positions = ion_group.positions[:, 2] - z_offset
                         in_layer_mask = (ion_z_positions >= z_min_layer) & (ion_z_positions < z_max_layer)
                         
@@ -16363,7 +16363,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         ions_in_layer = ion_group[in_layer_mask]
                         ion_positions = ions_in_layer.positions
                         
-                        # 🧊 For each ion, determine its 3D volume element and calculate coordination
+                        # For each ion, determine its 3D volume element and calculate coordination
                         for ion_pos in ion_positions:
                             # Determine which 3D volume element this ion belongs to
                             x, y, z = ion_pos[0], ion_pos[1], ion_pos[2] - z_offset
@@ -16380,7 +16380,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                             layer_data['volume_counts'][ion_type][y_idx, x_idx] += 1
                             total_ions_analyzed += 1
                             
-                            # 🧊 Calculate coordination for this ion within its volume element
+                            # Calculate coordination for this ion within its volume element
                             # Use oxygen atoms only, not H atoms
                             water_oxygens = self.universe.select_atoms('name OW')
                             water_positions = water_oxygens.positions
@@ -16417,7 +16417,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     
                     frame_count += 1
                 
-                # 🧊 Average coordination over ions in each volume element
+                # Average coordination over ions in each volume element
                 for shell_name in list(shell_names) + ['total_coordination']:
                     for ion_type in ion_types:
                         volume_counts = layer_data['volume_counts'][ion_type]
@@ -16430,7 +16430,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         # Set zero coordination where no ions were found
                         coord_grid[~nonzero_mask] = 0.0
                 
-                print(f"  ✓ Processed {frame_count} frames, {total_ions_analyzed} ions total")
+                print(f"  Processed {frame_count} frames, {total_ions_analyzed} ions total")
                 
                 # Calculate and report 3D volume statistics
                 for ion_type in ion_types:
@@ -16455,18 +16455,18 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Store spatial results
             self.results.solvation_shells_xy_spatial = spatial_data
             
-            print(f"\n🎊 3D VOLUME-BASED ANALYSIS COMPLETE!")
+            print(f"\n3D VOLUME-BASED ANALYSIS COMPLETE!")
             print(f"  Analyzed {len(target_z_array)} Z-layers")
             print(f"  Volume elements per layer: {n_x} × {n_y} = {n_x * n_y}")
             print(f"  Volume element size: {xy_grid_size:.1f} × {xy_grid_size:.1f} × {z_slice_width:.1f} Å³")
             print(f"  Volume per element: {xy_grid_size**2 * z_slice_width:.3f} Å³")
             print(f"  Ion types: {', '.join(ion_types)}")
-            print(f"  🧊 Each volume element has its own coordination value!")
-            print(f"  📊 Data ready for coordination height surface visualization!")
+            print(f"  Each volume element has its own coordination value!")
+            print(f"  Data ready for coordination height surface visualization!")
             
-            # 🧊 SPATIAL ANALYSIS SUMMARY BY TARGET Z-REGION
+            # SPATIAL ANALYSIS SUMMARY BY TARGET Z-REGION
             print(f"\n{'='*70}")
-            print(f"🧊 SPATIAL SOLVATION SHELL SUMMARY BY Z-REGION")
+            print(f"SPATIAL SOLVATION SHELL SUMMARY BY Z-REGION")
             print(f"{'='*70}")
             
             for z_idx, layer_data in enumerate(spatial_data['z_slices']):
@@ -16474,7 +16474,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 z_min = layer_data['z_min']
                 z_max = layer_data['z_max']
                 
-                print(f"\n📍 Z-Region {z_idx + 1}: Z = {z_center:.1f} Å ({z_min:.1f} to {z_max:.1f} Å)")
+                print(f"\nZ-Region {z_idx + 1}: Z = {z_center:.1f} Å ({z_min:.1f} to {z_max:.1f} Å)")
                 print(f"{'─' * 60}")
                 
                 # Calculate average coordination for occupied volume elements
@@ -16522,7 +16522,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         print(f"    {ion_type}: No coordination data")
             
             print(f"\n{'='*70}")
-            print(f"🎯 SPATIAL ANALYSIS INTERPRETATION")
+            print(f"SPATIAL ANALYSIS INTERPRETATION")
             print(f"{'='*70}")
             print(f"• Each Z-region shows coordination in {xy_grid_size:.1f}×{xy_grid_size:.1f}×{z_slice_width:.1f} Å³ volume elements")
             print(f"• Values are averaged over ions found in each volume element")
@@ -16554,10 +16554,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 with open(cache_filename, 'wb') as f:
                     pickle.dump(cache_data, f)
-                print(f"\n💾 Results saved to cache: {cache_filename}")
+                print(f"\nResults saved to cache: {cache_filename}")
             
             except Exception as e:
-                print(f"⚠ Warning: Could not save cache: {e}")
+                print(f"Warning: Could not save cache: {e}")
         
         return solvation_data
 
@@ -17023,7 +17023,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #             filename=None  # Use default filename
     #         )
             
-    #         print("✓ Plots generated successfully")
+    #         print("Plots generated successfully")
         
     #     return clustering_results
     
@@ -17092,16 +17092,16 @@ class ZDirectionalAnalysis(AnalysisBase):
                     cache_params.get('z_max') == self.z_max):
                     
                     self.results.ion_clustering = cached_data['clustering_results']
-                    print(f"✓ Successfully loaded cached ion clustering data")
+                    print(f"Successfully loaded cached ion clustering data")
                     print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
                     print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                     print(f"  Ion types: {', '.join(cached_data.get('ion_types', []))}")
                     return self.results.ion_clustering
                 else:
-                    print("⚠ Cache parameters don't match, recalculating...")
+                    print("Warning: Cache parameters don't match, recalculating...")
             
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e}")
+                print(f"Warning: Failed to load cache: {e}")
                 print("Recalculating...")
         
         # If we get here, need to calculate
@@ -17287,11 +17287,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size_kb = os.path.getsize(cache_file) / 1024
-                print(f"\n✓ Saved ion clustering data to cache: {cache_file}")
+                print(f"\nSaved ion clustering data to cache: {cache_file}")
                 print(f"  Cache size: {file_size_kb:.1f} KB")
             
             except Exception as e:
-                print(f"\n⚠ Failed to save cache: {e}")
+                print(f"\nWarning: Failed to save cache: {e}")
         else:
             print("\nCache saving skipped (save_cache=False)")
         
@@ -17424,16 +17424,16 @@ class ZDirectionalAnalysis(AnalysisBase):
                     cache_params.get('z_max') == self.z_max):
                     
                     self.results.ion_clustering_xy = cached_data['clustering_results']
-                    print(f"✓ Successfully loaded cached XY-plane clustering data")
+                    print(f"Successfully loaded cached XY-plane clustering data")
                     print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
                     print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                     print(f"  Ion types: {', '.join(cached_data.get('ion_types', []))}")
                     return self.results.ion_clustering_xy
                 else:
-                    print("⚠ Cache parameters don't match, recalculating...")
+                    print("Warning: Cache parameters don't match, recalculating...")
             
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e}")
+                print(f"Warning: Failed to load cache: {e}")
                 print("Recalculating...")
         
         # If we get here, need to calculate
@@ -17793,11 +17793,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size_kb = os.path.getsize(cache_file) / 1024
-                print(f"\n✓ Saved XY-plane clustering data to cache: {cache_file}")
+                print(f"\nSaved XY-plane clustering data to cache: {cache_file}")
                 print(f"  Cache size: {file_size_kb:.1f} KB")
             
             except Exception as e:
-                print(f"\n⚠ Failed to save cache: {e}")
+                print(f"\nWarning: Failed to save cache: {e}")
         else:
             print("\nCache saving skipped (save_cache=False)")
         
@@ -17905,12 +17905,12 @@ class ZDirectionalAnalysis(AnalysisBase):
             oh_bond_length = 0.96  # Å
             molecular_vdw_radius = water_vdw_radius + oh_bond_length + hydrogen_vdw_radius
             
-            print(f"🧮 Auto-calculated molecular VdW radius: {molecular_vdw_radius:.2f} Å")
+            print(f"Auto-calculated molecular VdW radius: {molecular_vdw_radius:.2f} Å")
             print(f"   Components: O_vdw({water_vdw_radius}) + O-H({oh_bond_length}) + H_vdw({hydrogen_vdw_radius})")
         else:
-            print(f"🧮 Using provided molecular VdW radius: {molecular_vdw_radius:.2f} Å")
+            print(f"Using provided molecular VdW radius: {molecular_vdw_radius:.2f} Å")
         
-        print(f"\n📊 Configuration:")
+        print(f"\nConfiguration:")
         print(f"  Orientation metric: {orientation_metric}")
         
         # Display method information
@@ -17948,7 +17948,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         _cache_base_results = None  # Will hold previously computed slices to merge with new ones
 
         if use_cache and cache_exists:
-            print(f"\n📦 Loading from cache: {cache_filename}")
+            print(f"\nLoading from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename, allow_pickle=True)
                 cached_params = cache_data['parameters'].item()
@@ -17966,16 +17966,16 @@ class ZDirectionalAnalysis(AnalysisBase):
                 )
 
                 if non_spatial_match:
-                    print("✓ Non-spatial parameters match - checking z-slice coverage...")
+                    print("Non-spatial parameters match - checking z-slice coverage...")
                     _cache_base_results = cache_data['results'].item()
                 else:
-                    print("⚠ Cache parameters don't match - recalculating all z-slices")
+                    print("Warning: Cache parameters don't match - recalculating all z-slices")
             except Exception as e:
-                print(f"⚠ Error loading cache: {e} - recalculating")
+                print(f"Warning: Error loading cache: {e} - recalculating")
         
         # Determine z-slice centers
         if z_slice_centers is None:
-            print("\n🔍 Auto-detecting z-slice positions...")
+            print("\nAuto-detecting z-slice positions...")
             
             if hasattr(self.results, 'clay_interface_boundaries') and self.results.clay_interface_boundaries:
                 boundaries = self.results.clay_interface_boundaries
@@ -18003,7 +18003,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 z_slice_centers = np.linspace(z_min + 5, z_max - 5, n_slices).tolist()
         
         z_slice_centers = np.array(z_slice_centers) if isinstance(z_slice_centers, list) else z_slice_centers
-        print(f"\n🎯 Z-slice centers ({len(z_slice_centers)}): {[f'{z:.1f}' for z in z_slice_centers]}")
+        print(f"\nZ-slice centers ({len(z_slice_centers)}): {[f'{z:.1f}' for z in z_slice_centers]}")
 
         # Smart incremental cache: determine which z-centers still need computing
         precomputed_slices = []
@@ -18018,7 +18018,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                          if     any(abs(z - cz) < _z_tol for cz in cached_z_list)]
 
             if not missing_z:
-                print(f"✓ All {len(z_centers_to_compute)} requested z-center(s) found in cache - returning cached data")
+                print(f"All {len(z_centers_to_compute)} requested z-center(s) found in cache - returning cached data")
                 requested_slices = sorted(
                     [s for s in _cache_base_results['z_slices']
                      if any(abs(s['z_center'] - z) < _z_tol for z in z_slice_centers)],
@@ -18028,7 +18028,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 self.results.water_dipole_xy = _cache_base_results
                 return _cache_base_results
             else:
-                print(f"✓ {len(found_z)} z-center(s) reused from cache, "
+                print(f"{len(found_z)} z-center(s) reused from cache, "
                       f"{len(missing_z)} new z-center(s) to compute: {[f'{z:.2f}' for z in missing_z]}")
                 precomputed_slices = [s for s in _cache_base_results['z_slices']
                                       if any(abs(s['z_center'] - z) < _z_tol for z in found_z)]
@@ -18037,7 +18037,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Get box dimensions and create CONSISTENT XY grids
         box_x, box_y = self.universe.dimensions[0], self.universe.dimensions[1]
         
-        # CRITICAL: Ensure grid covers EXACT box dimensions
+        # Ensure grid covers EXACT box dimensions
         n_x = int(np.ceil(box_x / xy_grid_size))
         n_y = int(np.ceil(box_y / xy_grid_size))
         
@@ -18052,7 +18052,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Create meshgrids for distance calculations
         X_grid, Y_grid = np.meshgrid(x_centers, y_centers)
         
-        print(f"\n📐 Grid setup:")
+        print(f"\nGrid setup:")
         print(f"  XY box: {box_x:.2f} × {box_y:.2f} Å")
         print(f"  Grid dimensions: {n_x} × {n_y} bins")
         print(f"  X edges: {x_edges[0]:.2f} to {x_edges[-1]:.2f} Å")
@@ -18124,7 +18124,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             except:
                 return None
         
-        # NEW: Helper function for XY projection
+        # Helper function for XY projection
         def apply_xy_projection(dipole, water_molecule, O_pos, value):
             """Apply XY projection of molecular footprint"""
             x, y = O_pos[0] % box_x, O_pos[1] % box_y
@@ -18259,14 +18259,14 @@ class ZDirectionalAnalysis(AnalysisBase):
             _si_atoms_for_com = self.universe.select_atoms(
                 "(resname MMT or resname MM001) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT or name SI1 or name SI2 or name SI3 or name SI4 or name SI5 or name SI6 or name SI7 or name SI8 or name SI* or name Al or name AL or name Alt or name ALT or name AL1 or name AL2 or name AL3 or name AL4)")
             if len(_si_atoms_for_com) == 0:
-                print("⚠️ clay_com_reference=True but no Si atoms found — COM correction disabled")
+                print("Warning: clay_com_reference=True but no Si atoms found — COM correction disabled")
                 _si_atoms_for_com = None
             else:
-                print(f"✓ Clay COM reference: {len(_si_atoms_for_com)} Si atoms will anchor XY grid per frame")
+                print(f"Clay COM reference: {len(_si_atoms_for_com)} Si atoms will anchor XY grid per frame")
 
         # Process each z-slice (only missing ones when using incremental cache)
         for z_idx, z_center in enumerate(z_centers_to_compute):
-            print(f"\n🔍 Processing z-slice {z_idx + 1}/{len(z_centers_to_compute)}: z = {z_center:.2f} Å...")
+            print(f"\nProcessing z-slice {z_idx + 1}/{len(z_centers_to_compute)}: z = {z_center:.2f} Å...")
 
             z_min_slice = z_center - z_slice_width / 2
             z_max_slice = z_center + z_slice_width / 2
@@ -18356,7 +18356,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     
                     # Apply spatial method or projection
                     if xy_projection:
-                        # NEW: Apply XY projection
+                        # Apply XY projection
                         _O_pos_ref = O_pos
                         if clay_com_reference:
                             _O_pos_ref = O_pos.copy()
@@ -18582,7 +18582,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 frame_count += 1
             
-            print(f"  ✓ Analyzed {frame_count} frames")
+            print(f"  Analyzed {frame_count} frames")
             
             # Calculate final grids and apply post-smoothing if requested
             if orientation_metric in ['angle_to_z', 'order_parameter']:
@@ -18616,7 +18616,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     'hydrogen_vdw_radius': hydrogen_vdw_radius
                 }
                 
-                print(f"  📊 Statistics:")
+                print(f"  Statistics:")
                 print(f"    Bins with data: {np.sum(valid_mask)} / {n_x*n_y}")
                 if xy_projection:
                     print(f"    XY Projection: {projection_method}")
@@ -18676,7 +18676,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     'hydrogen_vdw_radius': hydrogen_vdw_radius
                 }
                 
-                print(f"  📊 Statistics:")
+                print(f"  Statistics:")
                 print(f"    Bins with data: {np.sum(valid_mask)} / {n_x*n_y}")
                 if xy_projection:
                     print(f"    XY Projection: {projection_method}")
@@ -18698,7 +18698,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         self.results.water_dipole_xy = results
 
         # Save cache
-        print(f"\n💾 Saving to cache: {cache_filename}")
+        print(f"\nSaving to cache: {cache_filename}")
         try:
             np.savez(cache_filename,
                     parameters={'z_slice_width': z_slice_width,
@@ -18714,19 +18714,19 @@ class ZDirectionalAnalysis(AnalysisBase):
                             'projection_radius': projection_radius,
                             'clay_com_reference': clay_com_reference},
                     results=results)
-            print("✓ Cache saved successfully")
+            print("Cache saved successfully")
         except Exception as e:
-            print(f"⚠ Warning: Could not save cache: {e}")
+            print(f"Warning: Could not save cache: {e}")
         
         print(f"\n{'='*60}")
         print(f"ANALYSIS COMPLETE")
         print(f"{'='*60}")
-        print(f"✓ Water dipole orientation available for {len(results['z_slices'])} z-slices "
+        print(f"Water dipole orientation available for {len(results['z_slices'])} z-slices "
               f"({len(z_centers_to_compute)} newly computed, {len(precomputed_slices)} from cache)")
-        print(f"✓ Grid dimensions: {n_x} × {n_y} bins")
+        print(f"Grid dimensions: {n_x} × {n_y} bins")
         
         if xy_projection:
-            print(f"✓ XY Projection applied: {projection_method}")
+            print(f"XY Projection applied: {projection_method}")
             if projection_method == 'circular':
                 print(f"  → Circular footprint: {projection_radius:.2f} Å radius")
             elif projection_method == 'elliptical':
@@ -18737,9 +18737,9 @@ class ZDirectionalAnalysis(AnalysisBase):
                 print(f"  → Most physically accurate representation")
             print(f"  → Realistic 2D molecular footprint projected onto XY plane")
         else:
-            print(f"✓ Smoothing method: {smoothing_method}")
+            print(f"Smoothing method: {smoothing_method}")
         
-        print(f"✓ Orientation metric: {orientation_metric}")
+        print(f"Orientation metric: {orientation_metric}")
         
         return results
 
@@ -18868,15 +18868,15 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
     #             if params_match:
     #                 self.results.water_spatial_xy = cached_data['results']
-    #                 print(f"✓ Successfully loaded cached water spatial XY distribution")
+    #                 print(f"Successfully loaded cached water spatial XY distribution")
     #                 print(f"  Mode: {cached_data.get('mode', 'unknown')}")
     #                 print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
     #                 return self.results.water_spatial_xy
     #             else:
-    #                 print("⚠ Cache parameters don't match, recalculating...")
+    #                 print("Warning: Cache parameters don't match, recalculating...")
             
     #         except Exception as e:
-    #             print(f"⚠ Failed to load cache: {e}")
+    #             print(f"Warning: Failed to load cache: {e}")
     #             print("Recalculating...")
         
     #     # CALCULATION STARTS HERE
@@ -19142,7 +19142,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     print(f"\n{'='*60}")
     #     print(f"ANALYSIS COMPLETE")
     #     print(f"{'='*60}")
-    #     print(f"✓ Water spatial distribution calculated")
+    #     print(f"Water spatial distribution calculated")
     #     print(f"  Mode: {mode.replace('_', ' ').title()}")
     #     print(f"  Grid size: {xy_grid_size} Å")
     #     print(f"  XY dimensions: {box_x:.1f} × {box_y:.1f} Å")
@@ -19174,11 +19174,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
     #             file_size_mb = os.path.getsize(cache_file) / 1024 / 1024
-    #             print(f"\n✓ Saved to cache: {cache_file}")
+    #             print(f"\nSaved to cache: {cache_file}")
     #             print(f"  Cache size: {file_size_mb:.2f} MB")
             
     #         except Exception as e:
-    #             print(f"⚠ Failed to save cache: {e}")
+    #             print(f"Warning: Failed to save cache: {e}")
         
     #     return results
 
@@ -19192,7 +19192,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                                             use_dipole_orientation=False,
                                             dipole_footprint='ellipse',
                                             ellipse_aspect_ratio=2.0,
-                                            # NEW projection parameters (keep your original parameters unchanged)
+                                            # Projection parameters (keep your original parameters unchanged)
                                             use_xy_projection=False,
                                             projection_method='three_atom',
                                             projection_radius=2.8,
@@ -19274,7 +19274,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         ...     ellipse_aspect_ratio=2.5
         ... )
         
-        # NEW: XY Projection mode (most accurate)
+        # XY Projection mode (most accurate)
         >>> results = z_analysis.calculate_water_spatial_distribution_xy(
         ...     z_slice_centers=[10, -10],
         ...     use_xy_projection=True,
@@ -19348,27 +19348,27 @@ class ZDirectionalAnalysis(AnalysisBase):
                                      if     any(abs(z - cz) < _z_tol for cz in cached_z_arr)]
                         
                         if not missing_z:
-                            print(f"✓ All {len(z_slice_centers)} z-center(s) found in cache — skipping computation")
+                            print(f"All {len(z_slice_centers)} z-center(s) found in cache — skipping computation")
                             print(f"  Mode: {cached_data.get('mode', 'unknown')}")
                             print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                             self.results.water_spatial_xy = cached_results
                             return self.results.water_spatial_xy
                         else:
-                            print(f"✓ Found {len(found_z)} z-center(s) in cache, computing {len(missing_z)} missing")
+                            print(f"Found {len(found_z)} z-center(s) in cache, computing {len(missing_z)} missing")
                             _cache_base_results = cached_data
                             z_slice_centers = missing_z  # Only compute missing z-centers
                     else:
                         # z_slice_centers=None (auto-detect): can't do incremental, return full cache
-                        print(f"✓ Successfully loaded cached water spatial XY distribution")
+                        print(f"Successfully loaded cached water spatial XY distribution")
                         print(f"  Mode: {cached_data.get('mode', 'unknown')}")
                         print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                         self.results.water_spatial_xy = cached_results
                         return self.results.water_spatial_xy
                 else:
-                    print("⚠ Cache parameters don't match, recalculating...")
+                    print("Warning: Cache parameters don't match, recalculating...")
             
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e}")
+                print(f"Warning: Failed to load cache: {e}")
                 print("Recalculating...")
         
         # CALCULATION STARTS HERE (KEEP YOUR EXACT LAYOUT)
@@ -19387,7 +19387,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"Ellipse aspect ratio: {ellipse_aspect_ratio}")
             print(f"Minor axis: {water_vdw_radius} Å")
             print(f"Major axis: {water_vdw_radius * ellipse_aspect_ratio} Å")
-        # NEW projection mode descriptions
+        # Projection mode descriptions
         elif mode == 'projection_circular':
             print(f"Using XY projection: Circular footprint")
             print(f"Projection radius: {projection_radius} Å")
@@ -19458,7 +19458,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 'use_dipole_orientation': use_dipole_orientation,
                 'dipole_footprint': dipole_footprint if use_dipole_orientation else None,
                 'ellipse_aspect_ratio': ellipse_aspect_ratio if mode == 'dipole_ellipse' else None,
-                # NEW projection parameters
+                # Projection parameters
                 'use_xy_projection': use_xy_projection,
                 'projection_method': projection_method if use_xy_projection else None,
                 'projection_radius': projection_radius if use_xy_projection else None,
@@ -19508,7 +19508,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 return dipole / norm
             return None
         
-        # NEW helper function for water atom positions
+        # Helper function for water atom positions
         def get_water_atom_positions(water_resid):
             """Get positions of oxygen and two hydrogens"""
             water_mol = self.waters.select_atoms(f'resid {water_resid}')
@@ -19662,7 +19662,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         
                         results['xy_grids'][z_idx] += contribution * mask
                 
-                # NEW Mode 4: Projection circular
+                # Mode 4: Projection circular
                 elif mode == 'projection_circular':
                     for water_oxy in waters_in_slice:
                         water_pos = water_oxy.position[:2]  # XY position
@@ -19682,7 +19682,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         
                         results['xy_grids'][z_idx] += mask / area
                 
-                # NEW Mode 5: Projection elliptical (dipole-oriented)
+                # Mode 5: Projection elliptical (dipole-oriented)
                 elif mode == 'projection_elliptical':
                     for water_oxy in waters_in_slice:
                         water_pos = water_oxy.position[:2]  # XY position
@@ -19748,7 +19748,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         
                         results['xy_grids'][z_idx] += mask / area
                 
-                # NEW Mode 6: Three-atom projection (most accurate)
+                # Mode 6: Three-atom projection (most accurate)
                 elif mode == 'projection_three_atom':
                     for water_oxy in waters_in_slice:
                         # Get all three atomic positions
@@ -19816,7 +19816,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             results['z_slice_centers'] = np.array([s[0] for s in all_slices])
             results['xy_grids'] = {i: s[1] for i, s in enumerate(all_slices)}
             n_slices = len(all_slices)
-            print(f"✓ Merged {len(cached_z_arr)} cached + {len(results['z_slice_centers']) - len(cached_z_arr)} new z-slices")
+            print(f"Merged {len(cached_z_arr)} cached + {len(results['z_slice_centers']) - len(cached_z_arr)} new z-slices")
         
         # Store results (KEEP YOUR EXACT LOGIC)
         self.results.water_spatial_xy = results
@@ -19825,7 +19825,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         print(f"\n{'='*60}")
         print(f"ANALYSIS COMPLETE")
         print(f"{'='*60}")
-        print(f"✓ Water spatial distribution calculated")
+        print(f"Water spatial distribution calculated")
         print(f"  Mode: {mode.replace('_', ' ').title()}")
         print(f"  Grid size: {xy_grid_size} Å")
         print(f"  XY dimensions: {box_x:.1f} × {box_y:.1f} Å")
@@ -19846,7 +19846,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                         'water_vdw_radius': water_vdw_radius,
                         'ellipse_aspect_ratio': ellipse_aspect_ratio if mode == 'dipole_ellipse' else None,
                         'center_box': self.center_box,
-                        # NEW parameters for cache validation
+                        # Parameters for cache validation
                         'use_xy_projection': use_xy_projection,
                         'projection_method': projection_method if use_xy_projection else None,
                         'projection_radius': projection_radius if use_xy_projection else None,
@@ -19862,11 +19862,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size_mb = os.path.getsize(cache_file) / 1024 / 1024
-                print(f"\n✓ Saved to cache: {cache_file}")
+                print(f"\nSaved to cache: {cache_file}")
                 print(f"  Cache size: {file_size_mb:.2f} MB")
             
             except Exception as e:
-                print(f"⚠ Failed to save cache: {e}")
+                print(f"Warning: Failed to save cache: {e}")
         
         return results
 
@@ -19875,7 +19875,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                                             z_slice_centers=None, z_slice_width=5.0,
                                             xy_grid_size=1.0, step=None, n_frames_sample=3,
                                             use_vdw_radius=False, vdw_radii=None,
-                                            # NEW projection parameters (options 2 and 4)
+                                            # Projection parameters (options 2 and 4)
                                             projection_mode='vdw_radius',
                                             solvation_radii=None,
                                             hydrated_radii=None,
@@ -19999,7 +19999,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                     _missing_ri = [ri for ri in range(len(_req_z)) if ri not in _hit_map]
 
                     if not _missing_ri:
-                        # ✓ Full cache hit — return data keyed to requested order
+                        # Full cache hit — return data keyed to requested order
                         _merged = dict(_cached_res)
                         _merged['z_slice_centers'] = _req_z
                         _merged['xy_grids'] = {}
@@ -20009,7 +20009,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                                 for _ri in range(len(_req_z))
                             }
                         self.results.ion_spatial_xy = _merged
-                        print(f"✓ All {len(_req_z)} requested z-slices found in cache")
+                        print(f"All {len(_req_z)} requested z-slices found in cache")
                         print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
                         print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
                         print(f"  Ion types: {', '.join(cached_data.get('ion_types', []))}")
@@ -20030,10 +20030,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                         _partial_cached   = _cached_res
                         z_slice_centers   = np.array(_miss_z)
                 else:
-                    print("⚠ Cache parameters don't match, recalculating...")
+                    print("Warning: Cache parameters don't match, recalculating...")
             
             except Exception as e:
-                print(f"⚠ Failed to load cache: {e}")
+                print(f"Warning: Failed to load cache: {e}")
                 print("Recalculating...")
         
         else:
@@ -20270,7 +20270,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Store in results
         self.results.ion_spatial_xy = results
         
-        print(f"✓ XY spatial distribution calculated")
+        print(f"XY spatial distribution calculated")
         print(f"  Mode: {projection_mode}")
         if projection_mode != 'point':
             print(f"  Ion radii used:")
@@ -20321,11 +20321,11 @@ class ZDirectionalAnalysis(AnalysisBase):
                     pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
                 file_size_mb = os.path.getsize(cache_file) / 1024 / 1024
-                print(f"\n✓ Saved ion spatial XY distribution to cache: {cache_file}")
+                print(f"\nSaved ion spatial XY distribution to cache: {cache_file}")
                 print(f"  Cache size: {file_size_mb:.2f} MB")
             
             except Exception as e:
-                print(f"⚠ Failed to save cache: {e}")
+                print(f"Warning: Failed to save cache: {e}")
         else:
             print("\nCache saving skipped (save_cache=False)")
         
@@ -20419,17 +20419,17 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
     #             if params_match:
     #                 self.results.ion_spatial_xy = cached_data['results']
-    #                 print(f"✓ Successfully loaded cached ion spatial XY distribution")
+    #                 print(f"Successfully loaded cached ion spatial XY distribution")
     #                 print(f"  Cache created: {cached_data.get('timestamp', 'unknown')}")
     #                 print(f"  Frames analyzed: {cached_data.get('n_frames', 'unknown')}")
     #                 print(f"  Ion types: {', '.join(cached_data.get('ion_types', []))}")
     #                 print(f"  Mode: {'VdW radius' if cached_data.get('use_vdw_radius', False) else 'Point-based'}")
     #                 return self.results.ion_spatial_xy
     #             else:
-    #                 print("⚠ Cache parameters don't match, recalculating...")
+    #                 print("Warning: Cache parameters don't match, recalculating...")
             
     #         except Exception as e:
-    #             print(f"⚠ Failed to load cache: {e}")
+    #             print(f"Warning: Failed to load cache: {e}")
     #             print("Recalculating...")
         
     #     else:
@@ -20596,7 +20596,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #     # Store in results
     #     self.results.ion_spatial_xy = results
         
-    #     print(f"✓ XY spatial distribution calculated")
+    #     print(f"XY spatial distribution calculated")
     #     print(f"  Mode: {'VdW radius-based' if use_vdw_radius else 'Point-based'}")
     #     if use_vdw_radius:
     #         print(f"  Ion radii used:")
@@ -20638,11 +20638,11 @@ class ZDirectionalAnalysis(AnalysisBase):
     #                 pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
                 
     #             file_size_mb = os.path.getsize(cache_file) / 1024 / 1024
-    #             print(f"\n✓ Saved ion spatial XY distribution to cache: {cache_file}")
+    #             print(f"\nSaved ion spatial XY distribution to cache: {cache_file}")
     #             print(f"  Cache size: {file_size_mb:.2f} MB")
             
     #         except Exception as e:
-    #             print(f"⚠ Failed to save cache: {e}")
+    #             print(f"Warning: Failed to save cache: {e}")
     #     else:
     #         print("\nCache saving skipped (save_cache=False)")
         
@@ -20879,7 +20879,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 filename=None  # Use default filename
             )
             
-            print("✓ Plots generated successfully")
+            print("Plots generated successfully")
         
         return pairing_results
 
@@ -21052,7 +21052,7 @@ class ZDirectionalAnalysis(AnalysisBase):
             try:
                 from ZDirectionalPlotter import ZDirectionalPlotter
                 self._plotter = ZDirectionalPlotter(self)
-                print("✓ Plotter created via lazy loading")
+                print("Plotter created via lazy loading")
             except ImportError:
                 print("Error: ZDirectionalPlotter not available. Make sure ZDirectionalPlotter.py is in the same directory.")
                 return None
@@ -21154,7 +21154,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         print("→ Creating comprehensive dashboard...")
         plotter.create_summary_dashboard(save_plots=save_plots)
         
-        print("✓ All plots created!")
+        print("All plots created!")
 
     def plot_quick_summary(self, save_plots=True):
         '''Create a quick summary with most important plots'''
@@ -21177,7 +21177,7 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Always try to create dashboard
         plotter.create_summary_dashboard(save_plots=save_plots)
         
-        print("✓ Quick summary complete!")
+        print("Quick summary complete!")
 
     def plot_advanced_density(self, **kwargs):
         '''Use advanced plotter for density profiles'''

@@ -82,7 +82,7 @@ class ConcentrationComparison:
             
             # Look for pkl files in the folder
             if not os.path.exists(folder):
-                msg = f"  ✗ Folder not found"
+                msg = f"  Folder not found"
                 log_lines.append(msg)
                 all_loaded = False
                 continue
@@ -103,7 +103,7 @@ class ConcentrationComparison:
                     break
             
             if result_file is None:
-                log_lines.append(f"  ✗ No result file found")
+                log_lines.append(f"  No result file found")
                 log_lines.append(f"  Tried files:")
                 for f in possible_files:
                     log_lines.append(f"    - {os.path.basename(f)}")
@@ -116,11 +116,11 @@ class ConcentrationComparison:
                     data = pickle.load(f)
                 
                 self.loaded_data[conc_key] = data
-                log_lines.append(f"  ✓ Successfully loaded: {os.path.basename(result_file)}")
+                log_lines.append(f"  Successfully loaded: {os.path.basename(result_file)}")
                 log_lines.append(f"  Data keys: {', '.join(list(data.keys())[:8])}...")
                 
             except Exception as e:
-                log_lines.append(f"  ✗ Error loading file: {e}")
+                log_lines.append(f"  Error loading file: {e}")
                 all_loaded = False
         
         log_lines.append("")
@@ -229,21 +229,21 @@ class ConcentrationComparison:
                 if ion_type in conc_data['shell_coordination_numbers']:
                     ion_data = conc_data['shell_coordination_numbers'][ion_type]
                     
-                    # FIXED: Check if data has 'shells' key (nested structure)
+                    # Check if data has 'shells' key (nested structure)
                     if isinstance(ion_data, dict) and 'shells' in ion_data:
                         # Structure: {'type': 'cation', 'shells': {'shell_1': {...}, ...}}
                         comparison_data[conc_key] = ion_data['shells']
-                        log_lines.append(f"✓ {conc_key}: Loaded shell coordination data (nested structure)")
+                        log_lines.append(f"{conc_key}: Loaded shell coordination data (nested structure)")
                     elif isinstance(ion_data, dict):
                         # Direct structure: {'shell_1': {...}, 'shell_2': {...}}
                         comparison_data[conc_key] = ion_data
-                        log_lines.append(f"✓ {conc_key}: Loaded shell coordination data (direct structure)")
+                        log_lines.append(f"{conc_key}: Loaded shell coordination data (direct structure)")
                     else:
-                        log_lines.append(f"⚠ {conc_key}: Unexpected data structure: {type(ion_data)}")
+                        log_lines.append(f"Warning: {conc_key}: Unexpected data structure: {type(ion_data)}")
                 else:
-                    log_lines.append(f"⚠ {conc_key}: Ion type '{ion_type}' not found")
+                    log_lines.append(f"Warning: {conc_key}: Ion type '{ion_type}' not found")
             else:
-                log_lines.append(f"⚠ {conc_key}: No shell_coordination_numbers data")
+                log_lines.append(f"Warning: {conc_key}: No shell_coordination_numbers data")
         
         if not comparison_data:
             log_lines.append("")
@@ -449,17 +449,17 @@ class ConcentrationComparison:
                 if ion_type in conc_data['shell_coordination_numbers']:
                     if 'overall' in conc_data['shell_coordination_numbers'][ion_type]:
                         comparison_data[conc_key] = conc_data['shell_coordination_numbers'][ion_type]['overall']
-                        log_lines.append(f"✓ {conc_key}: Loaded overall coordination data")
+                        log_lines.append(f"{conc_key}: Loaded overall coordination data")
                     else:
-                        log_lines.append(f"⚠ {conc_key}: No 'overall' coordination data")
+                        log_lines.append(f"Warning: {conc_key}: No 'overall' coordination data")
                 else:
-                    log_lines.append(f"⚠ {conc_key}: Ion type '{ion_type}' not found")
+                    log_lines.append(f"Warning: {conc_key}: Ion type '{ion_type}' not found")
             elif 'coordination_numbers_overall' in conc_data:
                 if ion_type in conc_data['coordination_numbers_overall']:
                     comparison_data[conc_key] = conc_data['coordination_numbers_overall'][ion_type]
-                    log_lines.append(f"✓ {conc_key}: Loaded coordination data")
+                    log_lines.append(f"{conc_key}: Loaded coordination data")
             else:
-                log_lines.append(f"⚠ {conc_key}: No coordination data")
+                log_lines.append(f"Warning: {conc_key}: No coordination data")
         
         if not comparison_data:
             log_lines.append("")
@@ -615,7 +615,7 @@ class ConcentrationComparison:
             conc_data = self.loaded_data[conc_key]
             
             if 'rdfs' not in conc_data:
-                log_lines.append(f"⚠ {conc_key}: No RDF data found")
+                log_lines.append(f"Warning: {conc_key}: No RDF data found")
                 continue
             
             rdfs = conc_data['rdfs']
@@ -632,7 +632,7 @@ class ConcentrationComparison:
                     break
             
             if rdf_key is None:
-                log_lines.append(f"⚠ {conc_key}: RDF '{ion_type}-{partner}' not found")
+                log_lines.append(f"Warning: {conc_key}: RDF '{ion_type}-{partner}' not found")
                 log_lines.append(f"  Available: {', '.join(list(rdfs.keys()))}")
                 continue
             
@@ -641,14 +641,14 @@ class ConcentrationComparison:
             if shell_boundaries is None:
                 if 'modified_shell_boundaries' in conc_data and ion_type in conc_data['modified_shell_boundaries']:
                     loaded_shell_boundaries[conc_key] = conc_data['modified_shell_boundaries'][ion_type]
-                    log_lines.append(f"✓ {conc_key}: Loaded RDF + MODIFIED shell boundaries")
+                    log_lines.append(f"{conc_key}: Loaded RDF + MODIFIED shell boundaries")
                 elif 'shell_boundaries' in conc_data and ion_type in conc_data['shell_boundaries']:
                     loaded_shell_boundaries[conc_key] = conc_data['shell_boundaries'][ion_type]
-                    log_lines.append(f"✓ {conc_key}: Loaded RDF + original shell boundaries")
+                    log_lines.append(f"{conc_key}: Loaded RDF + original shell boundaries")
                 else:
-                    log_lines.append(f"✓ {conc_key}: Loaded RDF (no shell boundaries)")
+                    log_lines.append(f"{conc_key}: Loaded RDF (no shell boundaries)")
             else:
-                log_lines.append(f"✓ {conc_key}: Loaded RDF")
+                log_lines.append(f"{conc_key}: Loaded RDF")
         
         if not comparison_data:
             log_lines.append("")
@@ -790,7 +790,7 @@ class ConcentrationComparison:
                 ax_inset = ax.inset_axes([left, bottom, width, height])
                 log_lines.append(f"INSET: Position = data coords x=[{xmin}, {xmax}], y=[{ymin}, {ymax}]")
             
-            # FIXED: Add shell shading to inset (inherit from main plot)
+            # Add shell shading to inset (inherit from main plot)
             if shells_to_plot and inset_xlim:
                 inset_xmin, inset_xmax = inset_xlim
                 
@@ -964,10 +964,10 @@ class ConcentrationComparison:
                     'rdf': rdf_data,
                     'cutoffs': cutoffs
                 }
-                log_lines.append(f"✓ {conc_key}: Loaded RDF" + (" + cutoffs" if cutoffs else ""))
+                log_lines.append(f"{conc_key}: Loaded RDF" + (" + cutoffs" if cutoffs else ""))
             else:
                 skipped_concentrations.append(conc_key)
-                log_lines.append(f"⚠ {conc_key}: No RDF data found")
+                log_lines.append(f"Warning: {conc_key}: No RDF data found")
         
         if skipped_concentrations:
             log_lines.append("")
@@ -1057,7 +1057,7 @@ class ConcentrationComparison:
         
         log_lines.append("")
         
-        # FIXED: Add region labels at the top (use the region_labels list we created)
+        # Add region labels at the top (use the region_labels list we created)
         if show_cutoffs and cutoffs_for_shading and region_labels:
             label_y = y_max * 1.05  # Position labels 5% above max RDF value
             
@@ -1181,13 +1181,13 @@ class ConcentrationComparison:
                             comparison_data[conc_key][cn] = cn_data
                             all_cns.add(cn)
                     
-                    log_lines.append(f"✓ {conc_key}: Loaded {len(comparison_data[conc_key])} CNs")
+                    log_lines.append(f"{conc_key}: Loaded {len(comparison_data[conc_key])} CNs")
                     log_lines.append(f"    CNs: {sorted(comparison_data[conc_key].keys())}")
                 else:
-                    log_lines.append(f"⚠ {conc_key}: Ion '{ion_type}' not found")
+                    log_lines.append(f"Warning: {conc_key}: Ion '{ion_type}' not found")
                     skipped_concentrations.append(conc_key)
             else:
-                log_lines.append(f"⚠ {conc_key}: No 'dipole_by_coordination' data")
+                log_lines.append(f"Warning: {conc_key}: No 'dipole_by_coordination' data")
                 skipped_concentrations.append(conc_key)
         
         if skipped_concentrations:
@@ -1393,25 +1393,25 @@ class ConcentrationComparison:
                         cn_dipoles = conc_data['dipole_by_coordination'][ion_type]
                         if coordination_number in cn_dipoles:
                             dipole_data = cn_dipoles[coordination_number]
-                            log_lines.append(f"✓ {conc_key}: Loaded CN-specific dipole data (CN={coordination_number})")
+                            log_lines.append(f"{conc_key}: Loaded CN-specific dipole data (CN={coordination_number})")
                             log_lines.append(f"    Mean: {dipole_data.get('mean', 'N/A'):.2f}°, N samples: {dipole_data.get('n_samples', 'N/A')}")
                         else:
-                            log_lines.append(f"⚠ {conc_key}: CN={coordination_number} not found")
+                            log_lines.append(f"Warning: {conc_key}: CN={coordination_number} not found")
                             log_lines.append(f"    Available CNs: {list(cn_dipoles.keys())}")
                     else:
-                        log_lines.append(f"⚠ {conc_key}: Ion '{ion_type}' not found in dipole_by_coordination")
+                        log_lines.append(f"Warning: {conc_key}: Ion '{ion_type}' not found in dipole_by_coordination")
                         log_lines.append(f"    Available ions: {list(conc_data['dipole_by_coordination'].keys())}")
                 else:
-                    log_lines.append(f"⚠ {conc_key}: No 'dipole_by_coordination' data")
+                    log_lines.append(f"Warning: {conc_key}: No 'dipole_by_coordination' data")
             else:
                 # Look for overall dipole distribution (all CNs combined)
                 if 'water_dipole_distributions' in conc_data:
                     if ion_type in conc_data['water_dipole_distributions']:
                         dipole_data = conc_data['water_dipole_distributions'][ion_type]
-                        log_lines.append(f"✓ {conc_key}: Loaded OVERALL dipole data (all CNs)")
+                        log_lines.append(f"{conc_key}: Loaded OVERALL dipole data (all CNs)")
                         log_lines.append(f"    Mean: {dipole_data.get('mean', 'N/A'):.2f}°, N samples: {dipole_data.get('n_samples', 'N/A')}")
                     else:
-                        log_lines.append(f"⚠ {conc_key}: Ion '{ion_type}' not found in water_dipole_distributions")
+                        log_lines.append(f"Warning: {conc_key}: Ion '{ion_type}' not found in water_dipole_distributions")
                         log_lines.append(f"    Available ions: {list(conc_data['water_dipole_distributions'].keys())}")
                 else:
                     # Fallback: Try to aggregate from dipole_by_coordination if overall not available
@@ -1437,12 +1437,12 @@ class ConcentrationComparison:
                                 'median': np.median(all_angles),
                                 'n_samples': len(all_angles)
                             }
-                            log_lines.append(f"✓ {conc_key}: Aggregated overall dipole data from all CNs")
+                            log_lines.append(f"{conc_key}: Aggregated overall dipole data from all CNs")
                             log_lines.append(f"    Mean: {dipole_data['mean']:.2f}°, N samples: {dipole_data['n_samples']}")
                         else:
-                            log_lines.append(f"⚠ {conc_key}: No dipole data available")
+                            log_lines.append(f"Warning: {conc_key}: No dipole data available")
                     else:
-                        log_lines.append(f"⚠ {conc_key}: No 'water_dipole_distributions' or 'dipole_by_coordination' data")
+                        log_lines.append(f"Warning: {conc_key}: No 'water_dipole_distributions' or 'dipole_by_coordination' data")
             
             if dipole_data is not None:
                 comparison_data[conc_key] = dipole_data
@@ -1490,7 +1490,7 @@ class ConcentrationComparison:
         
         log_lines.append("")
         
-        # UPDATED: Use viridis colormap for concentrations
+        # Use viridis colormap for concentrations
         log_lines.append("Color scheme: Viridis colormap (darker colors, matching EquilibriumAnalysisOptimized)")
         log_lines.append("")
         
@@ -1514,7 +1514,7 @@ class ConcentrationComparison:
                 # Remove NaN values
                 angles = angles[~np.isnan(angles)]
                 
-                # UPDATED: Use alpha parameter for transparency
+                # Use alpha parameter for transparency
                 ax1.hist(angles, bins=bins, alpha=alpha, label=label, 
                         color=color, edgecolor='black', linewidth=0.5, density=True)
         
@@ -1646,7 +1646,7 @@ class ConcentrationComparison:
                 if data_key in conc_data:
                     if isinstance(conc_data[data_key], dict) and ion_key in conc_data[data_key]:
                         polyhedron_data = conc_data[data_key][ion_key]
-                        log_lines.append(f"✓ {conc_key}: Found polyhedron data in '{data_key}'")
+                        log_lines.append(f"{conc_key}: Found polyhedron data in '{data_key}'")
                         break
             
             # If still not found, check if data is stored directly (not nested)
@@ -1654,7 +1654,7 @@ class ConcentrationComparison:
                 for key in conc_data.keys():
                     if 'polyhedron' in key.lower() and ion_type in str(key):
                         polyhedron_data = conc_data[key]
-                        log_lines.append(f"✓ {conc_key}: Found polyhedron data in '{key}'")
+                        log_lines.append(f"{conc_key}: Found polyhedron data in '{key}'")
                         break
             
             if polyhedron_data is not None:
@@ -1674,14 +1674,14 @@ class ConcentrationComparison:
                         elif 'mean' in polyhedron_data:
                             log_lines.append(f"    Mean volume: {polyhedron_data['mean']:.3f} Ų")
                     else:
-                        log_lines.append(f"⚠ {conc_key}: Polyhedron data missing 'volumes' or 'mean'")
+                        log_lines.append(f"Warning: {conc_key}: Polyhedron data missing 'volumes' or 'mean'")
                         log_lines.append(f"    Available keys: {list(polyhedron_data.keys())}")
                         skipped_concentrations.append(conc_key)
                 else:
-                    log_lines.append(f"⚠ {conc_key}: Polyhedron data is not a dict: {type(polyhedron_data)}")
+                    log_lines.append(f"Warning: {conc_key}: Polyhedron data is not a dict: {type(polyhedron_data)}")
                     skipped_concentrations.append(conc_key)
             else:
-                log_lines.append(f"⚠ {conc_key}: No polyhedron data found")
+                log_lines.append(f"Warning: {conc_key}: No polyhedron data found")
                 skipped_concentrations.append(conc_key)
         
         if skipped_concentrations:
@@ -1974,21 +1974,21 @@ class ConcentrationComparison:
                             
                             if found_any:
                                 if multi_shell:
-                                    log_lines.append(f"✓ {conc_key}: Loaded {len(comparison_data[conc_key])} shells")
+                                    log_lines.append(f"{conc_key}: Loaded {len(comparison_data[conc_key])} shells")
                                 else:
-                                    log_lines.append(f"✓ {conc_key}: Loaded {shells_to_analyze[0]}")
+                                    log_lines.append(f"{conc_key}: Loaded {shells_to_analyze[0]}")
                             else:
                                 skipped_concentrations.append(conc_key)
-                                log_lines.append(f"⚠ {conc_key}: No data for requested shells")
+                                log_lines.append(f"Warning: {conc_key}: No data for requested shells")
                         else:
                             skipped_concentrations.append(conc_key)
-                            log_lines.append(f"⚠ {conc_key}: No 'shells' key")
+                            log_lines.append(f"Warning: {conc_key}: No 'shells' key")
                     else:
                         skipped_concentrations.append(conc_key)
-                        log_lines.append(f"⚠ {conc_key}: Ion '{ion_type}' not found")
+                        log_lines.append(f"Warning: {conc_key}: Ion '{ion_type}' not found")
                 else:
                     skipped_concentrations.append(conc_key)
-                    log_lines.append(f"⚠ {conc_key}: No 'water_residence_times'")
+                    log_lines.append(f"Warning: {conc_key}: No 'water_residence_times'")
             
             elif residence_type == 'ion_pairing':
                 # Ion pairing logic (unchanged)
@@ -2004,12 +2004,12 @@ class ConcentrationComparison:
                         if isinstance(conc_data[data_key], dict) and ion_key in conc_data[data_key]:
                             residence_data = conc_data[data_key][ion_key]
                             comparison_data[conc_key] = residence_data
-                            log_lines.append(f"✓ {conc_key}: Found ion pairing data in '{data_key}'")
+                            log_lines.append(f"{conc_key}: Found ion pairing data in '{data_key}'")
                             break
                 
                 if residence_data is None:
                     skipped_concentrations.append(conc_key)
-                    log_lines.append(f"⚠ {conc_key}: No ion pairing data found")
+                    log_lines.append(f"Warning: {conc_key}: No ion pairing data found")
         
         if skipped_concentrations:
             log_lines.append("")
@@ -2140,7 +2140,7 @@ class ConcentrationComparison:
             ax1.tick_params(axis='both', labelsize=tick_fontsize)
             ax1.grid(True, alpha=0.3, linestyle='--', linewidth=0.5)
             
-            # CRITICAL: Store original axis limits BEFORE creating inset
+            # Store original axis limits BEFORE creating inset
             original_xlim = ax1.get_xlim()
             original_ylim = ax1.get_ylim()
             
@@ -2203,7 +2203,7 @@ class ConcentrationComparison:
                 
                 log_lines.append(f"DEBUG: Limits after inset creation: xlim={ax1.get_xlim()}, ylim={ax1.get_ylim()}")
                 
-                # CRITICAL FIX: Force restore original limits AFTER all inset setup
+                # Force restore original limits AFTER all inset setup
                 ax1.set_xlim(original_xlim)
                 ax1.set_ylim(original_ylim)
                 
@@ -2372,7 +2372,7 @@ class ConcentrationComparison:
         temp_filename = f'_temp_residence_inset_{ion_type}_{shell}.png'
         plt.savefig(temp_filename, dpi=150, bbox_inches='tight')
         
-        print(f"\n✓ Plot saved: {temp_filename}")
+        print(f"\nPlot saved: {temp_filename}")
         
         # Display the image using IPython BEFORE closing figure
         try:
@@ -2381,9 +2381,9 @@ class ConcentrationComparison:
             print("PLOT:")
             print("="*80)
             display(Image(filename=temp_filename))
-            print("\n✓ Plot displayed above")
+            print("\nPlot displayed above")
         except Exception as e:
-            print(f"\n⚠ Could not display inline (error: {e})")
+            print(f"\nWarning: Could not display inline (error: {e})")
             print(f"   Please open the file manually: {temp_filename}")
         
         # NOW close the figure (AFTER displaying)
@@ -2449,7 +2449,7 @@ class ConcentrationComparison:
             except Exception as e:
                 print(f"ERROR: {e}")
         
-        print(f"\n✓ Zoom region: X=[{xmin:.1f}, {xmax:.1f}], Y=[{ymin:.5f}, {ymax:.5f}]")
+        print(f"\nZoom region: X=[{xmin:.1f}, {xmax:.1f}], Y=[{ymin:.5f}, {ymax:.5f}]")
         print("")
         
         # Get inset position
@@ -2489,7 +2489,7 @@ class ConcentrationComparison:
         
         print("")
         print("="*80)
-        print("✓ INSET PARAMETERS COMPLETE")
+        print("INSET PARAMETERS COMPLETE")
         print("="*80)
         print("Copy and paste this code:")
         print("")
@@ -3000,7 +3000,7 @@ class ConcentrationComparison:
                     if isinstance(value, dict):
                         if ion_type in value:
                             found_any = True
-                            print(f"  ✓ Found in '{key}':")
+                            print(f"  Found in '{key}':")
                             ion_data = value[ion_type]
                             
                             if isinstance(ion_data, dict):
@@ -3028,51 +3028,51 @@ class ConcentrationComparison:
                                     print(f"    Shape: {ion_data.shape}")
                 
                 if not found_any:
-                    print(f"  ✗ '{ion_type}' not found in any top-level dict keys")
+                    print(f"  '{ion_type}' not found in any top-level dict keys")
             
             # Look for polyhedron-related keys
             print(f"\nPolyhedron-related keys:")
             polyhedron_keys = [k for k in conc_data.keys() if 'polyhedron' in k.lower() or 'polyhedra' in k.lower()]
             if polyhedron_keys:
                 for key in polyhedron_keys:
-                    print(f"  ✓ '{key}': {type(conc_data[key]).__name__}")
+                    print(f"  '{key}': {type(conc_data[key]).__name__}")
                     if isinstance(conc_data[key], dict):
                         print(f"    Keys: {list(conc_data[key].keys())}")
             else:
-                print(f"  ✗ No polyhedron-related keys found")
+                print(f"  No polyhedron-related keys found")
             
             # Look for dipole-related keys
             print(f"\nDipole-related keys:")
             dipole_keys = [k for k in conc_data.keys() if 'dipole' in k.lower()]
             if dipole_keys:
                 for key in dipole_keys:
-                    print(f"  ✓ '{key}': {type(conc_data[key]).__name__}")
+                    print(f"  '{key}': {type(conc_data[key]).__name__}")
                     if isinstance(conc_data[key], dict):
                         print(f"    Keys: {list(conc_data[key].keys())}")
             else:
-                print(f"  ✗ No dipole-related keys found")
+                print(f"  No dipole-related keys found")
             
             # Look for coordination-related keys
             print(f"\nCoordination-related keys:")
             coord_keys = [k for k in conc_data.keys() if 'coordination' in k.lower() or 'shell' in k.lower()]
             if coord_keys:
                 for key in coord_keys:
-                    print(f"  ✓ '{key}': {type(conc_data[key]).__name__}")
+                    print(f"  '{key}': {type(conc_data[key]).__name__}")
                     if isinstance(conc_data[key], dict):
                         print(f"    Keys: {list(conc_data[key].keys())[:5]}")
             else:
-                print(f"  ✗ No coordination-related keys found")
+                print(f"  No coordination-related keys found")
             
             # Look for ion pairing related keys
             print(f"\nIon pairing-related keys:")
             pairing_keys = [k for k in conc_data.keys() if 'pair' in k.lower() or 'ion' in k.lower()]
             if pairing_keys:
                 for key in pairing_keys:
-                    print(f"  ✓ '{key}': {type(conc_data[key]).__name__}")
+                    print(f"  '{key}': {type(conc_data[key]).__name__}")
                     if isinstance(conc_data[key], dict):
                         print(f"    Keys: {list(conc_data[key].keys())[:5]}")
             else:
-                print(f"  ✗ No ion pairing-related keys found")
+                print(f"  No ion pairing-related keys found")
         
         print("\n" + "="*80)
         print("DEBUG COMPLETE")
@@ -3199,7 +3199,7 @@ class ConcentrationComparison:
                                     
                                     if samples:
                                         data_by_concentration[conc_key] = np.array(samples)
-                                        log_lines.append(f"✓ {conc_key}: Created {len(samples)} samples from probability distribution")
+                                        log_lines.append(f"{conc_key}: Created {len(samples)} samples from probability distribution")
                                         log_lines.append(f"    CN range: {min(samples)} - {max(samples)}, Mean: {np.mean(samples):.2f}")
                                         found_data = True
                 
@@ -3215,7 +3215,7 @@ class ConcentrationComparison:
                             all_values = []
                             for shell_name, shell_info in shells_data.items():
                                 if isinstance(shell_info, dict):
-                                    # FIXED: Key is 'coordination_numbers', not 'values'
+                                    # Key is 'coordination_numbers', not 'values'
                                     if 'coordination_numbers' in shell_info:
                                         cn_array = shell_info['coordination_numbers']
                                         if isinstance(cn_array, np.ndarray):
@@ -3226,7 +3226,7 @@ class ConcentrationComparison:
                             
                             if all_values:
                                 data_by_concentration[conc_key] = np.array(all_values)
-                                log_lines.append(f"✓ {conc_key}: {len(all_values)} samples from shell coordination_numbers")
+                                log_lines.append(f"{conc_key}: {len(all_values)} samples from shell coordination_numbers")
                                 found_data = True
                 
                 # Method 3: Try coordination_numbers_overall
@@ -3242,12 +3242,12 @@ class ConcentrationComparison:
                                         values = np.array(values).flatten()
                                         values = values[~np.isnan(values)]
                                         data_by_concentration[conc_key] = values
-                                        log_lines.append(f"✓ {conc_key}: {len(values)} samples from coordination_numbers_overall['{key}']")
+                                        log_lines.append(f"{conc_key}: {len(values)} samples from coordination_numbers_overall['{key}']")
                                         found_data = True
                                         break
                 
                 if not found_data:
-                    log_lines.append(f"⚠ {conc_key}: No coordination number data found")
+                    log_lines.append(f"Warning: {conc_key}: No coordination number data found")
         
         elif property_type == 'dipole_angle':
             for conc_key in concs_to_use:
@@ -3262,7 +3262,7 @@ class ConcentrationComparison:
                                 angles = angles.flatten()
                                 angles = angles[~np.isnan(angles)]
                                 data_by_concentration[conc_key] = angles
-                                log_lines.append(f"✓ {conc_key}: {len(angles)} samples")
+                                log_lines.append(f"{conc_key}: {len(angles)} samples")
         
         elif property_type == 'residence_time':
             for conc_key in concs_to_use:
@@ -3277,7 +3277,7 @@ class ConcentrationComparison:
                                 times = np.array(shell_data['residence_times'])
                                 times = times[~np.isnan(times)]
                                 data_by_concentration[conc_key] = times
-                                log_lines.append(f"✓ {conc_key}: {len(times)} samples")
+                                log_lines.append(f"{conc_key}: {len(times)} samples")
         
         elif property_type == 'polyhedron_volume':
             for conc_key in concs_to_use:
@@ -3291,7 +3291,7 @@ class ConcentrationComparison:
                             volumes = volumes.flatten() if volumes.ndim > 1 else volumes
                             volumes = volumes[~np.isnan(volumes)]
                             data_by_concentration[conc_key] = volumes
-                            log_lines.append(f"✓ {conc_key}: {len(volumes)} samples")
+                            log_lines.append(f"{conc_key}: {len(volumes)} samples")
         
         if not data_by_concentration:
             log_lines.append("")
@@ -3555,10 +3555,10 @@ class ConcentrationComparison:
             
             alpha = 0.05
             if results['p_value'] < alpha:
-                print(f"✓ SIGNIFICANT (p < {alpha})")
+                print(f"SIGNIFICANT (p < {alpha})")
                 print("   → There IS a statistically significant difference")
             else:
-                print(f"✗ NOT SIGNIFICANT (p >= {alpha})")
+                print(f"NOT SIGNIFICANT (p >= {alpha})")
                 print("   → There is NO statistically significant difference")
         
         if 'effect_size' in results:
@@ -3650,7 +3650,7 @@ class ConcentrationComparison:
         data_by_concentration = {}
 
         if property_type == 'coordination_number':
-            for conc_key in sorted(self.loaded_data.keys()):  # FIXED: use loaded_data.keys()
+            for conc_key in sorted(self.loaded_data.keys()):  # Use loaded_data.keys()
                 conc_data = self.loaded_data[conc_key]
                 
                 found_data = False
@@ -3796,7 +3796,7 @@ class ConcentrationComparison:
         
         for comp in pairwise_results['comparisons']:
             pair_str = f"{comp['pair'][0]} vs {comp['pair'][1]}"
-            sig_str = "✓" if comp['significant'] else "✗"
+            sig_str = "yes" if comp['significant'] else "no"
             print(f"{pair_str:<30} {comp['mean1']:<12.3f} {comp['mean2']:<12.3f} "
                 f"{comp['p_value']:<12.4e} {sig_str:<8}")
         

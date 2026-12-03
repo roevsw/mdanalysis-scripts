@@ -263,7 +263,7 @@ plotter.plot_preferential_binding_sites(
     dpi=300
 )
 
-print("\n✅ Analysis complete!")
+print("\nAnalysis complete!")
 ```
 
 ---
@@ -330,7 +330,7 @@ The method uses **graph-based ring detection**:
 
 **Typical output:**
 ```
-📍 Detecting Si hexagonal ring cavities...
+Detecting Si hexagonal ring cavities...
    Si-Si threshold: 4.5 Å
    Z-slices: 3
    z =  -29.5 Å: Found 12 hexagonal ring cavities

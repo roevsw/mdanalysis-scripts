@@ -557,6 +557,6 @@ class FreeEnergyPlotterXLSX:
         if save_fig:
             fig.savefig(save_path, dpi=dpi, bbox_inches=bbox_inches,
                         transparent=transparent_bg)
-            print(f"✓ Saved: {save_path}")
+            print(f"Saved: {save_path}")
 
         return fig

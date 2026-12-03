@@ -332,7 +332,7 @@ class ClayOrganicIonWaterAnalysis:
                     self._atomgroup_to_name[id(atoms)] = subgroup_name
                     
                     self.custom_selections[group_name][subgroup_name] = atoms
-                    print(f"✓ Defined {group_name}.{subgroup_name}: {len(atoms)} atoms")
+                    print(f"Defined {group_name}.{subgroup_name}: {len(atoms)} atoms")
                     
                     # Special handling for clay/MMT surface
                     if group_name == 'MMT_surface' and len(self.clay) == 0:
@@ -344,9 +344,9 @@ class ClayOrganicIonWaterAnalysis:
                         print(f"  → Updated clay selection: {len(self.clay)} atoms")
                         
                 except Exception as e:
-                    print(f"✗ Warning: Could not define {group_name}.{subgroup_name}: {e}")
+                    print(f"Warning: Could not define {group_name}.{subgroup_name}: {e}")
         
-        print(f"\n✓ Selection definitions complete")
+        print(f"\nSelection definitions complete")
         print(f"  Groups defined: {list(self.custom_selections.keys())}")
     
     def get_selection(self, path):
@@ -663,7 +663,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # If lists provided, calculate multiple RDFs and return dictionary
         if is_group1_list or is_group2_list:
-            print("🔄 Batch RDF calculation mode activated")
+            print("Batch RDF calculation mode activated")
             
             # Convert single strings to lists for uniform handling
             group1_list = group1_sel if is_group1_list else [group1_sel]
@@ -737,20 +737,20 @@ class ClayOrganicIonWaterAnalysis:
                 actual_njobs = min(njobs, total_all_rdfs, available_cpus) if njobs > 1 else 1
                 
                 if len(per_atom_tasks) > 0:
-                    print(f"⚡ Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
+                    print(f"Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
                     print(f"   ({len(grouped_tasks)} grouped + {len(per_atom_tasks)} per-atom)")
                     if actual_njobs < njobs:
                         if actual_njobs == available_cpus:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
                         else:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
                 else:
-                    print(f"⚡ Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
+                    print(f"Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
                     if actual_njobs < njobs:
                         if actual_njobs == available_cpus:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
                         else:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
                 
                 # Submit tasks to ProcessPoolExecutor
                 try:
@@ -791,16 +791,16 @@ class ClayOrganicIonWaterAnalysis:
                             
                             completed += 1
                             task_type = "per-atom" if task['is_per_atom'] else "grouped"
-                            print(f"✓ [{completed}/{total_all_rdfs}] {label} ({task_type})")
+                            print(f"[{completed}/{total_all_rdfs}] {label} ({task_type})")
                 
                 except Exception as e:
-                    print(f"⚠️ Parallel execution failed: {e}")
+                    print(f"Warning: Parallel execution failed: {e}")
                     print("  Falling back to sequential execution...")
                     actual_njobs = 1  # Fall back to sequential
             
             # Sequential execution (fallback or njobs=1)
             if actual_njobs == 1:
-                print(f"📋 Sequential mode: Processing {total_rdfs} RDFs")
+                print(f"Sequential mode: Processing {total_rdfs} RDFs")
                 current_rdf = 0
                 
                 for g1_sel in group1_list:
@@ -843,7 +843,7 @@ class ClayOrganicIonWaterAnalysis:
                         # Check if it has 3+ unique atom types (multi-atom functional group)
                         unique_atom_names = set(g2_group.names)
                         if len(unique_atom_names) >= 3:
-                            print(f"  📊 Calculating per-atom RDFs for {g2_label} ({len(unique_atom_names)} atom types)")
+                            print(f"  Calculating per-atom RDFs for {g2_label} ({len(unique_atom_names)} atom types)")
                             
                             # Calculate RDF for each unique atom type
                             for atom_name in sorted(unique_atom_names):
@@ -876,7 +876,7 @@ class ClayOrganicIonWaterAnalysis:
                                     atom_rdf._parent_group = g2_label
                                 results_dict[atom_label] = atom_rdf
             
-            print(f"\n✅ Batch RDF calculation complete! Generated {len(results_dict)} RDFs")
+            print(f"\nBatch RDF calculation complete! Generated {len(results_dict)} RDFs")
             print(f"   Labels: {list(results_dict.keys())}")
             return results_dict
         
@@ -906,7 +906,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing RDF cache: {cache_file}")
+            print(f"Found existing RDF cache: {cache_file}")
             try:
                 print("   Loading cached RDF results...")
                 cached_data = np.load(cache_file, allow_pickle=True)
@@ -926,34 +926,34 @@ class ClayOrganicIonWaterAnalysis:
                     edges=cached_data['edges']
                 )
                 
-                print(f"   ✅ Loaded cached RDF successfully!")
+                print(f"   Loaded cached RDF successfully!")
                 print(f"   RDF range: {results.bins[0]:.2f} - {results.bins[-1]:.2f} Å")
                 return results
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to load cache: {e}")
+                print(f"   Warning: Failed to load cache: {e}")
                 print(f"   Recalculating RDF...")
         
         # Perform RDF calculation
         if len(group1) == 0 or len(group2) == 0:
             raise ValueError("One or both atom groups are empty")
         
-        print(f"  🔍 Starting RDF calculation: {len(group1)} × {len(group2)} atoms")
+        print(f"  Starting RDF calculation: {len(group1)} × {len(group2)} atoms")
         nbins = int((range[1] - range[0]) / bin_width)
-        print(f"  📊 Using {nbins} bins, method: {center_method}")
+        print(f"  Using {nbins} bins, method: {center_method}")
         
         # Use different calculation methods based on center_method
         if center_method in ['COM', 'COG']:
             # Use center-based RDF calculation
-            print(f"  ⚙️ Using custom center-based RDF calculation")
+            print(f"  Using custom center-based RDF calculation")
             results = self._rdf_with_centers(group1, group2, nbins, range, step, 
                                             njobs, center_method, normalize)
         else:
             # Use standard InterRDF calculation
-            print(f"  ⚙️ Initializing MDAnalysis InterRDF...")
+            print(f"  Initializing MDAnalysis InterRDF...")
             rdf_analysis = InterRDF(group1, group2, nbins=nbins, range=range, 
                           norm='rdf' if normalize else 'none', verbose=True)
-            print(f"  ▶️ Running InterRDF.run(step={step}, njobs={njobs})...")
+            print(f"  ▶Running InterRDF.run(step={step}, njobs={njobs})...")
             
             # Run with multiprocessing support and fallback
             # Note: InterRDF does not support parallel processing in any MDAnalysis version
@@ -964,15 +964,15 @@ class ClayOrganicIonWaterAnalysis:
                 try:
                     rdf_analysis.run(step=step, njobs=njobs)
                 except Exception as e:
-                    print(f"  ⚠️ Multiprocessing not supported by InterRDF - using single thread")
+                    print(f"  Warning: Multiprocessing not supported by InterRDF - using single thread")
                     rdf_analysis.run(step=step)
             
-            print(f"  ✅ InterRDF calculation complete!")
+            print(f"  InterRDF calculation complete!")
             results = rdf_analysis.results
         
         # Save to cache if requested
         if save_cache:
-            print(f"\n💾 Saving RDF to cache: {cache_file}")
+            print(f"\nSaving RDF to cache: {cache_file}")
             try:
                 np.savez(cache_file,
                         bins=results.bins,
@@ -985,10 +985,10 @@ class ClayOrganicIonWaterAnalysis:
                         step=step,
                         center_method=center_method,
                         normalize=normalize)
-                print(f"   ✅ Cache saved successfully!")
-                print(f"   📁 File: {cache_file}")
+                print(f"   Cache saved successfully!")
+                print(f"   File: {cache_file}")
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
+                print(f"   Warning: Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
         return results
@@ -1063,7 +1063,7 @@ class ClayOrganicIonWaterAnalysis:
         
         results = RDFResults(bin_centers, rdf, rdf_hist, bins)
         
-        print(f"✓ Complete! Processed {n_frames} frames")
+        print(f"Complete! Processed {n_frames} frames")
         print(f"  First peak: {bin_centers[np.argmax(rdf[:50])]:.2f} Å (g(r)={np.max(rdf[:50]):.3f})")
         
         return results
@@ -1262,7 +1262,7 @@ class ClayOrganicIonWaterAnalysis:
         # Load existing ion cache if available
         ion_cached = False
         if save_cache and not force_rerun and ion_cache_file and os.path.exists(ion_cache_file):
-            print(f"\n📂 Found existing ion cache: {ion_cache_file}")
+            print(f"\nFound existing ion cache: {ion_cache_file}")
             try:
                 print("   Loading cached ion results...")
                 cached_data = np.load(ion_cache_file, allow_pickle=True)
@@ -1270,16 +1270,16 @@ class ClayOrganicIonWaterAnalysis:
                 results['ions'] = cached_results.get('ions', {})
                 if 'metadata' in cached_results:
                     results['metadata']['n_frames'] = cached_results['metadata'].get('n_frames', 0)
-                print(f"   ✅ Loaded {len(results['ions'])} ion types from cache")
+                print(f"   Loaded {len(results['ions'])} ion types from cache")
                 ion_cached = True
             except Exception as e:
-                print(f"   ⚠️ Failed to load ion cache: {e}")
+                print(f"   Warning: Failed to load ion cache: {e}")
                 results['ions'] = {}
         
         # Load existing organic cache if available
         org_cached = False
         if save_cache and not force_rerun and org_cache_file and os.path.exists(org_cache_file):
-            print(f"\n📂 Found existing organic cache: {org_cache_file}")
+            print(f"\nFound existing organic cache: {org_cache_file}")
             try:
                 print("   Loading cached organic results...")
                 cached_data = np.load(org_cache_file, allow_pickle=True)
@@ -1287,45 +1287,45 @@ class ClayOrganicIonWaterAnalysis:
                 results['organics'] = cached_results.get('organics', {})
                 if 'metadata' in cached_results and results['metadata']['n_frames'] == 0:
                     results['metadata']['n_frames'] = cached_results['metadata'].get('n_frames', 0)
-                print(f"   ✅ Loaded {len(results['organics'])} organic parts from cache")
+                print(f"   Loaded {len(results['organics'])} organic parts from cache")
                 org_cached = True
             except Exception as e:
-                print(f"   ⚠️ Failed to load organic cache: {e}")
+                print(f"   Warning: Failed to load organic cache: {e}")
                 results['organics'] = {}
         
         # If both are cached, return merged results
         if ion_cached and org_cached:
-            print(f"\n✅ Both ions and organics loaded from cache - returning merged results")
+            print(f"\nBoth ions and organics loaded from cache - returning merged results")
             self.results['competitive_adsorption'] = results
             return results
         
         # If ions are cached and no organics requested, return ion results
         if ion_cached and not organic_parts:
-            print(f"\n✅ Ion data loaded from cache, no organics requested - returning results")
+            print(f"\nIon data loaded from cache, no organics requested - returning results")
             self.results['competitive_adsorption'] = results
             return results
         
         # If organics are cached and no ions requested, return organic results
         if org_cached and not ion_types:
-            print(f"\n✅ Organic data loaded from cache, no ions requested - returning results")
+            print(f"\nOrganic data loaded from cache, no ions requested - returning results")
             self.results['competitive_adsorption'] = results
             return results
         
         # If only analyzing ions and they're cached, just need organics
         if ion_types and ion_cached and organic_parts:
-            print(f"\n🔄 Ion data loaded from cache, will calculate organics only")
+            print(f"\nIon data loaded from cache, will calculate organics only")
             ion_types = []  # Skip ion calculation
         
         # If only analyzing organics and they're cached, just need ions
         if organic_parts and org_cached and ion_types:
-            print(f"\n🔄 Organic data loaded from cache, will calculate ions only")
+            print(f"\nOrganic data loaded from cache, will calculate ions only")
             organic_parts = {}  # Skip organic calculation
         
         # Initialize storage for each ion type (ion -> target -> range)
         # Only initialize as lists if we need to calculate (not if already cached as dicts)
         for ion_name in ion_types:
             if ion_name not in self.ions:
-                print(f"  ⚠️ Warning: Ion '{ion_name}' not found in self.ions")
+                print(f"  Warning: Ion '{ion_name}' not found in self.ions")
                 continue
             if ion_name not in results['ions']:
                 # New ion - create structure
@@ -1387,7 +1387,7 @@ class ClayOrganicIonWaterAnalysis:
         need_calculation = bool(ion_types) or bool(organic_parts)
         
         if not need_calculation:
-            print(f"\n✅ All requested data loaded from cache - no calculation needed")
+            print(f"\nAll requested data loaded from cache - no calculation needed")
             self.results['competitive_adsorption'] = results
             return results
         
@@ -1492,29 +1492,29 @@ class ClayOrganicIonWaterAnalysis:
         if save_cache:
             # Save ion cache if we have ion data
             if ion_cache_file and results['ions']:
-                print(f"\n💾 Saving ion results to cache: {ion_cache_file}")
+                print(f"\nSaving ion results to cache: {ion_cache_file}")
                 try:
                     ion_results = {
                         'ions': results['ions'],
                         'metadata': results['metadata']
                     }
                     np.savez(ion_cache_file, results=ion_results)
-                    print(f"   ✅ Ion cache saved successfully!")
+                    print(f"   Ion cache saved successfully!")
                 except Exception as e:
-                    print(f"   ⚠️ Failed to save ion cache: {e}")
+                    print(f"   Warning: Failed to save ion cache: {e}")
             
             # Save organic cache if we have organic data
             if org_cache_file and results['organics']:
-                print(f"\n💾 Saving organic results to cache: {org_cache_file}")
+                print(f"\nSaving organic results to cache: {org_cache_file}")
                 try:
                     org_results = {
                         'organics': results['organics'],
                         'metadata': results['metadata']
                     }
                     np.savez(org_cache_file, results=org_results)
-                    print(f"   ✅ Organic cache saved successfully!")
+                    print(f"   Organic cache saved successfully!")
                 except Exception as e:
-                    print(f"   ⚠️ Failed to save organic cache: {e}")
+                    print(f"   Warning: Failed to save organic cache: {e}")
         
         # Print summary
         print("\n" + "="*80)
@@ -1523,7 +1523,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Print IONS table
         if results['ions']:
-            print("\n📊 IONS:")
+            print("\nIONS:")
             # Collect all data for table
             ion_data = []
             for ion_name in sorted(results['ions'].keys()):
@@ -1554,7 +1554,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Print ORGANICS table
         if results['organics']:
-            print("\n📊 ORGANICS:")
+            print("\nORGANICS:")
             # Collect all data for table
             org_data = []
             for org_name in sorted(results['organics'].keys()):

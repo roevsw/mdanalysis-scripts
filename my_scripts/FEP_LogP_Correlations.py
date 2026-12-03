@@ -323,7 +323,7 @@ class LogP_CorrelationPlotter:
             print('plot_adsorption_vs_logP — data used in plot')
             print(f'  abs_energies={abs_energies}', end='')
             if abs_energies is False and np.all(np.asarray(adsorption_energies) >= 0):
-                print('  ⚠ WARNING: all Y values are already ≥ 0 — '
+                print('  WARNING: all Y values are already ≥ 0 — '
                       'you may have called np.abs() on your array before passing it. '
                       'abs_energies=False has no effect on pre-absolute data.', end='')
             print()
@@ -834,7 +834,7 @@ if __name__ == '__main__':
     print(f"   p-value = {fit_params['p_value']:.2e}")
     
     print("\n" + "="*70)
-    print("✓ Plots created successfully!")
+    print("Plots created successfully!")
     print("="*70)
     
     plt.show()

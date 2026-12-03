@@ -177,7 +177,7 @@ class MolecularAnalysisPlotter:
         # Save if requested
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -488,7 +488,7 @@ class MolecularAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -983,7 +983,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -1168,7 +1168,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -1421,7 +1421,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, (ax1, ax2)
     
@@ -1706,7 +1706,7 @@ class MolecularAnalysisPlotter:
                              fontsize=title_fontsize, fontweight='bold')
         
         # ═════════════════════════════════════════════════════════════════
-        # ✅ GET CLAY ATOM POSITIONS ONCE (EXACT working implementation - lines 3907-3929)
+        # GET CLAY ATOM POSITIONS ONCE (EXACT working implementation - lines 3907-3929)
         # Extract BEFORE overlay section to avoid re-extracting on each call
         # ═════════════════════════════════════════════════════════════════
         si_positions = None
@@ -1743,7 +1743,7 @@ class MolecularAnalysisPlotter:
             if 'peak_1' in peak_data:
                 self._add_clay_overlay_helper(
                     ax1, clay_results,
-                    is_positive_slice=peak_data['peak_1']['is_positive_slice'],  # ✅ Use peak's surface!
+                    is_positive_slice=peak_data['peak_1']['is_positive_slice'],  # Use peak's surface!
                     si_positions=si_positions,  # Pass pre-extracted positions
                     mgo_positions=mgo_positions,  # Pass pre-extracted positions
                     show_mg=overlay_clay_mg,
@@ -1779,7 +1779,7 @@ class MolecularAnalysisPlotter:
             if 'peak_2' in peak_data:
                 self._add_clay_overlay_helper(
                     ax2, clay_results,
-                    is_positive_slice=peak_data['peak_2']['is_positive_slice'],  # ✅ Use peak's surface!
+                    is_positive_slice=peak_data['peak_2']['is_positive_slice'],  # Use peak's surface!
                     si_positions=si_positions,  # Pass pre-extracted positions
                     mgo_positions=mgo_positions,  # Pass pre-extracted positions
                     show_mg=overlay_clay_mg,
@@ -1822,7 +1822,7 @@ class MolecularAnalysisPlotter:
         # Save combined figure
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Combined figure saved: {filename}")
+            print(f"Combined figure saved: {filename}")
         
         # Save individual figures if requested
         if save_individual_figures:
@@ -1856,7 +1856,7 @@ class MolecularAnalysisPlotter:
                 if clay_results is not None and (overlay_clay_mg or overlay_clay_si):
                     self._add_clay_overlay_helper(
                         ax_p1, clay_results,
-                        is_positive_slice=peak_data['peak_1']['is_positive_slice'],  # ✅ Use peak's surface!
+                        is_positive_slice=peak_data['peak_1']['is_positive_slice'],  # Use peak's surface!
                         si_positions=si_positions, mgo_positions=mgo_positions,
                         show_mg=overlay_clay_mg, show_si=overlay_clay_si,
                         filter_mgo_by_z=False,  # Show ALL Mg atoms (both surfaces) for 2D spatial plot
@@ -1883,7 +1883,7 @@ class MolecularAnalysisPlotter:
                 
                 individual_filename_p1 = filename.replace('.png', '_peak1.png')
                 plt.savefig(individual_filename_p1, dpi=dpi, bbox_inches='tight')
-                print(f"✓ Individual Peak 1 figure saved: {individual_filename_p1}")
+                print(f"Individual Peak 1 figure saved: {individual_filename_p1}")
                 
                 if not show_individual_figures:
                     plt.close(fig_p1)
@@ -1918,7 +1918,7 @@ class MolecularAnalysisPlotter:
                 if clay_results is not None and (overlay_clay_mg or overlay_clay_si):
                     self._add_clay_overlay_helper(
                         ax_p2, clay_results,
-                        is_positive_slice=peak_data['peak_2']['is_positive_slice'],  # ✅ Use peak's surface!
+                        is_positive_slice=peak_data['peak_2']['is_positive_slice'],  # Use peak's surface!
                         si_positions=si_positions, mgo_positions=mgo_positions,
                         show_mg=overlay_clay_mg, show_si=overlay_clay_si,
                         filter_mgo_by_z=False,  # Show ALL Mg atoms (both surfaces) for 2D spatial plot
@@ -1945,7 +1945,7 @@ class MolecularAnalysisPlotter:
                 
                 individual_filename_p2 = filename.replace('.png', '_peak2.png')
                 plt.savefig(individual_filename_p2, dpi=dpi, bbox_inches='tight')
-                print(f"✓ Individual Peak 2 figure saved: {individual_filename_p2}")
+                print(f"Individual Peak 2 figure saved: {individual_filename_p2}")
                 
                 if not show_individual_figures:
                     plt.close(fig_p2)
@@ -1976,7 +1976,7 @@ class MolecularAnalysisPlotter:
                                 mgo_color='darkgreen',
                                 mgo_atom_alpha=0.6,
                                 clay_z_tolerance=5.0,
-                                # NEW: Mg fade parameters (EXACT from working code)
+                                # Mg fade parameters (EXACT from working code)
                                 mgo_radial_fade=True,
                                 mg_glow_effect=True,
                                 fade_alpha_min=0.1,
@@ -2265,7 +2265,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, axes
     
@@ -2901,7 +2901,7 @@ class MolecularAnalysisPlotter:
         if save_fig and save_combined_figure:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches,
                        transparent=transparent_bg)
-            print(f"✓ Combined figure saved: {filename}")
+            print(f"Combined figure saved: {filename}")
         
         # Show combined figure
         if show_combined_figure:
@@ -3148,7 +3148,7 @@ class MolecularAnalysisPlotter:
                     ind_filename = f"{base_name}_{safe_label}.{ext}"
                     fig_ind.savefig(ind_filename, dpi=dpi, bbox_inches=bbox_inches,
                                    transparent=transparent_bg)
-                    print(f"✓ Individual figure saved: {ind_filename}")
+                    print(f"Individual figure saved: {ind_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -3637,7 +3637,7 @@ class MolecularAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches,
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, axes_array
 
@@ -4131,7 +4131,7 @@ class MolecularAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches,
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, axes_array
     
@@ -4171,7 +4171,7 @@ class MolecularAnalysisPlotter:
                                    save_combined_figure=False,
                                    show_combined_figure=True,
                                    save_individual_figures=True,
-                                   # NEW: Peak-specific functionality (backward compatible)
+                                   # Peak-specific functionality (backward compatible)
                                    plot_type='total',      # 'total', 'peaks', 'stacked', 'comparison'
                                    peaks_to_show='auto',   # 'auto', ['P1', 'P2'], 'all', None
                                    peak_colors='modified', # Consistent with other methods
@@ -4405,7 +4405,7 @@ class MolecularAnalysisPlotter:
         ...     filename='binding_timeseries_NA_K.png'
         ... )
         
-        >>> # NEW: Peak breakdown timeseries
+        >>> # Peak breakdown timeseries
         >>> # Stacked area chart showing P1, P2, P3 contributions
         >>> plotter.plot_ion_binding_timeseries(
         ...     binding_results,
@@ -4510,7 +4510,7 @@ class MolecularAnalysisPlotter:
                     transparent_bg=transparent_bg
                 )
         
-        # NEW: Peak-specific plotting functionality
+        # Peak-specific plotting functionality
         else:
             return self._plot_timeseries_with_peaks(
                 binding_results, plot_type=plot_type, peaks_to_show=peaks_to_show,
@@ -4708,7 +4708,7 @@ class MolecularAnalysisPlotter:
                 break
         
         if peak_data is None:
-            print("⚠️  No peak analysis data found. Falling back to total binding...")
+            print("Warning: No peak analysis data found. Falling back to total binding...")
             # Fall back to original method with volume normalization parameters
             return self._plot_timeseries_single(
                 binding_results, ion_name=ion_name, title=title,
@@ -4737,10 +4737,10 @@ class MolecularAnalysisPlotter:
             peaks = [p for p in peaks_to_show if p in available_peaks]
         
         if not peaks:
-            print("⚠️  No valid peaks found. Available peaks:", available_peaks)
+            print("Warning: No valid peaks found. Available peaks:", available_peaks)
             return None
             
-        print(f"📊 Plotting {plot_type} timeseries for {selected_ion} with peaks: {peaks}")
+        print(f"Plotting {plot_type} timeseries for {selected_ion} with peaks: {peaks}")
         
         # Set up figure
         if figsize is None:
@@ -4876,7 +4876,7 @@ class MolecularAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Peak timeseries saved: {filename}")
+            print(f"Peak timeseries saved: {filename}")
         
         # Only show if this is a standalone single plot, not part of multi-ion processing
         # The multi-ion handler manages display logic separately
@@ -4898,7 +4898,7 @@ class MolecularAnalysisPlotter:
                                    save_individual_figures):
         """Plot peak timeseries for batch results (multiple targets)"""
         
-        print("📊 Batch peak timeseries plotting not fully implemented yet.")
+        print("Batch peak timeseries plotting not fully implemented yet.")
         print("   Falling back to individual target peak plots...")
         
         # For now, plot first target with peaks
@@ -4942,7 +4942,7 @@ class MolecularAnalysisPlotter:
         Handle peak timeseries plotting for multiple ions (e.g., ['NA', 'K'])
         """
         
-        print(f"📊 Creating peak timeseries plots for ions: {ion_list}")
+        print(f"Creating peak timeseries plots for ions: {ion_list}")
         print(f"   Plot type: {plot_type}, Peaks: {peaks_to_show}")
         
         # Check if this is batch results or single target
@@ -5009,7 +5009,7 @@ class MolecularAnalysisPlotter:
                             individual_filename = f"{base_name}_{ion}_{target_label}.{extension}"
                             fig.savefig(individual_filename, dpi=dpi, bbox_inches=bbox_inches,
                                       transparent=transparent_bg)
-                            print(f"✓ Saved individual peak plot: {individual_filename}")
+                            print(f"Saved individual peak plot: {individual_filename}")
                         
                         # Show or close individual figure based on user preference
                         if show_individual_figures:
@@ -5053,7 +5053,7 @@ class MolecularAnalysisPlotter:
                         individual_filename = f"{base_name}_{ion}.{extension}"
                         fig.savefig(individual_filename, dpi=dpi, bbox_inches=bbox_inches,
                                   transparent=transparent_bg)
-                        print(f"✓ Saved individual peak plot: {individual_filename}")
+                        print(f"Saved individual peak plot: {individual_filename}")
                     
                     # Show or close individual figure based on user preference
                     if show_individual_figures:
@@ -5173,7 +5173,7 @@ class MolecularAnalysisPlotter:
             if save_combined_figure:
                 combined_fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches,
                                    transparent=transparent_bg)
-                print(f"✓ Saved combined peak plot: {filename}")
+                print(f"Saved combined peak plot: {filename}")
             
             # Show combined figure if requested
             if show_combined_figure:
@@ -5204,11 +5204,11 @@ class MolecularAnalysisPlotter:
         elif ion in target_data.get('anion_binding', {}):
             ion_data = target_data['anion_binding'][ion]
         else:
-            print(f"⚠️  Ion {ion} not found in binding data")
+            print(f"Warning: Ion {ion} not found in binding data")
             return
             
         if 'peak_analysis' not in ion_data:
-            print(f"⚠️  No peak analysis data for {ion}")
+            print(f"Warning: No peak analysis data for {ion}")
             return
             
         peak_data = ion_data['peak_analysis']
@@ -5223,7 +5223,7 @@ class MolecularAnalysisPlotter:
             peaks = [p for p in peaks_to_show if p in available_peaks]
         
         if not peaks:
-            print(f"⚠️  No valid peaks found for {ion}")
+            print(f"Warning: No valid peaks found for {ion}")
             return
         
         # Get frame indices
@@ -5417,7 +5417,7 @@ class MolecularAnalysisPlotter:
                        dpi=kwargs.get('dpi', 300),
                        bbox_inches=kwargs.get('bbox_inches', 'tight'),
                        transparent=kwargs.get('transparent_bg', False))
-            print(f"✓ Figure saved: {kwargs.get('filename', 'binding_timeseries.png')}")
+            print(f"Figure saved: {kwargs.get('filename', 'binding_timeseries.png')}")
         
         return fig, ax
     
@@ -5664,7 +5664,7 @@ class MolecularAnalysisPlotter:
                        dpi=kwargs.get('dpi', 300),
                        bbox_inches=kwargs.get('bbox_inches', 'tight'),
                        transparent=kwargs.get('transparent_bg', False))
-            print(f"✓ Figure saved: {kwargs.get('filename', 'binding_timeseries.png')}")
+            print(f"Figure saved: {kwargs.get('filename', 'binding_timeseries.png')}")
         
         return fig, axes_array
     
@@ -5817,7 +5817,7 @@ class MolecularAnalysisPlotter:
                                    dpi=kwargs.get('dpi', 300),
                                    bbox_inches=kwargs.get('bbox_inches', 'tight'),
                                    transparent=kwargs.get('transparent_bg', False))
-                    print(f"✓ Individual figure saved: {ind_filename}")
+                    print(f"Individual figure saved: {ind_filename}")
                 
                 # Show or close individual figure
                 if kwargs.get('show_individual_figures', False):
@@ -5891,7 +5891,7 @@ class MolecularAnalysisPlotter:
                        dpi=kwargs.get('dpi', 300),
                        bbox_inches=kwargs.get('bbox_inches', 'tight'),
                        transparent=kwargs.get('transparent_bg', False))
-            print(f"✓ Combined figure saved: {filename}")
+            print(f"Combined figure saved: {filename}")
         
         # Show combined figure or close it
         if kwargs.get('show_combined_figure', True):
@@ -6257,7 +6257,7 @@ class MolecularAnalysisPlotter:
                        dpi=kwargs.get('dpi', 300),
                        bbox_inches=kwargs.get('bbox_inches', 'tight'),
                        transparent=kwargs.get('transparent_bg', False))
-            print(f"✓ Figure saved: {kwargs.get('filename', 'ion_selectivity.png')}")
+            print(f"Figure saved: {kwargs.get('filename', 'ion_selectivity.png')}")
         
         return fig, ax
     
@@ -6423,7 +6423,7 @@ class MolecularAnalysisPlotter:
                        dpi=kwargs.get('dpi', 300),
                        bbox_inches=kwargs.get('bbox_inches', 'tight'),
                        transparent=kwargs.get('transparent_bg', False))
-            print(f"✓ Figure saved: {kwargs.get('filename', 'ion_selectivity.png')}")
+            print(f"Figure saved: {kwargs.get('filename', 'ion_selectivity.png')}")
         
         return fig, ax
     
@@ -6944,7 +6944,7 @@ class MolecularAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches,
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -7743,7 +7743,7 @@ class MolecularAnalysisPlotter:
                     ext = filename.rsplit('.', 1)[1] if '.' in filename else 'png'
                     ind_filename = f"{base_name}_{target_key}.{ext}"
                     ind_fig.savefig(ind_filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                    print(f"✓ Individual figure saved: {ind_filename}")
+                    print(f"Individual figure saved: {ind_filename}")
         
         # Handle combined figure display and saving
         if create_combined and combined_fig is not None:
@@ -7759,7 +7759,7 @@ class MolecularAnalysisPlotter:
             should_save_combined = (n_targets == 1 and save_fig) or (save_fig and save_combined_figure)
             if should_save_combined:
                 combined_fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                print(f"✓ Combined figure saved: {filename}")
+                print(f"Combined figure saved: {filename}")
             
             # Show combined figure if requested
             if not show_combined_figure:
@@ -8373,7 +8373,7 @@ class MolecularAnalysisPlotter:
         Handle peak-specific ion competition correlation analysis
         """
         
-        print(f"📊 Creating peak-specific ion competition correlation plots")
+        print(f"Creating peak-specific ion competition correlation plots")
         print(f"   Ion pair: {ion_pair}, Peaks: {peaks_to_show}, Mode: {peak_comparison_mode}")
         
         # Check if batch results or single target
@@ -8526,7 +8526,7 @@ class MolecularAnalysisPlotter:
                         )
                     
                     if binding1 is None or binding2 is None:
-                        print(f"⚠️  Skipping {target_key} + {peak}: data not available")
+                        print(f"Warning: Skipping {target_key} + {peak}: data not available")
                         plot_idx += 1
                         continue
                     
@@ -8664,7 +8664,7 @@ class MolecularAnalysisPlotter:
                             ext = filename.rsplit('.', 1)[1] if '.' in filename else 'png'
                             ind_filename = f"{base_name}_{combo_key}.{ext}"
                             ind_fig.savefig(ind_filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                            print(f"✓ Individual correlation plot saved: {ind_filename}")
+                            print(f"Individual correlation plot saved: {ind_filename}")
                     
                     plot_idx += 1
         
@@ -8682,7 +8682,7 @@ class MolecularAnalysisPlotter:
             should_save_combined = save_fig or save_combined_figure
             if should_save_combined:
                 combined_fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                print(f"✓ Combined correlation figure saved: {filename}")
+                print(f"Combined correlation figure saved: {filename}")
             
             # Show combined figure if requested
             if not show_combined_figure:
@@ -8839,20 +8839,20 @@ class MolecularAnalysisPlotter:
         }
         """
         
-        print(f"📊 Creating advanced target-specific ion competition correlation plots")
+        print(f"Creating advanced target-specific ion competition correlation plots")
         print(f"   Target configurations: {list(target_configs.keys())}")
         
         # Check if batch results
         is_batch = self._is_batch_binding_result(binding_results)
         if not is_batch:
-            print("⚠️  Advanced configuration requires batch results (multiple targets)")
+            print("Warning: Advanced configuration requires batch results (multiple targets)")
             return None
         
         # Parse target configurations and expand for multiple peaks per target
         plot_configs = []
         for target_key, config in target_configs.items():
             if target_key not in binding_results:
-                print(f"⚠️  Target '{target_key}' not found in binding results")
+                print(f"Warning: Target '{target_key}' not found in binding results")
                 continue
             
             # Extract target-specific parameters with defaults
@@ -8878,7 +8878,7 @@ class MolecularAnalysisPlotter:
                 plot_configs.append(plot_config)
         
         if not plot_configs:
-            print("⚠️  No valid plot configurations found")
+            print("Warning: No valid plot configurations found")
             return None
         
         n_plots = len(plot_configs)
@@ -8992,7 +8992,7 @@ class MolecularAnalysisPlotter:
             )
             
             if binding1 is None or binding2 is None:
-                print(f"⚠️  Skipping {target_key} + {peak} + {ion_pair}: data not available")
+                print(f"Warning: Skipping {target_key} + {peak} + {ion_pair}: data not available")
                 continue
             
             # Generate subplot title
@@ -9143,7 +9143,7 @@ class MolecularAnalysisPlotter:
                     ext = filename.rsplit('.', 1)[1] if '.' in filename else 'png'
                     ind_filename = f"{base_name}_{combo_key}.{ext}"
                     ind_fig.savefig(ind_filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                    print(f"✓ Individual advanced correlation plot saved: {ind_filename}")
+                    print(f"Individual advanced correlation plot saved: {ind_filename}")
         
         # Handle combined figure display and saving
         if create_combined and combined_fig is not None:
@@ -9159,7 +9159,7 @@ class MolecularAnalysisPlotter:
             should_save_combined = save_fig or save_combined_figure
             if should_save_combined:
                 combined_fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                print(f"✓ Combined advanced correlation figure saved: {filename}")
+                print(f"Combined advanced correlation figure saved: {filename}")
             
             # Show combined figure if requested
             if not show_combined_figure:
@@ -9635,7 +9635,7 @@ class MolecularAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
 
@@ -9930,7 +9930,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -10028,7 +10028,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -10122,7 +10122,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, (ax_3d, ax_sphere)
     
@@ -10276,8 +10276,8 @@ class MolecularAnalysisPlotter:
             f.write("zoom molecule\n")
             f.write(f"\n# Data saved to: {data_file}\n")
         
-        print(f"✓ PyMOL script saved: {script_file}")
-        print(f"✓ Data file saved: {data_file}")
+        print(f"PyMOL script saved: {script_file}")
+        print(f"Data file saved: {data_file}")
         print(f"\nTo use in PyMOL:")
         print(f"  1. Open PyMOL")
         print(f"  2. Run: @{script_file}")
@@ -10566,11 +10566,11 @@ class MolecularAnalysisPlotter:
         
         if use_triangulation and not triangulation_available:
             if show_output:
-                print(f"⚠️  use_triangulation=True but no triangulation_data found, falling back to legacy positions")
+                print(f"Warning: use_triangulation=True but no triangulation_data found, falling back to legacy positions")
             use_triangulation = False
         elif not use_triangulation and triangulation_available:
             if show_output:
-                print(f"⚠️  Triangulation data available but use_triangulation=False, using legacy positions")
+                print(f"Warning: Triangulation data available but use_triangulation=False, using legacy positions")
         
         if use_triangulation:
             triangulation_data = spatial_results['triangulation_data']
@@ -10611,7 +10611,7 @@ class MolecularAnalysisPlotter:
                     triangulation_data = filtered_triangulation
             
             if show_output:
-                print(f"✓ Using triangulation data for precise geometric mapping")
+                print(f"Using triangulation data for precise geometric mapping")
                 print(f"  Ion-atom pairs: {len(triangulation_data['frame_indices'])}")
         elif 'ion_positions_relative' not in spatial_results:
             raise ValueError(
@@ -10669,10 +10669,10 @@ class MolecularAnalysisPlotter:
             print(f"{'='*60}")
             if use_triangulation:
                 print(f"Triangulation data: {triangulation_count} ion-atom pairs")
-                print(f"✓ Precise geometric mapping with motion compensation")
+                print(f"Precise geometric mapping with motion compensation")
             else:
                 print(f"Total ion positions recorded: {triangulation_count}")
-                print(f"⚠️  Using legacy relative positions (no motion compensation)")
+                print(f"Warning: Using legacy relative positions (no motion compensation)")
             
             # Display shell information if available
             if shell_info_display and spatial_results.get('use_shell_boundaries', False):
@@ -10869,7 +10869,7 @@ class MolecularAnalysisPlotter:
                 elif reconstruction_method == 'molecular':
                     # MOLECULAR METHOD: Use molecular reference frame with rotation correction (3-atom Gram-Schmidt)
                     
-                    # CRITICAL: Must use the SAME reference atoms that were used during analysis!
+                    # Must use the SAME reference atoms that were used during analysis!
                     # The analysis stores reference_frame_established with the selected reference atoms
                     if 'reference_frame_established' in triangulation_data and triangulation_data['reference_frame_established'] is not None:
                         ref_frame = np.array(triangulation_data['reference_frame_established'])
@@ -10877,11 +10877,11 @@ class MolecularAnalysisPlotter:
                     elif len(target_positions_current) >= 3:
                         reference_coords = self._build_coordinate_system_plotter(target_positions_current)
                         if show_output:
-                            print(f"⚠️  No stored reference frame, using first 3 of {len(target_positions_current)} target atoms")
+                            print(f"Warning: No stored reference frame, using first 3 of {len(target_positions_current)} target atoms")
                     else:
                         reference_coords = np.eye(3)
                         if show_output:
-                            print(f"⚠️  Not enough atoms for proper molecular frame, using identity")
+                            print(f"Warning: Not enough atoms for proper molecular frame, using identity")
                     
                     # Get stored molecular frame vectors if available
                     if 'molecular_frame_vectors' in triangulation_data:
@@ -10898,7 +10898,7 @@ class MolecularAnalysisPlotter:
                 elif reconstruction_method == 'molecular_pca':
                     # MOLECULAR PCA METHOD: Use PCA-based molecular reference frame (better for planar molecules)
                     
-                    # CRITICAL: Must use the SAME reference atoms that were used during analysis!
+                    # Must use the SAME reference atoms that were used during analysis!
                     if 'reference_frame_established' in triangulation_data and triangulation_data['reference_frame_established'] is not None:
                         ref_frame = np.array(triangulation_data['reference_frame_established'])
                         
@@ -10907,27 +10907,27 @@ class MolecularAnalysisPlotter:
                             reference_coords, ref_mean = self._build_coordinate_system_plotter_pca(ref_frame)
                             if reference_coords is None:
                                 if show_output:
-                                    print(f"⚠️  PCA coordinate system failed, falling back to Gram-Schmidt")
+                                    print(f"Warning: PCA coordinate system failed, falling back to Gram-Schmidt")
                                 reference_coords = self._build_coordinate_system_plotter(ref_frame[:3])
                             else:
                                 if show_output:
-                                    print(f"✓  Using PCA coordinate system with {len(ref_frame)} reference atoms")
+                                    print(f" Using PCA coordinate system with {len(ref_frame)} reference atoms")
                         else:
                             # Fallback to Gram-Schmidt if only 3 atoms
                             reference_coords = self._build_coordinate_system_plotter(ref_frame)
                             if show_output:
-                                print(f"⚠️  Only 3 reference atoms found, using Gram-Schmidt instead of PCA")
+                                print(f"Warning: Only 3 reference atoms found, using Gram-Schmidt instead of PCA")
                     elif len(target_positions_current) >= 3:
                         # No stored reference frame - try PCA with current atoms
                         reference_coords, _ = self._build_coordinate_system_plotter_pca(target_positions_current)
                         if reference_coords is None:
                             reference_coords = self._build_coordinate_system_plotter(target_positions_current)
                         if show_output:
-                            print(f"⚠️  No stored reference frame, using current target atoms")
+                            print(f"Warning: No stored reference frame, using current target atoms")
                     else:
                         reference_coords = np.eye(3)
                         if show_output:
-                            print(f"⚠️  Not enough atoms for proper molecular frame, using identity")
+                            print(f"Warning: Not enough atoms for proper molecular frame, using identity")
                     
                     # Get stored molecular frame vectors if available
                     if 'molecular_frame_vectors' in triangulation_data:
@@ -10958,7 +10958,7 @@ class MolecularAnalysisPlotter:
                     # MOLECULAR_ATOM METHOD: Combines atom-based triangulation with rotation correction
                     # This is the RECOMMENDED method for accurate binding site visualization
                     
-                    # CRITICAL: Must use the SAME reference atoms that were used during analysis!
+                    # Must use the SAME reference atoms that were used during analysis!
                     if 'reference_frame_established' in triangulation_data and triangulation_data['reference_frame_established'] is not None:
                         ref_frame = np.array(triangulation_data['reference_frame_established'])
                         reference_coords = self._build_coordinate_system_plotter(ref_frame)
@@ -11026,7 +11026,7 @@ class MolecularAnalysisPlotter:
                     # MOLECULAR_SPHERICAL METHOD: Combines rotation correction with COM-based positioning
                     # Like molecular_atom but positions relative to target COM instead of specific atoms
                     
-                    # CRITICAL: Must use the SAME reference atoms that were used during analysis!
+                    # Must use the SAME reference atoms that were used during analysis!
                     if 'reference_frame_established' in triangulation_data and triangulation_data['reference_frame_established'] is not None:
                         ref_frame = np.array(triangulation_data['reference_frame_established'])
                         reference_coords = self._build_coordinate_system_plotter(ref_frame)
@@ -11125,8 +11125,8 @@ class MolecularAnalysisPlotter:
                     target_positions = target_atoms.positions
                     
                     if show_output:
-                        print(f"⚠️  Using legacy atom-based position reconstruction")
-                        print(f"✓ Target atoms: {target_atoms.names} at positions:")
+                        print(f"Warning: Using legacy atom-based position reconstruction")
+                        print(f"Target atoms: {target_atoms.names} at positions:")
                         for i, (name, pos) in enumerate(zip(target_atoms.names, target_positions)):
                             print(f"     {name}: [{pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f}]")
                     
@@ -11139,35 +11139,35 @@ class MolecularAnalysisPlotter:
                         target_center = target_positions[0]
                         reference_label = f"target atom {target_atoms.names[0]}"
                     
-                    # CRITICAL FIX: Use stored reference COM from spatial analysis if available
+                    # Use stored reference COM from spatial analysis if available
                     # This ensures ion positions align with boundary spheres
                     if 'reference_com' in spatial_results:
                         stored_reference_com = spatial_results['reference_com']
                         ion_positions_shifted = ion_positions + stored_reference_com
                         reference_label = f"stored analysis COM"
                         if show_output:
-                            print(f"✓ Using stored reference COM: [{stored_reference_com[0]:.2f}, {stored_reference_com[1]:.2f}, {stored_reference_com[2]:.2f}]")
-                            print(f"✓ This ensures ion positions align with boundary spheres")
+                            print(f"Using stored reference COM: [{stored_reference_com[0]:.2f}, {stored_reference_com[1]:.2f}, {stored_reference_com[2]:.2f}]")
+                            print(f"This ensures ion positions align with boundary spheres")
                     else:
                         # Fallback to PDB structure COM (may cause coordinate mismatch)
                         ion_positions_shifted = ion_positions + target_center
                         if show_output:
-                            print(f"⚠️  No stored reference COM found, using PDB structure COM")
+                            print(f"Warning: No stored reference COM found, using PDB structure COM")
                             print(f"   This may cause misalignment between boundary spheres and ion positions")
                         
                 else:
                     # Fallback: assume ion positions are relative to molecule COM
                     ion_positions_shifted = ion_positions + molecule_com
                     if show_output:
-                        print(f"⚠️  No target atom info found, using molecule COM as reference")
+                        print(f"Warning: No target atom info found, using molecule COM as reference")
             
             # Create atom_coords array for distance calculations (from trajectory coordinates)
             atom_coords = molecule_atoms.positions.tolist()
         
         if show_output:
-            print(f"✓ Molecule structure from: {coordinate_source}")
-            print(f"✓ Molecule COM: [{molecule_com[0]:.2f}, {molecule_com[1]:.2f}, {molecule_com[2]:.2f}]")
-            print(f"✓ Positioned {len(ion_positions_shifted) if ion_positions_shifted is not None else 0} ion positions in 3D space")
+            print(f"Molecule structure from: {coordinate_source}")
+            print(f"Molecule COM: [{molecule_com[0]:.2f}, {molecule_com[1]:.2f}, {molecule_com[2]:.2f}]")
+            print(f"Positioned {len(ion_positions_shifted) if ion_positions_shifted is not None else 0} ion positions in 3D space")
         
         # Create viewer
         view = py3Dmol.view(width=width, height=height)
@@ -11197,7 +11197,7 @@ class MolecularAnalysisPlotter:
         #                               'sphere': {'radius': ball_scale, 'color': 'green'}})
         
         if show_output:
-            print(f"✓ Molecule rendered as ball-and-stick with proper element coloring")
+            print(f"Molecule rendered as ball-and-stick with proper element coloring")
         
         # Add aromatic rings if requested
         if show_aromatic_rings and universe is not None:
@@ -11205,7 +11205,7 @@ class MolecularAnalysisPlotter:
                                                            aromatic_ring_alpha, aromatic_ring_scale, 
                                                            aromatic_ring_thickness, show_output)
             if aromatic_rings_added > 0 and show_output:
-                print(f"✓ Added {aromatic_rings_added} aromatic ring indicator(s)")
+                print(f"Added {aromatic_rings_added} aromatic ring indicator(s)")
         
         # Get frame normalization info for density calculations
         n_frames_analyzed = None
@@ -11320,8 +11320,8 @@ class MolecularAnalysisPlotter:
                 print(f"\n{'='*60}")
                 print(f"Distance Range Validation")
                 print(f"{'='*60}")
-                print(f"✓ Enforcing distance range: {range_min:.2f} - {range_max:.2f} Å")
-                print(f"✓ Passed: {n_passed}/{n_total} spheres ({100*n_passed/n_total:.1f}%)")
+                print(f"Enforcing distance range: {range_min:.2f} - {range_max:.2f} Å")
+                print(f"Passed: {n_passed}/{n_total} spheres ({100*n_passed/n_total:.1f}%)")
                 if n_passed < n_total:
                     print(f"  Filtered out {n_total - n_passed} spheres outside range")
         
@@ -11351,16 +11351,16 @@ class MolecularAnalysisPlotter:
                 print(f"\n{'='*60}")
                 print(f"Minimum Distance from Molecule Filter")
                 print(f"{'='*60}")
-                print(f"✓ Minimum allowed distance: {min_distance_from_molecule:.2f} Å")
-                print(f"✓ Passed: {n_passed_min}/{n_total_min} spheres ({100*n_passed_min/n_total_min:.1f}%)")
+                print(f"Minimum allowed distance: {min_distance_from_molecule:.2f} Å")
+                print(f"Passed: {n_passed_min}/{n_total_min} spheres ({100*n_passed_min/n_total_min:.1f}%)")
                 
                 if n_filtered_min > 0:
                     min_dist_filtered = distances_to_molecule[~min_dist_mask].min() if any(~min_dist_mask) else 0
-                    print(f"  ⚠️  Filtered out {n_filtered_min} unphysical positions")
+                    print(f"  Warning: Filtered out {n_filtered_min} unphysical positions")
                     print(f"      Closest filtered distance: {min_dist_filtered:.2f} Å")
                     print(f"      This prevents visualization artifacts from overlapping spheres")
                 else:
-                    print(f"  ✓ All positions physically reasonable (no overlaps)")
+                    print(f"  All positions physically reasonable (no overlaps)")
         
         # Apply distance filtering based on effective parameters
         # Check if we need discrete region filtering
@@ -11398,7 +11398,7 @@ class MolecularAnalysisPlotter:
             distance_mask = distances <= effective_distance_cutoff
             cutoff_description = f"≤{effective_distance_cutoff:.1f} Å"
         
-        # CRITICAL: Calculate densities AFTER region filtering for independent regional densities
+        # Calculate densities AFTER region filtering for independent regional densities
         # This ensures density_threshold applies to each region independently
         
         # Filter positions by distance/region first
@@ -11446,7 +11446,7 @@ class MolecularAnalysisPlotter:
             if effective_regions is not None and len(effective_regions) > 0 and show_output:
                 print(f"Displaying regions: {', '.join(effective_regions)}")
         elif show_output:
-            print(f"\n⚠️  No positions remain after density filtering!")
+            print(f"\nWarning: No positions remain after density filtering!")
             print(f"  Try lowering density_threshold or check your region definitions")
         
         # Per-region subsampling if using discrete regions, otherwise global subsampling
@@ -11559,12 +11559,12 @@ class MolecularAnalysisPlotter:
                                      boundary_sphere_data_extent, filtered_positions if boundary_sphere_data_extent else None)
         elif show_boundary_spheres and not use_discrete_regions:
             if show_output:
-                print(f"⚠️  Boundary spheres only available for discrete region visualization")
+                print(f"Warning: Boundary spheres only available for discrete region visualization")
 
         
         if show_output:
             print(f"\n{'='*60}")
-            print(f"✓ Interactive 3D viewer ready!")
+            print(f"Interactive 3D viewer ready!")
             print(f"{'='*60}")
             print(f"Controls:")
             print(f"  • Click and drag to rotate")
@@ -11572,25 +11572,25 @@ class MolecularAnalysisPlotter:
             print(f"  • Right-click and drag to pan")
             print(f"\nColor scheme:")
             if use_absolute_coloring:
-                print(f"  🔵 Blue = 0 contacts/frame (rare binding)")
-                print(f"  🟣 White = ~{max_density_scale/2:.4f} contacts/frame (moderate)")
-                print(f"  🔴 Red = {max_density_scale:.4f}+ contacts/frame (frequent binding)")
-                print(f"  ✓ ABSOLUTE scale - colors comparable across all clusters!")
-                print(f"  ✓ Normalized by {n_frames_analyzed} frames")
+                print(f"  Blue = 0 contacts/frame (rare binding)")
+                print(f"  White = ~{max_density_scale/2:.4f} contacts/frame (moderate)")
+                print(f"  Red = {max_density_scale:.4f}+ contacts/frame (frequent binding)")
+                print(f"  ABSOLUTE scale - colors comparable across all clusters!")
+                print(f"  Normalized by {n_frames_analyzed} frames")
                 if isinstance(density_scale, (int, float)):
-                    print(f"  ✓ Using fixed density_scale={density_scale}")
-                    print(f"  💡 Use same density_scale value for all clusters to compare!")
+                    print(f"  Using fixed density_scale={density_scale}")
+                    print(f"  Use same density_scale value for all clusters to compare!")
                 elif density_scale == 'auto':
-                    print(f"  ℹ️  Using auto-scaled max from this dataset")
-                    print(f"  💡 For cluster comparison, use density_scale={max_density_scale:.4f} for all")
+                    print(f"  ℹ Using auto-scaled max from this dataset")
+                    print(f"  For cluster comparison, use density_scale={max_density_scale:.4f} for all")
             else:
-                print(f"  🔵 Blue spheres = Low-density binding regions")
-                print(f"  🟣 Purple/White spheres = Medium-density regions")
-                print(f"  🔴 Red spheres = High-density binding regions")
+                print(f"  Blue spheres = Low-density binding regions")
+                print(f"  Purple/White spheres = Medium-density regions")
+                print(f"  Red spheres = High-density binding regions")
                 print(f"  Note: Relative scale within this dataset only")
             print(f"\nMolecule: Ball-and-stick structure (colored by atom type)")
             print(f"\n{'='*60}")
-            print(f"💡 TO SAVE HIGH-RESOLUTION IMAGE:")
+            print(f"TO SAVE HIGH-RESOLUTION IMAGE:")
             print(f"{'='*60}")
             print(f"  Option 1: Right-click viewer → 'Save Image As...'")
             print(f"  Option 2: Use screenshot tool (Cmd+Shift+4 on Mac)")
@@ -11932,12 +11932,12 @@ class MolecularAnalysisPlotter:
                         
                         if show_output:
                             contacts = filtered_results[atom][peak]['total_contacts']
-                            print(f"✓ Visualization created ({contacts} contacts)")
+                            print(f"Visualization created ({contacts} contacts)")
                         
                     except Exception as e:
                         if show_output:
                             import traceback
-                            print(f"✗ Visualization failed: {e}")
+                            print(f"Visualization failed: {e}")
                             print("Full traceback:")
                             traceback.print_exc()
                         visualizations[atom][peak] = None
@@ -12833,7 +12833,7 @@ class MolecularAnalysisPlotter:
         print(f"  Cations with bridging waters: {bridge_stats['n_cations_with_bridges']}")
         
         if len(bridging_waters) == 0:
-            print(f"\n⚠️  No bridging waters found!")
+            print(f"\nWarning: No bridging waters found!")
             print(f"   Consider relaxing bridge_criteria or checking your peak selection.")
             print(f"   Current criteria: ion-water ≤{ion_water_dist} Å, water-target ≤{water_target_dist} Å")
         
@@ -12962,9 +12962,9 @@ class MolecularAnalysisPlotter:
                 plt.savefig(filename, dpi=specs['dpi'], bbox_inches='tight',
                           facecolor='white', edgecolor='none')
                 exported_files.append(filename)
-                print(f"    ✓ Success")
+                print(f"    Success")
             except Exception as e:
-                print(f"    ✗ Error: {e}")
+                print(f"    Error: {e}")
         
         print(f"\n{'='*60}")
         print(f"Exported {len(exported_files)} file(s)")
@@ -12996,7 +12996,7 @@ class MolecularAnalysisPlotter:
             filename = f"{prefix}_{i:02d}.png"
             fig.savefig(filename, dpi=dpi, bbox_inches='tight')
             saved_files.append(filename)
-            print(f"✓ Saved: {filename}")
+            print(f"Saved: {filename}")
         
         return saved_files
 
@@ -13223,7 +13223,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"📊 Peak density comparison saved: {filename}")
+            print(f"Peak density comparison saved: {filename}")
         
         return fig, ax
 
@@ -13342,7 +13342,7 @@ class MolecularAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"🔗 Volume correlation plot saved: {filename}")
+            print(f"Volume correlation plot saved: {filename}")
         
         return fig, (ax1, ax2)
 
@@ -13490,9 +13490,9 @@ class MolecularAnalysisPlotter:
                     )
                 
                 elif show_output:
-                    print(f"✓ Custom range {custom_range} overlaps with: {', '.join(overlapping_regions)}")
+                    print(f"Custom range {custom_range} overlaps with: {', '.join(overlapping_regions)}")
             elif show_output:
-                print(f"⚠️  Cannot validate custom range - no boundary information available")
+                print(f"Warning: Cannot validate custom range - no boundary information available")
     
     def _determine_distance_filtering(self, spatial_results, plot_regions, distance_cutoff, show_output, boundaries_ions_refined=None):
         """
@@ -13531,18 +13531,18 @@ class MolecularAnalysisPlotter:
                     if show_output:
                         region_info = [f"{region}({region_boundaries[region][0]:.1f}-{region_boundaries[region][1]:.1f})" 
                                       for region in plot_regions if region in region_boundaries]
-                        print(f"✓ Using shell regions: {', '.join(region_info)}")
-                        print(f"✓ Effective distance range: {min_dist:.1f}-{max_dist:.1f} Å")
+                        print(f"Using shell regions: {', '.join(region_info)}")
+                        print(f"Effective distance range: {min_dist:.1f}-{max_dist:.1f} Å")
                 else:
                     # Fallback if regions not found in boundaries
                     effective_distance_cutoff = 50.0
                     if show_output:
-                        print(f"⚠️  Could not find region boundaries, using large cutoff: {effective_distance_cutoff} Å")
+                        print(f"Warning: Could not find region boundaries, using large cutoff: {effective_distance_cutoff} Å")
             else:
                 # Fallback: use large cutoff if no boundaries available
                 effective_distance_cutoff = 50.0
                 if show_output:
-                    print(f"⚠️  No region boundaries found, using large cutoff: {effective_distance_cutoff} Å")
+                    print(f"Warning: No region boundaries found, using large cutoff: {effective_distance_cutoff} Å")
             
             return effective_distance_cutoff, plot_regions
         
@@ -13550,9 +13550,9 @@ class MolecularAnalysisPlotter:
             # Use custom distance cutoff
             if show_output:
                 if isinstance(distance_cutoff, (tuple, list)):
-                    print(f"✓ Using custom distance range: {distance_cutoff[0]:.1f}-{distance_cutoff[1]:.1f} Å")
+                    print(f"Using custom distance range: {distance_cutoff[0]:.1f}-{distance_cutoff[1]:.1f} Å")
                 else:
-                    print(f"✓ Using custom distance cutoff: ≤{distance_cutoff:.1f} Å")
+                    print(f"Using custom distance cutoff: ≤{distance_cutoff:.1f} Å")
             
             return distance_cutoff, None
         
@@ -13564,15 +13564,15 @@ class MolecularAnalysisPlotter:
                 analyzed_regions = spatial_results.get('selected_analysis_regions', [])
                 
                 if show_output:
-                    print(f"✓ Using all analyzed shell regions: {analyzed_regions}")
-                    print(f"✓ Distance cutoff set large (50 Å) to not interfere with shell boundaries")
+                    print(f"Using all analyzed shell regions: {analyzed_regions}")
+                    print(f"Distance cutoff set large (50 Å) to not interfere with shell boundaries")
                 
                 return effective_distance_cutoff, analyzed_regions
             else:
                 # Distance-cutoff analysis, need explicit cutoff
                 default_cutoff = 6.0
                 if show_output:
-                    print(f"⚠️  No distance filtering specified, using default: {default_cutoff} Å")
+                    print(f"Warning: No distance filtering specified, using default: {default_cutoff} Å")
                 
                 return default_cutoff, None
     
@@ -13685,13 +13685,13 @@ class MolecularAnalysisPlotter:
         
         if len(region_ions) == 0:
             if show_output:
-                print(f"⚠️  No ion data for {region} - skipping data-extent sphere")
+                print(f"Warning: No ion data for {region} - skipping data-extent sphere")
             return
         
         # Convert to spherical coordinates relative to center
         relative_positions = region_ions - center_point
         
-        # FIXED: Determine actual orientation of ion cluster using PCA
+        # Determine actual orientation of ion cluster using PCA
         # Don't assume Z-axis, find the principal axes of the actual data
         from sklearn.decomposition import PCA
         pca = PCA(n_components=3)
@@ -13768,7 +13768,7 @@ class MolecularAnalysisPlotter:
         if show_output:
             theta_deg = (theta_min * 180/np.pi, theta_max * 180/np.pi)
             phi_deg = (phi_min * 180/np.pi, phi_max * 180/np.pi)
-            print(f"✓ Added data-extent sphere for {region} (radius: {r_max:.1f} Å)")
+            print(f"Added data-extent sphere for {region} (radius: {r_max:.1f} Å)")
             print(f"   θ range: {theta_deg[0]:.1f}° - {theta_deg[1]:.1f}°, φ range: {phi_deg[0]:.1f}° - {phi_deg[1]:.1f}°")
             print(f"   Based on {len(region_ions)} ion binding sites")
 
@@ -13882,7 +13882,7 @@ class MolecularAnalysisPlotter:
         """
         try:
             if show_output:
-                # print(f"\n🔍 DEBUG: Starting aromatic ring detection...")
+                # print(f"\nDEBUG: Starting aromatic ring detection...")
                 print(f"   Universe: {universe}")
                 
                 # Check if molecule exists
@@ -13894,7 +13894,7 @@ class MolecularAnalysisPlotter:
                     bonds = molecule.bonds
                     print(f"   Bond information available: {len(bonds)} bonds found")
                 except:
-                    print(f"   ⚠️  No bond information available in universe")
+                    print(f"   Warning: No bond information available in universe")
                 
                 # Check atom names and elements
                 if len(molecule) > 0:
@@ -13950,7 +13950,7 @@ class MolecularAnalysisPlotter:
                     continue
             
             if show_output:
-                print(f"✓ Successfully added {rings_added} aromatic ring indicator(s)")
+                print(f"Successfully added {rings_added} aromatic ring indicator(s)")
             
             return rings_added
             
@@ -13978,21 +13978,21 @@ class MolecularAnalysisPlotter:
         try:
             # Get the CIP molecule
             molecule = universe.select_atoms("resname api")
-            # print(f"🔍 DEBUG: _detect_aromatic_rings_topology called")
+            # print(f"DEBUG: _detect_aromatic_rings_topology called")
             print(f"   Molecule atoms: {len(molecule)}")
             
             if len(molecule) == 0:
-                print(f"   ⚠️  No atoms found with 'resname api'")
+                print(f"   Warning: No atoms found with 'resname api'")
                 # Try alternative residue names
                 alternative_names = ['CIP', 'CPXN', 'LIG', 'UNL', 'MOL']
                 for resname in alternative_names:
                     alt_molecule = universe.select_atoms(f"resname {resname}")
                     if len(alt_molecule) > 0:
-                        print(f"   ✓ Found {len(alt_molecule)} atoms with 'resname {resname}'")
+                        print(f"   Found {len(alt_molecule)} atoms with 'resname {resname}'")
                         molecule = alt_molecule
                         break
                 else:
-                    print(f"   ⚠️  No molecule found with any of the tried residue names: {alternative_names}")
+                    print(f"   Warning: No molecule found with any of the tried residue names: {alternative_names}")
                     return aromatic_rings
             
             # Check for bond topology
@@ -14029,7 +14029,7 @@ class MolecularAnalysisPlotter:
             if len(bonds) == 0:
                 raise ValueError("No bond information available")
             
-            # print(f"🔍 DEBUG: _find_rings_from_bonds called")
+            # print(f"DEBUG: _find_rings_from_bonds called")
             print(f"   Molecule has {len(molecule)} atoms")
             print(f"   Found {len(bonds)} bonds")
             
@@ -14122,10 +14122,10 @@ class MolecularAnalysisPlotter:
         """
         Check if a ring is likely aromatic (quinolone rings only, no piperazine).
         """
-        # print(f"🔍 DEBUG: Checking if ring is aromatic ({len(ring_atoms)} atoms)")
+        # print(f"DEBUG: Checking if ring is aromatic ({len(ring_atoms)} atoms)")
         
         if len(ring_atoms) < 5 or len(ring_atoms) > 7:
-            print(f"   ❌ Wrong size: {len(ring_atoms)} atoms")
+            print(f"   Wrong size: {len(ring_atoms)} atoms")
             return False
         
         # Get atom names and elements
@@ -14154,7 +14154,7 @@ class MolecularAnalysisPlotter:
         carbon_count = sum(1 for elem in atom_elements if elem == 'C')
         
         if len(ring_atoms) == 6 and nitrogen_count == 2 and carbon_count == 4:
-            # print(f"   ❌ Piperazine ring detected - not aromatic, skipping")
+            # print(f"   Piperazine ring detected - not aromatic, skipping")
             return False
         
         # Check for mostly carbon/nitrogen atoms (typical for aromatic rings)
@@ -14164,7 +14164,7 @@ class MolecularAnalysisPlotter:
         # print(f"   Aromatic elements: {element_count}/{len(ring_atoms)}")
         
         if element_count < len(ring_atoms) * 0.8:  # At least 80% aromatic elements
-            # print(f"   ❌ Not enough aromatic elements")
+            # print(f"   Not enough aromatic elements")
             return False
             
         # Check planarity (strict for truly aromatic rings)
@@ -14174,7 +14174,7 @@ class MolecularAnalysisPlotter:
         # print(f"   Planar: {is_planar}")
         
         result = is_planar
-        # print(f"   ✓ Ring passes aromatic test: {result}")
+        # print(f"   Ring passes aromatic test: {result}")
         return result
 
     def _is_planar_ring_simple(self, positions, relaxed=False):
@@ -14206,7 +14206,7 @@ class MolecularAnalysisPlotter:
         aromatic_rings = []
         
         try:
-            # print(f"🔍 DEBUG: _detect_cip_aromatic_rings called")
+            # print(f"DEBUG: _detect_cip_aromatic_rings called")
             print(f"   Molecule has {len(molecule)} atoms")
             
             # For CIP (ciprofloxacin), we know the structure:
@@ -14222,7 +14222,7 @@ class MolecularAnalysisPlotter:
                 print(f"   Carbon atoms (by element): {len(carbon_atoms)}")
                 
             if len(carbon_atoms) == 0:
-                print(f"   ⚠️  No carbon atoms found")
+                print(f"   Warning: No carbon atoms found")
                 return aromatic_rings
             
             print(f"   Sample carbon names: {[atom.name for atom in carbon_atoms[:10]]}")
@@ -14425,7 +14425,7 @@ class MolecularAnalysisPlotter:
         n_peaks = len(peak_keys)
         
         if n_peaks == 0:
-            print("⚠️ No peak data found in hydration_results")
+            print("Warning: No peak data found in hydration_results")
             return None, None
         
         # Create figure
@@ -14546,6 +14546,6 @@ class MolecularAnalysisPlotter:
             if filename is None:
                 filename = f'{oxygen_label}_{cation_label}_hydration_by_binding_mode.png'
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, axes

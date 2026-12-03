@@ -605,7 +605,7 @@ quit
             success, dimensions, error = self.render_molecule_with_vmd(compound_name, gro_file, str(output_png), show_dimension_labels, transparent_png, drawing_method, coloring_method, bond_radius, label_size, label_thickness, selection, draw_box, auto_crop)
 
             if success:
-                print(f"  ✓ Render successful")
+                print(f"  Render successful")
                 if dimensions:
                     print(f"    X: {dimensions.get('X', 'N/A'):.2f} Å")
                     print(f"    Y: {dimensions.get('Y', 'N/A'):.2f} Å")
@@ -619,7 +619,7 @@ quit
                     'dimensions': dimensions
                 })
             else:
-                print(f"  ✗ Render failed: {error}")
+                print(f"  Render failed: {error}")
                 self.results.append({
                     'compound': compound_name,
                     'status': 'FAILED',
@@ -823,8 +823,8 @@ quit
         # Print statistics
         successful = len([r for r in self.results if r['status'] == 'SUCCESS'])
         failed = len([r for r in self.results if r['status'] == 'FAILED'])
-        print(f"\n✓ Successful: {successful}/{len(self.results)}")
-        print(f"✗ Failed: {failed}/{len(self.results)}")
+        print(f"\nSuccessful: {successful}/{len(self.results)}")
+        print(f"Failed: {failed}/{len(self.results)}")
         print(f"\nResults saved to: {json_file}")
         print(f"Summary saved to: {csv_file}")
 
@@ -1146,7 +1146,7 @@ quit
                     compound_names.append(comp)
         
         if not compound_names:
-            print("⚠ No compounds to search. Run find_molecule_files() first or provide additional_compounds.")
+            print("Warning: No compounds to search. Run find_molecule_files() first or provide additional_compounds.")
             return {}
         
         if verbose:
@@ -1185,10 +1185,10 @@ quit
             
             if verbose:
                 if smiles:
-                    zinc_info = f" | ZINC: {zinc_code}" if zinc_code else " | ZINC: ✗"
-                    print(f"  ✓ {compound:25s} → {source}{zinc_info}")
+                    zinc_info = f" | ZINC: {zinc_code}" if zinc_code else " | ZINC: "
+                    print(f"  {compound:25s} → {source}{zinc_info}")
                 else:
-                    print(f"  ✗ {compound:25s} → NOT FOUND")
+                    print(f"  {compound:25s} → NOT FOUND")
         
         if verbose:
             found_count = sum(1 for d in structure_data.values() if d['smiles'])
@@ -1229,7 +1229,7 @@ quit
         output_file = self.output_dir / filename
         smiles_df.to_csv(output_file, index=False)
         
-        print(f"✓ Saved structure data to: {output_file}")
+        print(f"Saved structure data to: {output_file}")
         return output_file
 
     def render_2d_structures(self, structure_data: Dict[str, Dict], size: Tuple[int, int] = (600, 600),
@@ -1274,7 +1274,7 @@ quit
             from rdkit.Chem import Draw, AllChem
             from PIL import Image
         except ImportError:
-            print("✗ RDKit not installed. Install with: pip install rdkit pillow")
+            print("RDKit not installed. Install with: pip install rdkit pillow")
             return {}
 
         if verbose:
@@ -1296,7 +1296,7 @@ quit
                 mol = Chem.MolFromSmiles(smiles)
                 if mol is None:
                     if verbose:
-                        print(f"  ✗ {compound} - invalid SMILES")
+                        print(f"  {compound} - invalid SMILES")
                     continue
 
                 # Generate 2D coordinates
@@ -1312,15 +1312,15 @@ quit
                 structure_images[compound] = img
 
                 if verbose:
-                    print(f"  ✓ {compound}")
+                    print(f"  {compound}")
 
             except Exception as e:
                 if verbose:
-                    print(f"  ✗ {compound} - rendering failed: {e}")
+                    print(f"  {compound} - rendering failed: {e}")
 
         if verbose:
             print(f"{'='*70}")
-            print(f"✓ Rendered {len(structure_images)} / {len(structure_data)} structures")
+            print(f"Rendered {len(structure_images)} / {len(structure_data)} structures")
             print(f"  Saved to: {self.output_dir}")
 
         return structure_images

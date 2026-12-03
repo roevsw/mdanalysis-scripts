@@ -42,7 +42,7 @@ Physical check (diffuse layer, ξ₀ = 1.0 nm, ξ_ads = 0.5 nm):
   − The drug is attracted toward the surface → ⟨ξ⟩ < ξ₀
   − f_pull = −k(ξ − ξ₀) > 0 (pushes drug away from surface to balance)
   − mean(f_pull) = k(ξ₀ − ⟨ξ⟩) > 0
-  − dW/dξ > 0 in diffuse layer (W increases from well toward bulk) ✓
+  − dW/dξ > 0 in diffuse layer (W increases from well toward bulk) 
 
 Clay-system specifics
 ---------------------
@@ -1144,10 +1144,10 @@ class ClayMeanForce:
                 print(f"  {tag.upper()} skipped (scikit-learn not installed)")
                 continue
             rmse = float(np.sqrt(np.nanmean((pmf - W_ref)**2)))
-            status = "PASS ✓" if rmse < 2.0 else "FAIL ✗"
+            status = "PASS " if rmse < 2.0 else "FAIL "
             if rmse >= 2.0:
                 all_pass = False
             print(f"  {tag.upper()} RMSE vs true PMF: {rmse:.3f} kJ/mol  [{status}]")
 
-        print(f"\nSmoke test: {'ALL PASS ✓' if all_pass else 'SOME FAILURES ✗'}\n")
+        print(f"\nSmoke test: {'ALL PASS ' if all_pass else 'SOME FAILURES '}\n")
         return obj

@@ -205,7 +205,7 @@ class DrugPMFLoader:
             E_raw = pd.to_numeric(df[e_col], errors='coerce').values.astype(float)
             valid = ~np.isnan(E_raw)
             if valid.sum() < 3:
-                print(f'  ⚠ {compound}: fewer than 3 valid points, skipped.')
+                print(f'  Warning: {compound}: fewer than 3 valid points, skipped.')
                 continue
 
             r_nm, W = self._process_single(xi_raw[valid], E_raw[valid])
@@ -324,13 +324,13 @@ class DrugPMFLoader:
                 print(f"\n  {compound.replace('_', ' ').title()}")
                 for rep_key, v in reps.items():
                     w_min = v['pmf'].min()
-                    flag  = '  ⚠ SHALLOW' if w_min > -2.0 else ''
+                    flag  = '  Warning: SHALLOW' if w_min > -2.0 else ''
                     print(f"    {rep_key}:  n={len(v['z_centers']):4d}  "
                           f"W_min={w_min:+6.1f}  W_max={v['pmf'].max():+5.1f}  kJ/mol{flag}")
                 if len(reps) < n_reps:
-                    print(f"    ⚠ only {len(reps)}/{n_reps} replicates loaded!")
+                    print(f"    Warning: only {len(reps)}/{n_reps} replicates loaded!")
             print(f"\n{'─'*75}")
-            print(f"✓  {len(drug_pmf_reps)} compounds, "
+            print(f" {len(drug_pmf_reps)} compounds, "
                   f"{sum(len(r) for r in drug_pmf_reps.values())} total replicates")
 
         return drug_pmf_reps
@@ -1114,8 +1114,8 @@ class DrugPMFLoader:
         df_dmin.to_csv(out_dmin)
 
         if verbose:
-            print(f'✓ Aligned PMF → {out_aligned}')
-            print(f'✓ d_min table → {out_dmin}')
+            print(f'Aligned PMF → {out_aligned}')
+            print(f'd_min table → {out_dmin}')
             print(f"\nd_min per compound (Å):\n{df_dmin.to_string()}")
 
         return df_aligned, df_dmin
@@ -1209,7 +1209,7 @@ class DrugPMFLoader:
                 
                 paths.append(xvg_path)
                 if verbose:
-                    print(f'✓ XVG (per compound) → {xvg_path}')
+                    print(f'XVG (per compound) → {xvg_path}')
             
             return paths
 
@@ -1258,7 +1258,7 @@ class DrugPMFLoader:
                     f.write('  '.join(row_vals) + '\n')
             
             if verbose:
-                print(f'✓ XVG (combined) → {xvg_path}')
+                print(f'XVG (combined) → {xvg_path}')
             
             return xvg_path
 
@@ -2120,7 +2120,7 @@ class DrugPMFLoader:
         if export_csv:
             df_thermo.to_csv(csv_path, index=False, float_format='%.4f')
             if verbose:
-                print(f'✓ CSV  → {csv_path}')
+                print(f'CSV  → {csv_path}')
 
         # ── Word ─────────────────────────────────────────────────────
         if export_word:
@@ -2165,7 +2165,7 @@ class DrugPMFLoader:
 
                 doc.save(word_path)
                 if verbose:
-                    print(f'✓ Word → {word_path}')
+                    print(f'Word → {word_path}')
 
             except ImportError:
                 print('[export_thermo_table] python-docx not installed; Word export skipped.')
@@ -2554,7 +2554,7 @@ class DrugPMFLoader:
             out_path = f'{base}.{fmt}'
             fig.savefig(out_path, format=fmt, dpi=dpi, **kwargs)
             paths.append(out_path)
-            print(f'✓ {fmt.upper()} → {out_path}')
+            print(f'{fmt.upper()} → {out_path}')
         return paths
 
     def plot_pmf_saddle_debug(
@@ -3439,7 +3439,7 @@ class DrugFEPLoader:
             clay_bulklike, clay_adsorbed).
         """
         if self._fep_data is None:
-            print("⚠ No data loaded. Call load() first.")
+            print("Warning: No data loaded. Call load() first.")
             return
         
         import pandas as pd
@@ -3604,7 +3604,7 @@ class DrugFEPLoader:
         word_path : str or None
         """
         if self._fep_data is None:
-            print("⚠ No data loaded. Call load() first.")
+            print("Warning: No data loaded. Call load() first.")
             return None, None
         
         import os
@@ -4758,7 +4758,7 @@ class DrugDataMerger:
         self._mw_cache.clear()
         self._pubchem_logp_cache.clear()
         self._chembl_logp_cache.clear()
-        print("✓ All lookup caches cleared")
+        print("All lookup caches cleared")
     
     # ------------------------------------------------------------------ #
     # load_datasets — read all three CSV files                            #
@@ -4865,9 +4865,9 @@ class DrugDataMerger:
                 mw = self.fetch_molecular_weight(compound)
                 mw_values.append(mw)
                 if mw is not None:
-                    print(f'  ✓ {compound}: {mw:.2f} g/mol')
+                    print(f'  {compound}: {mw:.2f} g/mol')
                 else:
-                    print(f'  ✗ {compound}: not found')
+                    print(f'  {compound}: not found')
             
             merged['MW'] = mw_values
             
@@ -4885,9 +4885,9 @@ class DrugDataMerger:
                 logp = self.fetch_pubchem_xlogp(compound)
                 logp_values.append(logp)
                 if logp is not None:
-                    print(f'  ✓ {compound}: XLogP = {logp:.2f}')
+                    print(f'  {compound}: XLogP = {logp:.2f}')
                 else:
-                    print(f'  ✗ {compound}: not found')
+                    print(f'  {compound}: not found')
             
             merged['LogP_PubChem'] = logp_values
             
@@ -4911,9 +4911,9 @@ class DrugDataMerger:
                     logp = self.fetch_chembl_logp(compound, verbose=True)
                     logp_values.append(logp)
                     if logp is not None:
-                        print(f'  ✓ {compound}: LogP_exp = {logp:.2f}')
+                        print(f'  {compound}: LogP_exp = {logp:.2f}')
                     else:
-                        print(f'  ✗ {compound}: not found')
+                        print(f'  {compound}: not found')
                 
                 merged['LogP_ChEMBL'] = logp_values
                 
@@ -4994,29 +4994,29 @@ class DrugDataMerger:
                 missing_mw = self._merged_data['MW'].isna().sum()
                 print(f'  Molecular weights: {len(self._merged_data) - missing_mw}/{len(self._merged_data)} found')
                 if missing_mw > 0:
-                    print(f'  ⚠️  Missing MW for {missing_mw} compounds')
+                    print(f'  Warning: Missing MW for {missing_mw} compounds')
             else:
-                print(f'  ⚠️  MW column not present (set fetch_mw=True to auto-fetch)')
+                print(f'  Warning: MW column not present (set fetch_mw=True to auto-fetch)')
             
             # Check for LogP columns
             if 'LogP_PubChem' in self._merged_data.columns:
                 missing_logp = self._merged_data['LogP_PubChem'].isna().sum()
                 print(f'  Computed LogP (PubChem XLogP): {len(self._merged_data) - missing_logp}/{len(self._merged_data)} found')
                 if missing_logp > 0:
-                    print(f'  ⚠️  Missing LogP for {missing_logp} compounds')
+                    print(f'  Warning: Missing LogP for {missing_logp} compounds')
             elif 'LogP_ZINC' in self._merged_data.columns:  # Backward compatibility
                 missing_logp = self._merged_data['LogP_ZINC'].isna().sum()
                 print(f'  Computed LogP (ZINC/PubChem): {len(self._merged_data) - missing_logp}/{len(self._merged_data)} found')
                 if missing_logp > 0:
-                    print(f'  ⚠️  Missing LogP for {missing_logp} compounds')
+                    print(f'  Warning: Missing LogP for {missing_logp} compounds')
             else:
-                print(f'  ⚠️  LogP column not present (set fetch_pubchem_logp=True to auto-fetch)')
+                print(f'  Warning: LogP column not present (set fetch_pubchem_logp=True to auto-fetch)')
             
             if 'LogP_ChEMBL' in self._merged_data.columns:
                 missing_logp_chembl = self._merged_data['LogP_ChEMBL'].isna().sum()
                 print(f'  Experimental LogP (ChEMBL): {len(self._merged_data) - missing_logp_chembl}/{len(self._merged_data)} found')
                 if missing_logp_chembl > 0:
-                    print(f'  ⚠️  Missing experimental LogP for {missing_logp_chembl} compounds')
+                    print(f'  Warning: Missing experimental LogP for {missing_logp_chembl} compounds')
             
             # Count missing values per compound
             missing_pmf = self._merged_data['d_min_A'].isna().sum()
@@ -5856,7 +5856,7 @@ class ClayPath:
             assert np.allclose(cp.r_path,   cp2.r_path),   "r_path mismatch after load"
             assert np.allclose(cp.pmf_path, cp2.pmf_path), "pmf_path mismatch after load"
 
-        print("Smoke test: PASS ✓")
+        print("Smoke test: PASS ")
 
 
 # ============================================================================
@@ -7982,7 +7982,7 @@ Standard state  : c° = {self._C_STD:.4f} nm⁻³  (1 M)
                 out_path = output_dir / docx_filename
                 doc.save(str(out_path))
                 docx_path = str(out_path)
-                print(f'✓ Word saved: {out_path}')
+                print(f'Word saved: {out_path}')
 
             except ImportError:
                 print('[write_adsorption_analysis] python-docx not installed.')
@@ -8298,7 +8298,7 @@ class ClayKd1D:
                 try:
                     inst.compute(verbose=False)
                 except Exception as exc:
-                    print(f"  ⚠ {cname}: skipped ({exc})")
+                    print(f"  Warning: {cname}: skipped ({exc})")
                     continue
 
                 txt, _ = inst.write_adsorption_analysis(
@@ -8337,7 +8337,7 @@ class ClayKd1D:
                 out_path = output_dir / docx_filename
                 batch_doc.save(str(out_path))
                 docx_path = str(out_path)
-                print(f'✓ Batch Word saved: {out_path}')
+                print(f'Batch Word saved: {out_path}')
 
             return '\n'.join(all_texts), docx_path
 
@@ -8559,7 +8559,7 @@ Standard state  : c° = {self.c_std_A3:.4e} Å⁻³  (1 M),  A_site = {self.A_si
                 out_path = output_dir / docx_filename
                 doc.save(str(out_path))
                 docx_path = str(out_path)
-                print(f'✓ Word saved: {out_path}')
+                print(f'Word saved: {out_path}')
 
             except ImportError:
                 print('[write_adsorption_analysis] python-docx not installed.')
@@ -9250,7 +9250,7 @@ class DrugCorrelationPlotter:
             import os
             os.makedirs(os.path.dirname(output_path) or '.', exist_ok=True)
             plt.savefig(output_path, dpi=dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {output_path}')
+            print(f'Saved: {output_path}')
         
         if show:
             plt.show()
@@ -9693,7 +9693,7 @@ class DrugCorrelationPlotter:
             import os
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
             plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
-            print(f'✓ Saved: {output_path}')
+            print(f'Saved: {output_path}')
         
         if show:
             plt.show()

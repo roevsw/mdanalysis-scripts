@@ -565,7 +565,7 @@
                 # Save individual
                 ind_path = save_path.replace('.png', f'_panel{panel_idx+1}.png') if save_path else f'bridging_3d_cluster{cluster_id}_panel{panel_idx+1}.png'
                 fig_ind.savefig(ind_path, dpi=dpi, bbox_inches='tight', facecolor='white')
-                print(f"✓ Saved individual panel: {ind_path}")
+                print(f"Saved individual panel: {ind_path}")
                 plt.close(fig_ind)
                 individual_figs.append(fig_ind)
         
@@ -574,7 +574,7 @@
         # Save combined figure
         if save_combined_figure and save_path:
             fig.savefig(save_path, dpi=dpi, bbox_inches='tight', facecolor='white')
-            print(f"✓ Saved combined figure: {save_path}")
+            print(f"Saved combined figure: {save_path}")
         
         print(f"\n{'='*70}")
         print(f"Bridging geometry visualization complete!")

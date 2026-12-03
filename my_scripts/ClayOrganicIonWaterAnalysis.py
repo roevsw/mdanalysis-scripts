@@ -547,7 +547,7 @@ class ClayOrganicIonWaterAnalysis:
                     self._atomgroup_to_name[id(atoms)] = subgroup_name
                     
                     self.custom_selections[group_name][subgroup_name] = atoms
-                    print(f"✓ Defined {group_name}.{subgroup_name}: {len(atoms)} atoms")
+                    print(f"Defined {group_name}.{subgroup_name}: {len(atoms)} atoms")
                     
                     # Special handling for clay/MMT surface
                     if group_name == 'MMT_surface' and len(self.clay) == 0:
@@ -559,9 +559,9 @@ class ClayOrganicIonWaterAnalysis:
                         print(f"  → Updated clay selection: {len(self.clay)} atoms")
                         
                 except Exception as e:
-                    print(f"✗ Warning: Could not define {group_name}.{subgroup_name}: {e}")
+                    print(f"Warning: Could not define {group_name}.{subgroup_name}: {e}")
         
-        print(f"\n✓ Selection definitions complete")
+        print(f"\nSelection definitions complete")
         print(f"  Groups defined: {list(self.custom_selections.keys())}")
     
     def get_selection(self, path):
@@ -878,7 +878,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # If lists provided, calculate multiple RDFs and return dictionary
         if is_group1_list or is_group2_list:
-            print("🔄 Batch RDF calculation mode activated")
+            print("Batch RDF calculation mode activated")
             
             # Convert single strings to lists for uniform handling
             group1_list = group1_sel if is_group1_list else [group1_sel]
@@ -952,20 +952,20 @@ class ClayOrganicIonWaterAnalysis:
                 actual_njobs = min(njobs, total_all_rdfs, available_cpus) if njobs > 1 else 1
                 
                 if len(per_atom_tasks) > 0:
-                    print(f"⚡ Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
+                    print(f"Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
                     print(f"   ({len(grouped_tasks)} grouped + {len(per_atom_tasks)} per-atom)")
                     if actual_njobs < njobs:
                         if actual_njobs == available_cpus:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
                         else:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
                 else:
-                    print(f"⚡ Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
+                    print(f"Parallel mode: Using {actual_njobs} workers for {total_all_rdfs} RDFs")
                     if actual_njobs < njobs:
                         if actual_njobs == available_cpus:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (CPU limit)")
                         else:
-                            print(f"   ℹ️  Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
+                            print(f"   ℹ Auto-scaled from njobs={njobs} to {actual_njobs} (task count limit)")
                 
                 # Submit tasks to ProcessPoolExecutor
                 try:
@@ -1006,16 +1006,16 @@ class ClayOrganicIonWaterAnalysis:
                             
                             completed += 1
                             task_type = "per-atom" if task['is_per_atom'] else "grouped"
-                            print(f"✓ [{completed}/{total_all_rdfs}] {label} ({task_type})")
+                            print(f"[{completed}/{total_all_rdfs}] {label} ({task_type})")
                 
                 except Exception as e:
-                    print(f"⚠️ Parallel execution failed: {e}")
+                    print(f"Warning: Parallel execution failed: {e}")
                     print("  Falling back to sequential execution...")
                     actual_njobs = 1  # Fall back to sequential
             
             # Sequential execution (fallback or njobs=1)
             if actual_njobs == 1:
-                print(f"📋 Sequential mode: Processing {total_rdfs} RDFs")
+                print(f"Sequential mode: Processing {total_rdfs} RDFs")
                 current_rdf = 0
                 
                 for g1_sel in group1_list:
@@ -1058,7 +1058,7 @@ class ClayOrganicIonWaterAnalysis:
                         # Check if it has 3+ unique atom types (multi-atom functional group)
                         unique_atom_names = set(g2_group.names)
                         if len(unique_atom_names) >= 3:
-                            print(f"  📊 Calculating per-atom RDFs for {g2_label} ({len(unique_atom_names)} atom types)")
+                            print(f"  Calculating per-atom RDFs for {g2_label} ({len(unique_atom_names)} atom types)")
                             
                             # Calculate RDF for each unique atom type
                             for atom_name in sorted(unique_atom_names):
@@ -1091,7 +1091,7 @@ class ClayOrganicIonWaterAnalysis:
                                     atom_rdf._parent_group = g2_label
                                 results_dict[atom_label] = atom_rdf
             
-            print(f"\n✅ Batch RDF calculation complete! Generated {len(results_dict)} RDFs")
+            print(f"\nBatch RDF calculation complete! Generated {len(results_dict)} RDFs")
             print(f"   Labels: {list(results_dict.keys())}")
             return results_dict
         
@@ -1121,7 +1121,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing RDF cache: {cache_file}")
+            print(f"Found existing RDF cache: {cache_file}")
             try:
                 print("   Loading cached RDF results...")
                 cached_data = np.load(cache_file, allow_pickle=True)
@@ -1141,34 +1141,34 @@ class ClayOrganicIonWaterAnalysis:
                     edges=cached_data['edges']
                 )
                 
-                print(f"   ✅ Loaded cached RDF successfully!")
+                print(f"   Loaded cached RDF successfully!")
                 print(f"   RDF range: {results.bins[0]:.2f} - {results.bins[-1]:.2f} Å")
                 return results
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to load cache: {e}")
+                print(f"   Warning: Failed to load cache: {e}")
                 print(f"   Recalculating RDF...")
         
         # Perform RDF calculation
         if len(group1) == 0 or len(group2) == 0:
             raise ValueError("One or both atom groups are empty")
         
-        print(f"  🔍 Starting RDF calculation: {len(group1)} × {len(group2)} atoms")
+        print(f"  Starting RDF calculation: {len(group1)} × {len(group2)} atoms")
         nbins = int((range[1] - range[0]) / bin_width)
-        print(f"  📊 Using {nbins} bins, method: {center_method}")
+        print(f"  Using {nbins} bins, method: {center_method}")
         
         # Use different calculation methods based on center_method
         if center_method in ['COM', 'COG']:
             # Use center-based RDF calculation
-            print(f"  ⚙️ Using custom center-based RDF calculation")
+            print(f"  Using custom center-based RDF calculation")
             results = self._rdf_with_centers(group1, group2, nbins, range, step, 
                                             njobs, center_method, normalize)
         else:
             # Use standard InterRDF calculation
-            print(f"  ⚙️ Initializing MDAnalysis InterRDF...")
+            print(f"  Initializing MDAnalysis InterRDF...")
             rdf_analysis = InterRDF(group1, group2, nbins=nbins, range=range, 
                           norm='rdf' if normalize else 'none', verbose=True)
-            print(f"  ▶️ Running InterRDF.run(step={step}, njobs={njobs})...")
+            print(f"  ▶Running InterRDF.run(step={step}, njobs={njobs})...")
             
             # Run with multiprocessing support and fallback
             # Note: InterRDF does not support parallel processing in any MDAnalysis version
@@ -1179,15 +1179,15 @@ class ClayOrganicIonWaterAnalysis:
                 try:
                     rdf_analysis.run(step=step, njobs=njobs)
                 except Exception as e:
-                    print(f"  ⚠️ Multiprocessing not supported by InterRDF - using single thread")
+                    print(f"  Warning: Multiprocessing not supported by InterRDF - using single thread")
                     rdf_analysis.run(step=step)
             
-            print(f"  ✅ InterRDF calculation complete!")
+            print(f"  InterRDF calculation complete!")
             results = rdf_analysis.results
         
         # Save to cache if requested
         if save_cache:
-            print(f"\n💾 Saving RDF to cache: {cache_file}")
+            print(f"\nSaving RDF to cache: {cache_file}")
             try:
                 np.savez(cache_file,
                         bins=results.bins,
@@ -1200,10 +1200,10 @@ class ClayOrganicIonWaterAnalysis:
                         step=step,
                         center_method=center_method,
                         normalize=normalize)
-                print(f"   ✅ Cache saved successfully!")
-                print(f"   📁 File: {cache_file}")
+                print(f"   Cache saved successfully!")
+                print(f"   File: {cache_file}")
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
+                print(f"   Warning: Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
         return results
@@ -1278,7 +1278,7 @@ class ClayOrganicIonWaterAnalysis:
         
         results = RDFResults(bin_centers, rdf, rdf_hist, bins)
         
-        print(f"✓ Complete! Processed {n_frames} frames")
+        print(f"Complete! Processed {n_frames} frames")
         print(f"  First peak: {bin_centers[np.argmax(rdf[:50])]:.2f} Å (g(r)={np.max(rdf[:50]):.3f})")
         
         return results
@@ -1484,7 +1484,7 @@ class ClayOrganicIonWaterAnalysis:
         # Load existing ion cache if available
         ion_cached = False
         if save_cache and not force_rerun and ion_cache_file and os.path.exists(ion_cache_file):
-            print(f"\n📂 Found existing ion cache: {ion_cache_file}")
+            print(f"\nFound existing ion cache: {ion_cache_file}")
             try:
                 print("   Loading cached ion results...")
                 cached_data = np.load(ion_cache_file, allow_pickle=True)
@@ -1492,16 +1492,16 @@ class ClayOrganicIonWaterAnalysis:
                 results['ions'] = cached_results.get('ions', {})
                 if 'metadata' in cached_results:
                     results['metadata']['n_frames'] = cached_results['metadata'].get('n_frames', 0)
-                print(f"   ✅ Loaded {len(results['ions'])} ion types from cache")
+                print(f"   Loaded {len(results['ions'])} ion types from cache")
                 ion_cached = True
             except Exception as e:
-                print(f"   ⚠️ Failed to load ion cache: {e}")
+                print(f"   Warning: Failed to load ion cache: {e}")
                 results['ions'] = {}
         
         # Load existing organic cache if available
         org_cached = False
         if save_cache and not force_rerun and org_cache_file and os.path.exists(org_cache_file):
-            print(f"\n📂 Found existing organic cache: {org_cache_file}")
+            print(f"\nFound existing organic cache: {org_cache_file}")
             try:
                 print("   Loading cached organic results...")
                 cached_data = np.load(org_cache_file, allow_pickle=True)
@@ -1509,45 +1509,45 @@ class ClayOrganicIonWaterAnalysis:
                 results['organics'] = cached_results.get('organics', {})
                 if 'metadata' in cached_results and results['metadata']['n_frames'] == 0:
                     results['metadata']['n_frames'] = cached_results['metadata'].get('n_frames', 0)
-                print(f"   ✅ Loaded {len(results['organics'])} organic parts from cache")
+                print(f"   Loaded {len(results['organics'])} organic parts from cache")
                 org_cached = True
             except Exception as e:
-                print(f"   ⚠️ Failed to load organic cache: {e}")
+                print(f"   Warning: Failed to load organic cache: {e}")
                 results['organics'] = {}
         
         # If both are cached, return merged results
         if ion_cached and org_cached:
-            print(f"\n✅ Both ions and organics loaded from cache - returning merged results")
+            print(f"\nBoth ions and organics loaded from cache - returning merged results")
             self.results['competitive_adsorption'] = results
             return results
         
         # If ions are cached and no organics requested, return ion results
         if ion_cached and not organic_parts:
-            print(f"\n✅ Ion data loaded from cache, no organics requested - returning results")
+            print(f"\nIon data loaded from cache, no organics requested - returning results")
             self.results['competitive_adsorption'] = results
             return results
         
         # If organics are cached and no ions requested, return organic results
         if org_cached and not ion_types:
-            print(f"\n✅ Organic data loaded from cache, no ions requested - returning results")
+            print(f"\nOrganic data loaded from cache, no ions requested - returning results")
             self.results['competitive_adsorption'] = results
             return results
         
         # If only analyzing ions and they're cached, just need organics
         if ion_types and ion_cached and organic_parts:
-            print(f"\n🔄 Ion data loaded from cache, will calculate organics only")
+            print(f"\nIon data loaded from cache, will calculate organics only")
             ion_types = []  # Skip ion calculation
         
         # If only analyzing organics and they're cached, just need ions
         if organic_parts and org_cached and ion_types:
-            print(f"\n🔄 Organic data loaded from cache, will calculate ions only")
+            print(f"\nOrganic data loaded from cache, will calculate ions only")
             organic_parts = {}  # Skip organic calculation
         
         # Initialize storage for each ion type (ion -> target -> range)
         # Only initialize as lists if we need to calculate (not if already cached as dicts)
         for ion_name in ion_types:
             if ion_name not in self.ions:
-                print(f"  ⚠️ Warning: Ion '{ion_name}' not found in self.ions")
+                print(f"  Warning: Ion '{ion_name}' not found in self.ions")
                 continue
             if ion_name not in results['ions']:
                 # New ion - create structure
@@ -1611,7 +1611,7 @@ class ClayOrganicIonWaterAnalysis:
         need_calculation = bool(ion_types) or bool(organic_parts)
         
         if not need_calculation:
-            print(f"\n✅ All requested data loaded from cache - no calculation needed")
+            print(f"\nAll requested data loaded from cache - no calculation needed")
             self.results['competitive_adsorption'] = results
             return results
         
@@ -1625,7 +1625,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Process trajectory
         if actual_njobs > 1:
-            print(f"\n⚡ Parallel mode: Using {actual_njobs} workers for {total_frames} frames")
+            print(f"\nParallel mode: Using {actual_njobs} workers for {total_frames} frames")
             
             # Prepare selection strings for workers
             target_sel_dict = {}
@@ -1687,7 +1687,7 @@ class ClayOrganicIonWaterAnalysis:
                     for future in as_completed(futures):
                         worker_result = future.result()
                         worker_results.append(worker_result)
-                        print(f"  ✓ Worker completed ({len(worker_results)}/{actual_njobs})")
+                        print(f"  Worker completed ({len(worker_results)}/{actual_njobs})")
                 
                 # Merge results from all workers
                 print("\n  Merging results from workers...")
@@ -1721,13 +1721,13 @@ class ClayOrganicIonWaterAnalysis:
                 n_frames = total_frames
                 
             except Exception as e:
-                print(f"\n⚠️  Parallel execution failed: {e}")
+                print(f"\nWarning: Parallel execution failed: {e}")
                 print("  Falling back to sequential mode...")
                 actual_njobs = 1
         
         # Sequential execution (fallback or njobs=1)
         if actual_njobs == 1:
-            print(f"\n📋 Sequential mode: Processing {total_frames} frames (step={step})...")
+            print(f"\nSequential mode: Processing {total_frames} frames (step={step})...")
             n_frames = 0
             
             for ts in tqdm(self.u.trajectory[::step], desc="Computing distances"):
@@ -1839,29 +1839,29 @@ class ClayOrganicIonWaterAnalysis:
         if save_cache:
             # Save ion cache if we have ion data
             if ion_cache_file and results['ions']:
-                print(f"\n💾 Saving ion results to cache: {ion_cache_file}")
+                print(f"\nSaving ion results to cache: {ion_cache_file}")
                 try:
                     ion_results = {
                         'ions': results['ions'],
                         'metadata': results['metadata']
                     }
                     np.savez(ion_cache_file, results=ion_results)
-                    print(f"   ✅ Ion cache saved successfully!")
+                    print(f"   Ion cache saved successfully!")
                 except Exception as e:
-                    print(f"   ⚠️ Failed to save ion cache: {e}")
+                    print(f"   Warning: Failed to save ion cache: {e}")
             
             # Save organic cache if we have organic data
             if org_cache_file and results['organics']:
-                print(f"\n💾 Saving organic results to cache: {org_cache_file}")
+                print(f"\nSaving organic results to cache: {org_cache_file}")
                 try:
                     org_results = {
                         'organics': results['organics'],
                         'metadata': results['metadata']
                     }
                     np.savez(org_cache_file, results=org_results)
-                    print(f"   ✅ Organic cache saved successfully!")
+                    print(f"   Organic cache saved successfully!")
                 except Exception as e:
-                    print(f"   ⚠️ Failed to save organic cache: {e}")
+                    print(f"   Warning: Failed to save organic cache: {e}")
         
         # Print summary
         print("\n" + "="*80)
@@ -1870,7 +1870,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Print IONS table
         if results['ions']:
-            print("\n📊 IONS:")
+            print("\nIONS:")
             # Collect all data for table
             ion_data = []
             for ion_name in sorted(results['ions'].keys()):
@@ -1901,7 +1901,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Print ORGANICS table
         if results['organics']:
-            print("\n📊 ORGANICS:")
+            print("\nORGANICS:")
             
             # Check if data is per-atom or aggregated by examining first entry
             first_org = list(results['organics'].keys())[0]
@@ -2742,7 +2742,7 @@ class ClayOrganicIonWaterAnalysis:
         # Check cache
         if not force_rerun and os.path.exists(cache_file):
             try:
-                print(f"\n📂 Loading cached EDL analysis from: {cache_file}")
+                print(f"\nLoading cached EDL analysis from: {cache_file}")
                 cached_data = np.load(cache_file, allow_pickle=True)
                 
                 # Reconstruct results dictionary
@@ -2775,11 +2775,11 @@ class ClayOrganicIonWaterAnalysis:
                     results['total_charge_density'] = cached_data['total_charge_density']
                 
                 self.results['edl_analysis'] = results
-                print("✅ Cached data loaded successfully!")
+                print("Cached data loaded successfully!")
                 return results
                 
             except Exception as e:
-                print(f"⚠️  Cache load failed ({e}), recalculating...")
+                print(f"Warning: Cache load failed ({e}), recalculating...")
         
         # Physical constants
         k_B = 1.381e-23  # J/K
@@ -2823,7 +2823,7 @@ class ClayOrganicIonWaterAnalysis:
         print(f"\nClay surface selection:")
         print(f"  Number of atoms: {n_clay_atoms}")
         if n_clay_atoms == 0:
-            raise ValueError("❌ No atoms found in clay_surface_sel! Check your selection string.")
+            raise ValueError("No atoms found in clay_surface_sel! Check your selection string.")
         
         # Determine clay surface position (average z-position)
         clay_surface_positions = []
@@ -2856,7 +2856,7 @@ class ClayOrganicIonWaterAnalysis:
         # Warn if selection might span both surfaces
         spread = z_max_clay - z_min_clay
         if spread > (box_z / 3):
-            print(f"  ⚠️  WARNING: Clay selection spans {spread:.1f} Å")
+            print(f"  WARNING: Clay selection spans {spread:.1f} Å")
             print(f"     This might include BOTH top and bottom surfaces!")
             if center_box:
                 print(f"     With centering enabled, use 'prop z > 0' (top) or 'prop z < 0' (bottom).")
@@ -3007,9 +3007,9 @@ class ClayOrganicIonWaterAnalysis:
                         all_clay_atoms = self.u.select_atoms(f"resname {clay_resname}")
                         print(f"  Total clay atoms: {len(all_clay_atoms)}")
                     except Exception as e:
-                        print(f"  ⚠️  Warning: Could not select clay atoms by resname: {e}")
+                        print(f"  Warning: Could not select clay atoms by resname: {e}")
                 else:
-                    print("  ⚠️  Warning: Could not determine clay resname from surface selection")
+                    print("  Warning: Could not determine clay resname from surface selection")
             
             # Calculate clay charge density if we have atoms
             if all_clay_atoms is not None and len(all_clay_atoms) > 0:
@@ -3053,11 +3053,11 @@ class ClayOrganicIonWaterAnalysis:
                     print(f"  Clay charge density range: {np.min(clay_charge_density):.6f} to {np.max(clay_charge_density):.6f} e/Å³")
                     
                 except Exception as e:
-                    print(f"  ⚠️  Warning: Could not calculate clay charge density: {e}")
+                    print(f"  Warning: Could not calculate clay charge density: {e}")
                     clay_charge_density = None
                     clay_number_density = None
             else:
-                print("  ⚠️  Skipping clay charge density calculation (no clay atoms found)")
+                print("  Warning: Skipping clay charge density calculation (no clay atoms found)")
         
         # === ORGANIC CHARGE DENSITY (OPTIONAL) ===
         organic_charge_density = None
@@ -3107,11 +3107,11 @@ class ClayOrganicIonWaterAnalysis:
                     print(f"  Organic charge density range: {np.min(organic_charge_density):.6f} to {np.max(organic_charge_density):.6f} e/Å³")
                     
                 except Exception as e:
-                    print(f"  ⚠️  Warning: Could not calculate organic charge density: {e}")
+                    print(f"  Warning: Could not calculate organic charge density: {e}")
                     organic_charge_density = None
                     organic_number_density = None
             else:
-                print("  ⚠️  Skipping organic charge density calculation (no organic atoms found)")
+                print("  Warning: Skipping organic charge density calculation (no organic atoms found)")
         
         # Determine bulk region for concentration calculation
         z_min = np.min(z_centers)
@@ -3395,9 +3395,9 @@ class ClayOrganicIonWaterAnalysis:
             print(f"  (Mobile+organic includes salt ions + organic partial charges)")
 
         if abs(total_charge_full) * xy_area > 0.5:
-            print(f"  ⚠️  Warning: System not charge neutral!")
+            print(f"  Warning: System not charge neutral!")
         else:
-            print(f"  ✓ System is approximately charge neutral")
+            print(f"  System is approximately charge neutral")
         
         # Calculate electrostatic potential via Poisson equation
         print(f"\nSolving Poisson equation for electrostatic potential...")
@@ -3449,7 +3449,7 @@ class ClayOrganicIonWaterAnalysis:
                 print(f"  Total layer charge: {total_layer_charge:.4f} e")
                 print(f"  Per-face charge (layer / {n_faces_total}): {total_clay_charge:.4f} e")
             except Exception as e:
-                print(f"  ⚠️  Warning: Could not calculate clay surface charge ({e})")
+                print(f"  Warning: Could not calculate clay surface charge ({e})")
                 print(f"     Assuming neutral clay (σ=0). Specify clay_surface_charge parameter.")
                 total_clay_charge = 0.0
         else:
@@ -3568,7 +3568,7 @@ class ClayOrganicIonWaterAnalysis:
         # === SAVE CACHE ===
         if save_cache:
             try:
-                print(f"\n💾 Saving results to cache: {cache_file}")
+                print(f"\nSaving results to cache: {cache_file}")
                 
                 # Prepare data for saving
                 save_dict = {
@@ -3601,10 +3601,10 @@ class ClayOrganicIonWaterAnalysis:
                 
                 # Save to npz file
                 np.savez_compressed(cache_file, **save_dict)
-                print(f"✅ Cache saved successfully!")
+                print(f"Cache saved successfully!")
                 
             except Exception as e:
-                print(f"⚠️  Cache save failed: {e}")
+                print(f"Warning: Cache save failed: {e}")
         
         # === PRINT SUMMARY REPORT ===
         if summary_report:
@@ -3765,7 +3765,7 @@ class ClayOrganicIonWaterAnalysis:
             # Check cache
             if not force_rerun and os.path.exists(cache_file):
                 try:
-                    print(f"\n📂 Loading cached EDL analysis from: {cache_file}")
+                    print(f"\nLoading cached EDL analysis from: {cache_file}")
                     cached_data = np.load(cache_file, allow_pickle=True)
                     
                     # Reconstruct results dictionary
@@ -3792,11 +3792,11 @@ class ClayOrganicIonWaterAnalysis:
                         results['gouy_chapman_comparison'] = cached_data['gouy_chapman_comparison'].item()
                     
                     self.results['edl_analysis'] = results
-                    print("✅ Cached data loaded successfully!")
+                    print("Cached data loaded successfully!")
                     return results
                     
                 except Exception as e:
-                    print(f"⚠️  Cache load failed ({e}), recalculating...")
+                    print(f"Warning: Cache load failed ({e}), recalculating...")
             
             # Physical constants
             k_B = 1.381e-23  # J/K
@@ -3846,7 +3846,7 @@ class ClayOrganicIonWaterAnalysis:
             print(f"\nClay surface selection:")
             print(f"  Number of atoms: {n_clay_atoms}")
             if n_clay_atoms == 0:
-                raise ValueError("❌ No atoms found in clay_surface_sel! Check your selection string.")
+                raise ValueError("No atoms found in clay_surface_sel! Check your selection string.")
             
             # Determine clay surface position (average z-position)
             clay_surface_positions = []
@@ -3872,7 +3872,7 @@ class ClayOrganicIonWaterAnalysis:
             # Warn if selection might span both surfaces
             spread = z_max_clay - z_min_clay
             if spread > (box_z / 3):
-                print(f"  ⚠️  WARNING: Clay selection spans {spread:.1f} Å")
+                print(f"  WARNING: Clay selection spans {spread:.1f} Å")
                 print(f"     This might include BOTH top and bottom surfaces!")
                 if center_box:
                     print(f"     With centering enabled, use 'prop z > 0' (top) or 'prop z < 0' (bottom).")
@@ -4016,9 +4016,9 @@ class ClayOrganicIonWaterAnalysis:
                             all_clay_atoms = self.u.select_atoms(f"resname {clay_resname}")
                             print(f"  Total clay atoms: {len(all_clay_atoms)}")
                         except Exception as e:
-                            print(f"  ⚠️  Warning: Could not select clay atoms by resname: {e}")
+                            print(f"  Warning: Could not select clay atoms by resname: {e}")
                     else:
-                        print("  ⚠️  Warning: Could not determine clay resname from surface selection")
+                        print("  Warning: Could not determine clay resname from surface selection")
                 
                 # Calculate clay charge density if we have atoms
                 if all_clay_atoms is not None and len(all_clay_atoms) > 0:
@@ -4062,11 +4062,11 @@ class ClayOrganicIonWaterAnalysis:
                         print(f"  Clay charge density range: {np.min(clay_charge_density):.6f} to {np.max(clay_charge_density):.6f} e/Å³")
                         
                     except Exception as e:
-                        print(f"  ⚠️  Warning: Could not calculate clay charge density: {e}")
+                        print(f"  Warning: Could not calculate clay charge density: {e}")
                         clay_charge_density = None
                         clay_number_density = None
                 else:
-                    print("  ⚠️  Skipping clay charge density calculation (no clay atoms found)")
+                    print("  Warning: Skipping clay charge density calculation (no clay atoms found)")
             
             # Determine bulk region for concentration calculation
             z_min = np.min(z_centers)
@@ -4251,9 +4251,9 @@ class ClayOrganicIonWaterAnalysis:
             print(f"  Charge per area: {total_charge/xy_area:.6f} e/Å²")
             
             if abs(total_charge) > 1e-3:
-                print(f"  ⚠️  Warning: System not charge neutral!")
+                print(f"  Warning: System not charge neutral!")
             else:
-                print(f"  ✓ System is approximately charge neutral")
+                print(f"  System is approximately charge neutral")
             
             # Calculate electrostatic potential via Poisson equation
             print(f"\nSolving Poisson equation for electrostatic potential...")
@@ -4294,7 +4294,7 @@ class ClayOrganicIonWaterAnalysis:
                     print(f"  Total layer charge: {total_layer_charge:.4f} e")
                     print(f"  Per-face charge (layer / 2): {total_clay_charge:.4f} e")
                 except Exception as e:
-                    print(f"  ⚠️  Warning: Could not calculate clay surface charge ({e})")
+                    print(f"  Warning: Could not calculate clay surface charge ({e})")
                     print(f"     Assuming neutral clay (σ=0). Specify clay_surface_charge parameter.")
                     total_clay_charge = 0.0
             else:
@@ -4399,7 +4399,7 @@ class ClayOrganicIonWaterAnalysis:
             # === SAVE CACHE ===
             if save_cache:
                 try:
-                    print(f"\n💾 Saving results to cache: {cache_file}")
+                    print(f"\nSaving results to cache: {cache_file}")
                     
                     # Prepare data for saving
                     save_dict = {
@@ -4426,10 +4426,10 @@ class ClayOrganicIonWaterAnalysis:
                     
                     # Save to npz file
                     np.savez_compressed(cache_file, **save_dict)
-                    print(f"✅ Cache saved successfully!")
+                    print(f"Cache saved successfully!")
                     
                 except Exception as e:
-                    print(f"⚠️  Cache save failed: {e}")
+                    print(f"Warning: Cache save failed: {e}")
             
             # === PRINT SUMMARY REPORT ===
             if summary_report:
@@ -4511,14 +4511,14 @@ class ClayOrganicIonWaterAnalysis:
         edl_params['debye_fit_method'] = debye_fit_method
 
         if debye_fit_method == 'theoretical_only':
-            print("  ℹ️  debye_fit_method='theoretical_only' — λ_D,theory only (no fit).")
+            print("  ℹ debye_fit_method='theoretical_only' — λ_D,theory only (no fit).")
             print("      Recommended for I ≥ 0.34 M (Bourg & Sposito 2011, §3.4).")
         elif debye_fit_method != 'default':
-            print(f"  ℹ️  debye_fit_method='{debye_fit_method}'")
+            print(f"  ℹ debye_fit_method='{debye_fit_method}'")
 
         # Set manual peaks for bottom surface if provided
         if bottom_peak_positions is not None:
-            print("\n🔻 Setting manual peaks for BOTTOM surface...")
+            print("\nSetting manual peaks for BOTTOM surface...")
             self.analyze_ion_peaks_manual(
                 peak_positions_dict=bottom_peak_positions,
                 show_plot=False
@@ -4536,7 +4536,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Set manual peaks for top surface if provided
         if top_peak_positions is not None:
-            print("\n🔺 Setting manual peaks for TOP surface...")
+            print("\nSetting manual peaks for TOP surface...")
             self.analyze_ion_peaks_manual(
                 peak_positions_dict=top_peak_positions,
                 show_plot=False
@@ -4715,7 +4715,7 @@ class ClayOrganicIonWaterAnalysis:
                 reliable = False
                 body += [
                     "",
-                    f"  ⚠  I = {I_M:.3f} M ≥ 0.34 M  →  CHARGE INVERSION REGIME",
+                    f"  Warning: I = {I_M:.3f} M ≥ 0.34 M  →  CHARGE INVERSION REGIME",
                     f"     (Bourg & Sposito 2011, Section 3.4 + Fig. 8)",
                     f"",
                     f"     At this ionic strength Ca²⁺ over-compensates the clay charge.",
@@ -4724,7 +4724,7 @@ class ClayOrganicIonWaterAnalysis:
                     f"     The fitted λ_D simply reflects the width of the inversion",
                     f"     feature, NOT the electrostatic screening length.",
                     f"",
-                    f"     ✔  Recommended diagnostic:  Γ(d) screening function",
+                    f"      Recommended diagnostic:  Γ(d) screening function",
                     f"        → call  validate_against_bourg2011(edl_combined, {I_M:.2f})",
                     f"           and  plot_screening_function(bourg_result, units='per_uc')",
                     f"",
@@ -4739,12 +4739,12 @@ class ClayOrganicIonWaterAnalysis:
                     reliable = False
                     body += [
                         "",
-                        f"  ⚠  theory/fitted = {ratio:.2f}  (outside 0.5–2.0 expected range)",
+                        f"  Warning: theory/fitted = {ratio:.2f}  (outside 0.5–2.0 expected range)",
                         f"     Large discrepancy may indicate charge inversion or ion correlations.",
                         f"     Consider using Γ(d) as primary diagnostic.",
                     ]
                 else:
-                    body.append(f"  ✔  Fit appears reliable (I < 0.34 M, ratio within bounds).")
+                    body.append(f"   Fit appears reliable (I < 0.34 M, ratio within bounds).")
 
             status = 'RELIABLE' if reliable else 'NOT RELIABLE — use Γ(d) instead'
             highlights.append({'title': 'DEBYE LENGTH RELIABILITY', 'status': status, 'body': body})
@@ -5291,7 +5291,7 @@ class ClayOrganicIonWaterAnalysis:
                 'deviation_fraction': dev,
                 'pb_likely_valid': dev <= 0.20,
                 'warning': (
-                    f"⚠️  PB deviation = {dev*100:.1f}% (>20%). "
+                    f"Warning: PB deviation = {dev*100:.1f}% (>20%). "
                     "Charge inversion or ion pairing effects likely."
                     if dev > 0.20 else None
                 ),
@@ -5318,7 +5318,7 @@ class ClayOrganicIonWaterAnalysis:
               f"{'Error':>9} {'Dev%':>8} {'OK?':>6}")
         print("   " + "-"*62)
         for ion, cmp in comparison.items():
-            ok = "✓" if cmp['within_bourg_error'] else "✗"
+            ok = "yes" if cmp['within_bourg_error'] else "no"
             print(f"   {ion:<6} {cmp['calculated_ions_per_uc']:>16.3f} "
                   f"{cmp['bourg_ions_per_uc']:>17.3f} "
                   f"±{cmp['bourg_error']:>7.3f} "
@@ -5332,7 +5332,7 @@ class ClayOrganicIonWaterAnalysis:
 
         print(f"\n── Charge inversion (Γ(d) screening function) ────────────")
         if inversion_d is not None:
-            print(f"   ⚠️  CHARGE INVERSION DETECTED at d = {inversion_d:.2f} Å from surface")
+            print(f"   Warning: CHARGE INVERSION DETECTED at d = {inversion_d:.2f} Å from surface")
             print(f"   Overcompensation factor: {overcompensation_factor:.2f}×σ_surf")
         else:
             print(f"   No charge inversion detected (Γ(d) stays negative)")
@@ -5344,7 +5344,7 @@ class ClayOrganicIonWaterAnalysis:
             print(f"   λ_D theoretical: {pb['lambda_D_theoretical_A']:.2f} Å")
             print(f"   λ_D fitted:      {pb['lambda_D_fitted_A']:.2f} Å")
             print(f"   Deviation:       {pb['deviation_fraction']*100:.1f}%  "
-                  f"{'✓ PB likely valid' if pb['pb_likely_valid'] else '✗ PB may be invalid'}")
+                  f"{'PB likely valid' if pb['pb_likely_valid'] else 'PB may be invalid'}")
             if pb.get('warning'):
                 print(f"   {pb['warning']}")
         else:
@@ -5406,7 +5406,7 @@ class ClayOrganicIonWaterAnalysis:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, 'wb') as f:
             pickle.dump(combined_edl, f, protocol=pickle.HIGHEST_PROTOCOL)
-        print(f"💾 Combined EDL saved: {path}")
+        print(f"Combined EDL saved: {path}")
 
     @staticmethod
     def load_combined_edl(path):
@@ -5546,7 +5546,7 @@ class ClayOrganicIonWaterAnalysis:
 
         if save_plot:
             fig.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Saved: {filename}")
+            print(f"Saved: {filename}")
 
         if return_fig:
             return fig, ax
@@ -5696,10 +5696,10 @@ class ClayOrganicIonWaterAnalysis:
                 for k in ('raw_d', 'raw_r'):
                     if k in result and result[k].dtype == object:
                         result[k] = None
-                print(f"  ✅ Loaded cache: {os.path.basename(cache_file)}")
+                print(f"  Loaded cache: {os.path.basename(cache_file)}")
                 return result
             except Exception as e:
-                print(f"  ⚠️  Cache load failed ({e}), recomputing …")
+                print(f"  Warning: Cache load failed ({e}), recomputing …")
 
         # ------------------------------------------------------------------ #
         # 1. Extract surface geometry and state boundaries                    #
@@ -5858,7 +5858,7 @@ class ClayOrganicIonWaterAnalysis:
                 n_ref_ion_frames += 1
 
         if n_ref_ion_frames == 0:
-            print(f"  ⚠️  No reference ions found in state '{state}'. "
+            print(f"  Warning: No reference ions found in state '{state}'. "
                   "Check adsorption state boundaries vs your data.")
             return None
 
@@ -5947,9 +5947,9 @@ class ClayOrganicIonWaterAnalysis:
                 if return_dict.get('raw_r') is None:
                     save_dict['raw_r'] = np.array(None, dtype=object)
                 np.savez(cache_file, **save_dict)
-                print(f"  💾 Cache saved: {os.path.basename(cache_file)}")
+                print(f"  Cache saved: {os.path.basename(cache_file)}")
             except Exception as e:
-                print(f"  ⚠️  Cache save failed: {e}")
+                print(f"  Warning: Cache save failed: {e}")
 
         return return_dict
 
@@ -6008,7 +6008,7 @@ class ClayOrganicIonWaterAnalysis:
             r_edges = np.arange(r_min, r_max + r_step / 2, r_step)
             hist_top = _clip(m_top, d_edges, r_edges)
             hist_bot = _clip(m_bot, d_edges, r_edges)
-            print(f"  ⚠️  Grid mismatch — clipped to common range: "
+            print(f"  Warning: Grid mismatch — clipped to common range: "
                   f"d=[{d_edges[0]:.1f},{d_edges[-1]:.1f}] "
                   f"r=[{r_edges[0]:.1f},{r_edges[-1]:.1f}]")
         else:
@@ -6324,7 +6324,7 @@ class ClayOrganicIonWaterAnalysis:
 
         if save_plot:
             fig.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Saved: {filename}  "
+            print(f"Saved: {filename}  "
                   f"(ion_d={ion_d:.2f} Å, IHP={m['ihp_distance']:.2f} Å, "
                   f"OHP={m['ohp_distance']:.2f} Å)")
 
@@ -6486,7 +6486,7 @@ class ClayOrganicIonWaterAnalysis:
                 if raw_d is None or len(raw_d) == 0:
                     # Fall back to a fake scatter using the histogram:
                     # re-expand bins to approximate individual positions
-                    print(f"  ⚠️  No raw positions in map '{label}'. "
+                    print(f"  Warning: No raw positions in map '{label}'. "
                           "Re-run compute_solvation_density_map with "
                           "collect_raw_positions=True for Bourg scatter style.")
                     # Render dense imshow as fallback
@@ -6564,7 +6564,7 @@ class ClayOrganicIonWaterAnalysis:
 
         if save_plot:
             fig.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Plot saved: {filename}")
+            print(f"Plot saved: {filename}")
 
         if return_fig:
             return fig, axes
@@ -6697,7 +6697,7 @@ class ClayOrganicIonWaterAnalysis:
 
         for ion in ions_to_plot:
             if ion not in combined['ion_densities']:
-                print(f"  ⚠️  Ion '{ion}' not found in combined data — skipping.")
+                print(f"  Warning: Ion '{ion}' not found in combined data — skipping.")
                 continue
             rho = combined['ion_densities'][ion] * conv
             color = _default_colors.get(ion, None)
@@ -6743,7 +6743,7 @@ class ClayOrganicIonWaterAnalysis:
 
         if save_plot:
             fig.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Plot saved: {filename}")
+            print(f"Plot saved: {filename}")
 
         if return_fig:
             return fig, ax
@@ -6940,9 +6940,9 @@ class ClayOrganicIonWaterAnalysis:
         manual_peaks = None
         if use_manual_peaks and 'ion_peak_analysis' in self.results:
             manual_peaks = self.results['ion_peak_analysis']
-            print("  ℹ️  Using MANUAL peak data for IHP/OHP (use_manual_peaks=True)")
+            print("  ℹ Using MANUAL peak data for IHP/OHP (use_manual_peaks=True)")
         elif use_manual_peaks and 'ion_peak_analysis' not in self.results:
-            print("  ⚠️  use_manual_peaks=True but no manual peaks found - using automatic detection")
+            print("  Warning: use_manual_peaks=True but no manual peaks found - using automatic detection")
         
         # Find first minimum in total cation density after surface
         cation_density = np.zeros_like(z_centers)
@@ -7025,7 +7025,7 @@ class ClayOrganicIonWaterAnalysis:
             beyond_surface_idx = z_centers > surface_position
         
         if not np.any(beyond_surface_idx):
-            print("  ⚠️  Warning: No data points toward solution from surface")
+            print("  Warning: No data points toward solution from surface")
             return {'ihp_position': None, 'ohp_position': None}
         
         # Limit search to reasonable distance from surface (max 15 Å)
@@ -7040,7 +7040,7 @@ class ClayOrganicIonWaterAnalysis:
             search_region_idx = (z_centers > surface_position) & (z_centers < surface_position + max_search_distance)
         
         if not np.any(search_region_idx):
-            print(f"  ⚠️  Warning: No data in search region ({max_search_distance} Å from surface)")
+            print(f"  Warning: No data in search region ({max_search_distance} Å from surface)")
             # Fall back to estimates
             if is_top_surface:
                 ihp_position = surface_position - 2.5
@@ -7059,7 +7059,7 @@ class ClayOrganicIonWaterAnalysis:
         z_search = z_centers[search_region_idx]
         cation_search = cation_density[search_region_idx]
         
-        # CRITICAL: Sort data from surface toward bulk for consistent peak detection
+        # Sort data from surface toward bulk for consistent peak detection
         # Top surface: sort descending (high z to low z, surface to center)
         # Bottom surface: sort ascending (low z to high z, surface to center)
         if is_top_surface:
@@ -7106,7 +7106,7 @@ class ClayOrganicIonWaterAnalysis:
                 'cation_density_at_ohp': cation_density[np.argmin(np.abs(z_centers - ohp_position))]
             }
         else:
-            print("  ⚠️  Warning: Could not identify clear Stern layer minimum")
+            print("  Warning: Could not identify clear Stern layer minimum")
             # Estimate based on typical values
             # Top surface: subtract (ions below), Bottom surface: add (ions above)
             is_top_surface = surface_position > 0
@@ -7176,7 +7176,7 @@ class ClayOrganicIonWaterAnalysis:
                        (z_centers < z_max - 2.0)
         
         if not np.any(bulk_mask):
-            print(f"  ⚠️  Warning: No bulk region found with bulk_reference_distance={bulk_reference_distance:.1f} Å")
+            print(f"  Warning: No bulk region found with bulk_reference_distance={bulk_reference_distance:.1f} Å")
             print(f"     Surface at {surface_position:.1f} Å, box range: [{z_min:.1f}, {z_max:.1f}] Å")
             # Fallback: use region far from surface (either direction)
             if surface_position > 0:
@@ -7185,7 +7185,7 @@ class ClayOrganicIonWaterAnalysis:
                 bulk_mask = z_centers > (surface_position + 5.0)
             
         if not np.any(bulk_mask):
-            print("  ⚠️  Warning: Still no bulk region, using all regions away from immediate surface")
+            print("  Warning: Still no bulk region, using all regions away from immediate surface")
             bulk_mask = np.abs(z_centers - surface_position) > 5.0
         
         # Calculate ionic strength: I = 0.5 * Σ c_i z_i²
@@ -7228,7 +7228,7 @@ class ClayOrganicIonWaterAnalysis:
         print(f"    λ_D = {lambda_D_theory_angstrom:.2f} Å")
         print(f"    Ionic strength: {ionic_strength_M:.4f} M")
         if ionic_strength_M >= 0.34:
-            print(f"    ⚠  I ≥ 0.34 M — charge inversion regime (Bourg & Sposito 2011 §3.4)")
+            print(f"    Warning: I ≥ 0.34 M — charge inversion regime (Bourg & Sposito 2011 §3.4)")
             print(f"       Exponential λ_D fit will not be physically meaningful.")
             print(f"       See SCIENTIFIC HIGHLIGHTS at end of output for details.")
         print(f"  Bulk ion concentrations:")
@@ -7273,7 +7273,7 @@ class ClayOrganicIonWaterAnalysis:
             try:
                 _cd = self._last_charge_density
             except AttributeError:
-                print("  ⚠️  charge_decay: charge density not available, falling back to default fit")
+                print("  Warning: charge_decay: charge density not available, falling back to default fit")
                 fit_method = 'default'
             else:
                 res = self._debye_charge_decay(z_centers, _cd, surface_position,
@@ -7315,7 +7315,7 @@ class ClayOrganicIonWaterAnalysis:
             psi_range = np.max(psi_fit) - np.min(psi_fit)
             
             if psi_range < 0.01:  # Very flat potential, skip fitting
-                print(f"  ⚠️  Potential too flat in diffuse layer (range: {psi_range:.4f} kT/e)")
+                print(f"  Warning: Potential too flat in diffuse layer (range: {psi_range:.4f} kT/e)")
                 print(f"      Cannot reliably fit Debye length")
                 lambda_D_fitted = None
                 fit_successful = False
@@ -7339,7 +7339,7 @@ class ClayOrganicIonWaterAnalysis:
                     
                     # Check if fit is reasonable
                     if lambda_D_fitted > 50.0:
-                        print(f"  ⚠️  Fitted Debye length unusually large ({lambda_D_fitted:.2f} Å)")
+                        print(f"  Warning: Fitted Debye length unusually large ({lambda_D_fitted:.2f} Å)")
                         print(f"      Potential may be too flat for reliable fitting")
                     
                     print(f"  Fitted Debye length from potential decay:")
@@ -7356,7 +7356,7 @@ class ClayOrganicIonWaterAnalysis:
                         'fit_successful': fit_successful
                     }
                 except Exception as e:
-                    print(f"  ⚠️  Exponential fit failed: {e}")
+                    print(f"  Warning: Exponential fit failed: {e}")
                     lambda_D_fitted = None
                     fit_successful = False
                     
@@ -7369,7 +7369,7 @@ class ClayOrganicIonWaterAnalysis:
                 'fit_successful': fit_successful
             }
         else:
-            print("  ⚠️  Insufficient data for Debye length fitting")
+            print("  Warning: Insufficient data for Debye length fitting")
             return {
                 'lambda_D_theoretical': lambda_D_theory_angstrom,
                 'lambda_D_fitted': None,
@@ -7399,14 +7399,14 @@ class ClayOrganicIonWaterAnalysis:
         mask   = (d_all >= FIT_START) & (d_all <= FIT_END)
 
         if np.sum(mask) < 10:
-            print(f"  ⚠️  fit_far: only {np.sum(mask)} points in [{FIT_START},{FIT_END}] Å — skipping")
+            print(f"  Warning: fit_far: only {np.sum(mask)} points in [{FIT_START},{FIT_END}] Å — skipping")
             return None
 
         d_fit   = d_all[mask]
         psi_fit = np.abs(potential[mask])
 
         if not np.all(np.diff(psi_fit) <= 0):
-            print(f"  ⚠️  fit_far: |ψ| not monotonic beyond {FIT_START} Å — charge inversion persists")
+            print(f"  Warning: fit_far: |ψ| not monotonic beyond {FIT_START} Å — charge inversion persists")
 
         def _exp(d, psi0, lam): return psi0 * np.exp(-d / lam)
         try:
@@ -7419,10 +7419,10 @@ class ClayOrganicIonWaterAnalysis:
             r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
             print(f"  fit_far  λ_D = {lam_fit:.2f} Å  (R²={r2:.3f}, region {FIT_START}–{FIT_END} Å)")
             if r2 < 0.9:
-                print(f"  ⚠️  fit_far: R²={r2:.3f} < 0.9 — potential may still be non-exponential")
+                print(f"  Warning: fit_far: R²={r2:.3f} < 0.9 — potential may still be non-exponential")
             return lam_fit, r2
         except Exception as exc:
-            print(f"  ⚠️  fit_far failed: {exc}")
+            print(f"  Warning: fit_far failed: {exc}")
             return None
 
     def _debye_gouy_chapman(self, z_centers, potential, surface_position,
@@ -7453,7 +7453,7 @@ class ClayOrganicIonWaterAnalysis:
         mask   = (d_all > 5.0) & (d_all < 25.0)
 
         if np.sum(mask) < 10:
-            print(f"  ⚠️  gouy_chapman: insufficient points in fit window — skipping")
+            print(f"  Warning: gouy_chapman: insufficient points in fit window — skipping")
             return None
 
         d_fit   = d_all[mask]
@@ -7473,10 +7473,10 @@ class ClayOrganicIonWaterAnalysis:
             psi0_mV = psi0_fit * kT_e * 1000          # convert kT/e → mV
             print(f"  gouy_chapman  λ_D = {lam_fit:.2f} Å  ψ₀ = {psi0_mV:.1f} mV  (R²={r2:.3f})")
             if psi0_mV < 25:
-                print(f"  ℹ️  gouy_chapman: ψ₀ < 25 mV — linear PB may be adequate")
+                print(f"  ℹ gouy_chapman: ψ₀ < 25 mV — linear PB may be adequate")
             return lam_fit, r2, psi0_mV
         except Exception as exc:
-            print(f"  ⚠️  gouy_chapman fit failed: {exc}")
+            print(f"  Warning: gouy_chapman fit failed: {exc}")
             return None
 
     def _debye_charge_decay(self, z_centers, charge_density, surface_position,
@@ -7498,7 +7498,7 @@ class ClayOrganicIonWaterAnalysis:
         mask   = (d_all >= FIT_START) & (d_all <= FIT_END)
 
         if np.sum(mask) < 10:
-            print(f"  ⚠️  charge_decay: only {np.sum(mask)} points in [{FIT_START},{FIT_END}] Å — skipping")
+            print(f"  Warning: charge_decay: only {np.sum(mask)} points in [{FIT_START},{FIT_END}] Å — skipping")
             return None
 
         d_fit  = d_all[mask]
@@ -7507,16 +7507,16 @@ class ClayOrganicIonWaterAnalysis:
         slope, intercept, r, *_ = _stats.linregress(d_fit, np.log(rho))
 
         if slope >= 0:
-            print(f"  ⚠️  charge_decay: slope={slope:.4f} ≥ 0 (charge density not decaying)")
+            print(f"  Warning: charge_decay: slope={slope:.4f} ≥ 0 (charge density not decaying)")
             return None
 
         lam_fit = -1.0 / slope
         r2 = r**2
         print(f"  charge_decay  λ_D = {lam_fit:.2f} Å  (R²={r2:.3f}, region {FIT_START}–{FIT_END} Å)")
         if r2 < 0.9:
-            print(f"  ⚠️  charge_decay: R²={r2:.3f} < 0.9 — decay may not be exponential")
+            print(f"  Warning: charge_decay: R²={r2:.3f} < 0.9 — decay may not be exponential")
         if lam_fit > 2 * lambda_D_theory_angstrom or lam_fit < 0.5 * lambda_D_theory_angstrom:
-            print(f"  ⚠️  charge_decay: λ_D = {lam_fit:.2f} Å deviates > 2× from theory — charge inversion likely")
+            print(f"  Warning: charge_decay: λ_D = {lam_fit:.2f} Å deviates > 2× from theory — charge inversion likely")
         return lam_fit, r2
 
     def _classify_adsorption_modes(self, ion_densities, z_centers, surface_position,
@@ -7549,7 +7549,7 @@ class ClayOrganicIonWaterAnalysis:
             ohp_clipped = max(ohp, z_min + 0.1)
         
         if ihp != ihp_clipped or ohp != ohp_clipped:
-            print(f"  ⚠️  Warning: Stern layer positions exceed box boundary!")
+            print(f"  Warning: Stern layer positions exceed box boundary!")
             if ihp != ihp_clipped:
                 print(f"     IHP clipped: {ihp:.2f} → {ihp_clipped:.2f} Å")
             if ohp != ohp_clipped:
@@ -7966,7 +7966,7 @@ class ClayOrganicIonWaterAnalysis:
         
         for z_center in z_slice_centers:
             if z_center not in cavity_data:
-                print(f"\n❌ Z = {z_center:.2f} Å: No Si atoms found in this slice")
+                print(f"\nZ = {z_center:.2f} Å: No Si atoms found in this slice")
                 continue
             
             cavity_info = cavity_data[z_center]
@@ -8251,13 +8251,13 @@ class ClayOrganicIonWaterAnalysis:
                     self.results['cavity_ion_binding'] = result
                     
                     if verbose:
-                        print("  ✓ Successfully loaded from cache")
+                        print("  Successfully loaded from cache")
                     
                     return result
                     
                 except Exception as e:
                     if verbose:
-                        print(f"  ⚠ Failed to load cache: {e}")
+                        print(f"  Warning: Failed to load cache: {e}")
                         print("  Proceeding with full analysis...")
         
         # Initialize results
@@ -8267,7 +8267,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Detect cavities in each z-slice
         if verbose:
-            print(f"\n📍 Detecting Si hexagonal ring cavities...")
+            print(f"\nDetecting Si hexagonal ring cavities...")
             print(f"   Si-Si threshold: {si_si_threshold} Å")
             print(f"   Z-slices: {len(z_slice_centers)}")
         
@@ -8319,7 +8319,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Analyze ion binding to each cavity over trajectory
         if verbose:
-            print(f"\n🔬 Analyzing ion binding to cavities...")
+            print(f"\nAnalyzing ion binding to cavities...")
             print(f"   Cavity radius: {cavity_radius} Å")
             print(f"   Cavity height: {cavity_height} Å")
             print(f"   Ion types: {', '.join(ion_types)}")
@@ -8417,7 +8417,7 @@ class ClayOrganicIonWaterAnalysis:
         # Compute XY spatial distribution if requested
         if compute_xy_spatial:
             if verbose:
-                print(f"\n📍 Computing XY spatial distributions...")
+                print(f"\nComputing XY spatial distributions...")
                 print(f"   Grid size: {xy_grid_size} Å")
             
             # Get box dimensions
@@ -8578,7 +8578,7 @@ class ClayOrganicIonWaterAnalysis:
         
         if verbose:
             print("\n" + "="*60)
-            print("✅ Cavity ion binding analysis completed!")
+            print("Cavity ion binding analysis completed!")
             print("="*60)
         
         # Save to cache if requested
@@ -8640,11 +8640,11 @@ class ClayOrganicIonWaterAnalysis:
                 np.savez_compressed(cache_file, **save_dict)
                 
                 if verbose:
-                    print("  ✓ Cache saved successfully")
+                    print("  Cache saved successfully")
                     
             except Exception as e:
                 if verbose:
-                    print(f"  ⚠ Failed to save cache: {e}")
+                    print(f"  Warning: Failed to save cache: {e}")
         
         return self.results['cavity_ion_binding']
     
@@ -8927,13 +8927,13 @@ class ClayOrganicIonWaterAnalysis:
                     self.results['cavity_organic_binding'] = result
                     
                     if verbose:
-                        print("  ✓ Successfully loaded from cache")
+                        print("  Successfully loaded from cache")
                     
                     return result
                     
                 except Exception as e:
                     if verbose:
-                        print(f"  ⚠ Failed to load cache: {e}")
+                        print(f"  Warning: Failed to load cache: {e}")
                         print("  Proceeding with full analysis...")
         
         # Initialize results
@@ -8944,7 +8944,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Detect cavities in each z-slice (reuse same logic)
         if verbose:
-            print(f"\n📍 Detecting Si hexagonal ring cavities...")
+            print(f"\nDetecting Si hexagonal ring cavities...")
             print(f"   Si-Si threshold: {si_si_threshold} Å")
             print(f"   Z-slices: {len(z_slice_centers)}")
         
@@ -8990,7 +8990,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Analyze functional group binding to cavities
         if verbose:
-            print(f"\n🔬 Analyzing functional group binding to cavities...")
+            print(f"\nAnalyzing functional group binding to cavities...")
             print(f"   Cavity radius: {cavity_radius} Å")
             print(f"   Cavity height: {cavity_height} Å")
             print(f"   Functional groups: {', '.join(functional_groups)}")
@@ -9126,7 +9126,7 @@ class ClayOrganicIonWaterAnalysis:
         # Compute orientation statistics
         if compute_orientation and orientation_data:
             if verbose:
-                print(f"\n🧭 Computing orientation statistics...")
+                print(f"\nComputing orientation statistics...")
             
             for z_center in orientation_data.keys():
                 closest_groups = orientation_data[z_center]['closest_group_per_cavity']
@@ -9147,7 +9147,7 @@ class ClayOrganicIonWaterAnalysis:
         # Compute XY spatial distribution if requested
         if compute_xy_spatial:
             if verbose:
-                print(f"\n📍 Computing XY spatial distributions for functional groups...")
+                print(f"\nComputing XY spatial distributions for functional groups...")
                 print(f"   Grid size: {xy_grid_size} Å")
             
             box_x = self.u.dimensions[0]
@@ -9280,7 +9280,7 @@ class ClayOrganicIonWaterAnalysis:
         # Save cache if requested
         if save_cache and cache_file:
             if verbose:
-                print(f"\n💾 Saving cache to: {cache_file}")
+                print(f"\nSaving cache to: {cache_file}")
             
             try:
                 save_dict = {
@@ -9333,23 +9333,23 @@ class ClayOrganicIonWaterAnalysis:
                 np.savez_compressed(cache_file, **save_dict)
                 
                 if verbose:
-                    print("  ✓ Cache saved successfully")
+                    print("  Cache saved successfully")
                     
             except Exception as e:
                 if verbose:
-                    print(f"  ⚠ Failed to save cache: {e}")
+                    print(f"  Warning: Failed to save cache: {e}")
         
         if verbose:
             print("\n" + "="*70)
-            print("✅ Analysis Complete!")
+            print("Analysis Complete!")
             print("="*70)
             print(f"Results stored in self.results['cavity_organic_binding']")
             print(f"Functional groups analyzed: {', '.join(functional_groups)}")
             print(f"Z-slices: {len(z_slice_centers)}")
             if compute_orientation:
-                print("Orientation analysis: ✓ Enabled")
+                print("Orientation analysis: Enabled")
             if compute_xy_spatial:
-                print(f"XY spatial grids: ✓ Generated ({xy_grid_size} Å resolution)")
+                print(f"XY spatial grids: Generated ({xy_grid_size} Å resolution)")
         
         return self.results['cavity_organic_binding']
     
@@ -9606,14 +9606,14 @@ class ClayOrganicIonWaterAnalysis:
                     peak_heights = properties['peak_heights']
                     peak_source = 'automatic'
                     
-                    print(f"  ✓ Found {len(peak_positions)} peaks automatically")
+                    print(f"  Found {len(peak_positions)} peaks automatically")
                 else:
                     peak_positions = np.array([])
                     peak_densities = np.array([])
                     peak_heights = np.array([])
                     peak_source = 'automatic'
                     
-                    print(f"  ✗ No peaks found (max density {np.max(density):.6e} < threshold {peak_height_threshold:.6e}?)")
+                    print(f"  No peaks found (max density {np.max(density):.6e} < threshold {peak_height_threshold:.6e}?)")
             
             # Plot peaks if any exist
             if len(peak_positions) > 0:
@@ -9676,7 +9676,7 @@ class ClayOrganicIonWaterAnalysis:
         
         if save_plots:
             plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"\n✅ Peak analysis plot saved: {filename}")
+            print(f"\nPeak analysis plot saved: {filename}")
         
         if show_plot:
             plt.show()
@@ -9696,9 +9696,9 @@ class ClayOrganicIonWaterAnalysis:
             
             if save_table:
                 df.to_csv(table_filename, index=False)
-                print(f"\n✅ Peak table saved: {table_filename}")
+                print(f"\nPeak table saved: {table_filename}")
         else:
-            print("\n⚠️  No peaks found or specified for any ion type")
+            print("\nWarning: No peaks found or specified for any ion type")
         
         # Store results for use by other methods (e.g., EDL analysis)
         self.results['ion_peak_analysis'] = peak_summary
@@ -9785,7 +9785,7 @@ class ClayOrganicIonWaterAnalysis:
         
         # Try to load from cache
         if not force_rerun and os.path.exists(cache_file):
-            print(f"📦 Loading clay spatial distribution from cache: {cache_file}")
+            print(f"Loading clay spatial distribution from cache: {cache_file}")
             try:
                 cached = np.load(cache_file, allow_pickle=True)
                 
@@ -9816,23 +9816,23 @@ class ClayOrganicIonWaterAnalysis:
                     }
                     results['z_slices'].append(z_slice_data)
                 
-                print(f"✅ Loaded {n_slices} z-slices from cache")
+                print(f"Loaded {n_slices} z-slices from cache")
                 return results
                 
             except Exception as e:
-                print(f"⚠️ Cache loading failed: {e}")
+                print(f"Warning: Cache loading failed: {e}")
                 print(f"   Proceeding with fresh analysis...")
         
-        print(f"\n🧱 Clay Spatial Distribution Analysis")
+        print(f"\nClay Spatial Distribution Analysis")
         print(f"{'='*50}")
         print(f"  Grid approach: Fast vectorized operations")
         print(f"  Mg VdW scaling: {mg_vdw_scaling}x")
         print(f"  Si VdW scaling: {si_vdw_scaling}x")
         
         if combine_mg_layers:
-            print(f"  🔗 Mg layer combination: ENABLED (both clay layers)")
+            print(f"  Mg layer combination: ENABLED (both clay layers)")
         else:
-            print(f"  🔗 Mg layer combination: DISABLED (separate by layer)")
+            print(f"  Mg layer combination: DISABLED (separate by layer)")
         
         # Get clay atoms
         try:
@@ -9845,11 +9845,11 @@ class ClayOrganicIonWaterAnalysis:
             print(f"Found {len(si_atoms)} Si atoms")
             
             if len(mg_atoms) == 0 and len(si_atoms) == 0:
-                print("❌ No clay atoms found!")
+                print("No clay atoms found!")
                 return None
                 
         except Exception as e:
-            print(f"❌ Error selecting clay atoms: {e}")
+            print(f"Error selecting clay atoms: {e}")
             return None
         
         # Set up z-slices
@@ -9986,14 +9986,14 @@ class ClayOrganicIonWaterAnalysis:
             
             results['z_slices'].append(z_slice_data)
             
-            print(f"    ✓ Mg grid max: {np.max(z_slice_data['mg_grid']):.2f}")
-            print(f"    ✓ Si grid max: {np.max(z_slice_data['si_grid']):.2f}")
+            print(f"    Mg grid max: {np.max(z_slice_data['mg_grid']):.2f}")
+            print(f"    Si grid max: {np.max(z_slice_data['si_grid']):.2f}")
         
-        print(f"✅ Clay spatial distribution complete")
+        print(f"Clay spatial distribution complete")
         
         # Save cache if requested
         if save_cache and cache_file:
-            print(f"💾 Saving cache to {cache_file}")
+            print(f"Saving cache to {cache_file}")
             try:
                 cache_dict = {
                     'z_slice_width': z_slice_width,
@@ -10018,10 +10018,10 @@ class ClayOrganicIonWaterAnalysis:
                     cache_dict[f'z{i}_combined_grid'] = z_slice_data['combined_grid']
                 
                 np.savez(cache_file, **cache_dict)
-                print(f"   ✓ Cache saved successfully")
+                print(f"   Cache saved successfully")
                 
             except Exception as e:
-                print(f"   ⚠️ Cache saving failed: {e}")
+                print(f"   Warning: Cache saving failed: {e}")
         
         return results
     
@@ -10063,7 +10063,7 @@ class ClayOrganicIonWaterAnalysis:
         >>> print(f"Lower clay surface at z = {boundaries['clay_average_z_negative']:.2f} Å")
         """
         
-        print("\n🧱 CALCULATING CLAY INTERFACE BOUNDARIES...")
+        print("\nCALCULATING CLAY INTERFACE BOUNDARIES...")
         print("="*50)
         
         # Determine centering setting from cavity results if available
@@ -10073,23 +10073,23 @@ class ClayOrganicIonWaterAnalysis:
             # Check metadata first (standard location)
             if 'metadata' in cavity_results:
                 center_box = cavity_results['metadata'].get('center_box', False)
-                print(f"📊 Detected center_box={center_box} from cavity analysis metadata")
+                print(f"Detected center_box={center_box} from cavity analysis metadata")
             # Fallback to analysis_parameters
             elif 'analysis_parameters' in cavity_results:
                 center_box = cavity_results['analysis_parameters'].get('center_box', False)
-                print(f"📊 Detected center_box={center_box} from cavity analysis parameters")
+                print(f"Detected center_box={center_box} from cavity analysis parameters")
             # Last resort: top-level
             elif 'center_box' in cavity_results:
                 center_box = cavity_results.get('center_box', False)
-                print(f"📊 Detected center_box={center_box} from cavity analysis results")
+                print(f"Detected center_box={center_box} from cavity analysis results")
         
         # Fallback: check if it's an instance attribute
         if not center_box and hasattr(self, 'center_box'):
             center_box = getattr(self, 'center_box', False)
-            print(f"📊 Using center_box={center_box} from instance attribute")
+            print(f"Using center_box={center_box} from instance attribute")
         
         if not center_box:
-            print(f"⚠️  WARNING: center_box not detected from previous analysis")
+            print(f"WARNING: center_box not detected from previous analysis")
             print(f"   If your cavity analysis used center_box=True, clay boundaries may be incorrect")
         
         print(f"   Box centering: {'ENABLED (z=0 at box center)' if center_box else 'DISABLED (original coordinates)'}")
@@ -10097,7 +10097,7 @@ class ClayOrganicIonWaterAnalysis:
         original_frame = self.u.trajectory.ts.frame
         
         try:
-            # ✅ COLLECT BOTH SI AND MG POSITIONS FROM MULTIPLE FRAMES
+            # COLLECT BOTH SI AND MG POSITIONS FROM MULTIPLE FRAMES
             all_si_positions = []
             all_mg_positions = []
             
@@ -10109,7 +10109,7 @@ class ClayOrganicIonWaterAnalysis:
             # Ensure we have the requested number of frames (or close to it)
             actual_frames = end_frame - start_frame
             
-            print(f"📊 Frame averaging configuration:")
+            print(f"Frame averaging configuration:")
             print(f"   Requested frames: {n_frames_average}")
             print(f"   Center frame: {center_frame}")
             print(f"   Frame range: {start_frame} to {end_frame-1}")
@@ -10146,28 +10146,28 @@ class ClayOrganicIonWaterAnalysis:
             si_positions = np.array(all_si_positions) if all_si_positions else np.array([])
             mg_positions = np.array(all_mg_positions) if all_mg_positions else np.array([])
             
-            # ✅ CHECK FOR CLAY DETECTION FAILURE
+            # CHECK FOR CLAY DETECTION FAILURE
             if len(si_positions) == 0 and len(mg_positions) == 0:
-                print("❌ CLAY DETECTION FAILED: No Si or Mg atoms found")
+                print("CLAY DETECTION FAILED: No Si or Mg atoms found")
                 print("   Checked atom selections:")
                 print("   - Si: 'resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)'")
                 print("   - Mg: 'resname MMT and (name Mgo or name MGO)'")
                 return None
             
-            print(f"✅ Found clay atoms:")
+            print(f"Found clay atoms:")
             print(f"   Si positions analyzed: {len(si_positions)} (from {actual_frames} frames)")
             print(f"   Mg positions analyzed: {len(mg_positions)} (from {actual_frames} frames)")
             
-            # ✅ ANALYZE SI ATOMS (PRIMARY REFERENCE - ALWAYS SPLIT)
+            # ANALYZE SI ATOMS (PRIMARY REFERENCE - ALWAYS SPLIT)
             si_upper = si_positions[si_positions >= 0] if len(si_positions) > 0 else np.array([])
             si_lower = si_positions[si_positions < 0] if len(si_positions) > 0 else np.array([])
             
-            # ✅ ANALYZE MG ATOMS (VARIABLE DISTRIBUTION)
+            # ANALYZE MG ATOMS (VARIABLE DISTRIBUTION)
             mg_upper = mg_positions[mg_positions >= 0] if len(mg_positions) > 0 else np.array([])
             mg_lower = mg_positions[mg_positions < 0] if len(mg_positions) > 0 else np.array([])
             
             # Print distribution analysis
-            print(f"\n📊 Cleaved clay distribution analysis:")
+            print(f"\nCleaved clay distribution analysis:")
             print(f"   Si atoms (always split):")
             print(f"     Upper region: {len(si_upper)} atoms")
             print(f"     Lower region: {len(si_lower)} atoms")
@@ -10175,17 +10175,17 @@ class ClayOrganicIonWaterAnalysis:
             print(f"     Upper region: {len(mg_upper)} atoms")
             print(f"     Lower region: {len(mg_lower)} atoms")
             
-            # ✅ ADDITIONAL VALIDATION: Check if we have reasonable clay distribution
+            # ADDITIONAL VALIDATION: Check if we have reasonable clay distribution
             if len(si_positions) > 0:
                 # For cleaved clay, we should have Si in both regions
                 if len(si_upper) == 0 or len(si_lower) == 0:
-                    print("⚠️  WARNING: Si atoms found only in one region")
+                    print("WARNING: Si atoms found only in one region")
                     print("   This might indicate:")
                     print("   1. Non-cleaved clay system")
                     print("   2. Unusual clay orientation")
                     print("   3. Insufficient sampling frames")
             
-            # ✅ CALCULATE BOUNDARIES USING KEYS EXPECTED BY PLOTTING METHOD
+            # CALCULATE BOUNDARIES USING KEYS EXPECTED BY PLOTTING METHOD
             boundaries = {
                 'system_type': 'cleaved_clay',
                 'si_distribution': 'always_split',
@@ -10244,7 +10244,7 @@ class ClayOrganicIonWaterAnalysis:
             self.results['clay_interface_boundaries'] = boundaries
             
             # Print summary with proper handling of None values
-            print(f"\n📊 CLAY INTERFACE BOUNDARIES SUMMARY:")
+            print(f"\nCLAY INTERFACE BOUNDARIES SUMMARY:")
             print(f"   System type: Cleaved clay (Si always split)")
             print(f"   Upper region (z > 0):")
             print(f"     Si layer average:     {boundaries['si_average_z_positive']:.2f} Å" if boundaries['si_average_z_positive'] is not None else "     Si layer average:     No Si atoms found")
@@ -10256,12 +10256,12 @@ class ClayOrganicIonWaterAnalysis:
             print(f"     Overall clay average: {boundaries['clay_average_z_negative']:.2f} Å" if boundaries['clay_average_z_negative'] is not None else "     Overall clay average: No atoms found")
             print(f"   Mg distribution: {boundaries['mg_distribution']}")
             print(f"   Frame averaging: {actual_frames} frames (requested: {n_frames_average})")
-            print(f"✅ Clay interface boundaries calculation completed!")
+            print(f"Clay interface boundaries calculation completed!")
             
             return boundaries
             
         except Exception as e:
-            print(f"❌ CLAY DETECTION FAILED: {e}")
+            print(f"CLAY DETECTION FAILED: {e}")
             print("   Error occurred during clay boundary calculation")
             import traceback
             traceback.print_exc()

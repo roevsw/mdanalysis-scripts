@@ -183,7 +183,7 @@
         from scipy.ndimage import gaussian_filter, median_filter
         from scipy.interpolate import interp2d
         
-        print(f"\n🧭 PLOTTING COORDINATION HEIGHT SURFACES")
+        print(f"\nPLOTTING COORDINATION HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Plot mode: {plot_mode}")
         print(f"Visualization mode: {visualization_mode}")
@@ -199,7 +199,7 @@
             if (hasattr(self.analysis.results, 'coordination_height_surfaces') and 
                 self.analysis.results.coordination_height_surfaces is not None):
                 height_surface_data = self.analysis.results.coordination_height_surfaces
-                print(f"✓ Found coordination height surface data in: analysis.results.coordination_height_surfaces")
+                print(f"Found coordination height surface data in: analysis.results.coordination_height_surfaces")
                 
                 # Use the height surface data directly - this is what we want!
                 coordination_surface_results = height_surface_data
@@ -207,11 +207,11 @@
             # Fallback: If no height surfaces, try to find raw coordination data and create height surfaces
             elif (hasattr(self.analysis.results, 'solvation_shells_xy_spatial') and 
                   self.analysis.results.solvation_shells_xy_spatial is not None):
-                print("⚠️ No height surfaces found, but found raw coordination data")
-                print("💡 You should run create_coordination_height_surfaces() first to convert coordination numbers to heights")
+                print("Warning: No height surfaces found, but found raw coordination data")
+                print("You should run create_coordination_height_surfaces() first to convert coordination numbers to heights")
                 
                 spatial_data = self.analysis.results.solvation_shells_xy_spatial
-                print(f"✓ Found spatial coordination data in: analysis.results.solvation_shells_xy_spatial")
+                print(f"Found spatial coordination data in: analysis.results.solvation_shells_xy_spatial")
                 
                 # Convert z_slices format to layer_data format expected by plotting
                 if 'z_slices' in spatial_data:
@@ -220,7 +220,7 @@
                         z_center = layer['z_center']
                         layer_data[z_center] = layer
                     coordination_surface_results = {'layer_data': layer_data}
-                    print(f"✓ Converted {len(spatial_data['z_slices'])} z_slices to layer_data format")
+                    print(f"Converted {len(spatial_data['z_slices'])} z_slices to layer_data format")
                 else:
                     coordination_surface_results = spatial_data
             
@@ -241,13 +241,13 @@
                         attr_value = getattr(self.analysis.results, attr_name)
                         if attr_value and isinstance(attr_value, dict) and 'layer_data' in attr_value:
                             coordination_surface_results = attr_value
-                            print(f"✓ Found coordination data in: analysis.results.{attr_name}")
+                            print(f"Found coordination data in: analysis.results.{attr_name}")
                             break
             
             if coordination_surface_results is None:
                 # Print available results to help debug
-                print("❌ No coordination surface results found.")
-                print("🔍 DEBUGGING: Available analysis.results attributes:")
+                print("No coordination surface results found.")
+                print("DEBUGGING: Available analysis.results attributes:")
                 
                 found_data = False
                 if hasattr(self.analysis, 'results'):
@@ -255,43 +255,43 @@
                     for attr in sorted(results_attrs):
                         value = getattr(self.analysis.results, attr)
                         if value is not None:
-                            print(f"  ✓ {attr}: {type(value)}")
+                            print(f"  {attr}: {type(value)}")
                             # Check if this might be coordination data
                             if isinstance(value, dict):
                                 if 'layer_data' in value:
-                                    print(f"    🎯 Contains 'layer_data' - this IS coordination data!")
+                                    print(f"    Contains 'layer_data' - this IS coordination data!")
                                     coordination_surface_results = value
                                     found_data = True
                                     break
                                 elif any(key in str(value).lower() for key in ['layer', 'coord', 'shell']):
-                                    print(f"    💡 Might contain coordination data - checking keys: {list(value.keys())}")
+                                    print(f"    Might contain coordination data - checking keys: {list(value.keys())}")
                         else:
-                            print(f"  ✗ {attr}: None")
+                            print(f"  {attr}: None")
                     
                     if not found_data:
-                        print(f"\n🔍 MANUAL SEARCH: Looking for any dict with coordination-like data...")
+                        print(f"\nMANUAL SEARCH: Looking for any dict with coordination-like data...")
                         for attr in sorted(results_attrs):
                             value = getattr(self.analysis.results, attr)
                             if isinstance(value, dict) and value:
                                 keys = list(value.keys())
                                 if any('layer' in str(k).lower() or 'coord' in str(k).lower() or 'shell' in str(k).lower() or 'z' in str(k).lower() for k in keys):
-                                    print(f"  🤔 {attr} has interesting keys: {keys}")
+                                    print(f"  {attr} has interesting keys: {keys}")
                                     # Try to access layer-like data
                                     for key in keys:
                                         if 'layer' in str(key).lower() and isinstance(value[key], dict):
-                                            print(f"    🔍 {attr}['{key}'] contains: {list(value[key].keys())}")
+                                            print(f"    {attr}['{key}'] contains: {list(value[key].keys())}")
                                             if 'coordination_grids' in value[key] or any('coord' in str(k).lower() for k in value[key].keys()):
-                                                print(f"    ✅ Found coordination data in {attr}['{key}']!")
+                                                print(f"    Found coordination data in {attr}['{key}']!")
                                                 coordination_surface_results = {'layer_data': value[key]}
                                                 found_data = True
                                                 break
                                     if found_data:
                                         break
                 else:
-                    print("  ✗ No analysis.results found")
+                    print("  No analysis.results found")
                 
                 if coordination_surface_results is None:
-                    print(f"\n💡 SOLUTION OPTIONS:")
+                    print(f"\nSOLUTION OPTIONS:")
                     print(f"1. Run the debug method first: plotter.debug_coordination_data_availability()")
                     print(f"2. Pass data directly: coordination_surface_results=your_coordination_data")
                     print(f"3. Re-run: analysis.calculate_solvation_shells_vs_z_detailed()")
@@ -300,7 +300,7 @@
         # Validate data structure - check if we have height surfaces (Step 2) or raw data (Step 1)
         if 'height_surfaces' in coordination_surface_results:
             # We have HEIGHT SURFACE data from create_coordination_height_surfaces() - STEP 2
-            print("✅ Using height surface data from create_coordination_height_surfaces() (Step 2)")
+            print("Using height surface data from create_coordination_height_surfaces() (Step 2)")
             height_surfaces = coordination_surface_results['height_surfaces']
             
             # Extract available ions from height surface data
@@ -312,7 +312,7 @@
             
         elif 'layer_data' in coordination_surface_results:
             # We have raw coordination data from calculate_solvation_shells_vs_z_detailed() - STEP 1
-            print("⚠️ Using raw coordination data - you should run create_coordination_height_surfaces() first")
+            print("Warning: Using raw coordination data - you should run create_coordination_height_surfaces() first")
             layer_data = coordination_surface_results['layer_data']
         
         else:
@@ -353,7 +353,7 @@
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -363,7 +363,7 @@
         
         # ===== HANDLE HEIGHT SURFACES (STEP 2 DATA) =====
         if layer_data is None:  # We have height surface data from Step 2
-            print("🎯 Using pre-computed height surfaces from create_coordination_height_surfaces()")
+            print("Using pre-computed height surfaces from create_coordination_height_surfaces()")
             
             # Get coordinate data from height surface results (stored at top level)
             x_centers = coordination_surface_results['x_centers']
@@ -401,7 +401,7 @@
             
         # ===== PROCESS RAW COORDINATION DATA (STEP 1 DATA) =====
         else:  # We have raw coordination data - process it
-            print("⚙️ Processing raw coordination data to create height surfaces...")
+            print("Processing raw coordination data to create height surfaces...")
             
             # Get shells and Z-slices to plot based on mode
             available_shells = []
@@ -464,7 +464,7 @@
             X_display, Y_display = np.meshgrid(x_display, y_display)
             
             # Convert coordination data to height surface format
-            print(f"\n📊 Converting coordination data to height surface format...")
+            print(f"\nConverting coordination data to height surface format...")
             
             height_surfaces = {}
             
@@ -515,7 +515,7 @@
                             coord_surface = np.mean(coord_values, axis=0)
                             surface_label = f"{shell_type.replace('_', ' ').title()}"
                         else:
-                            print(f"      ⚠ No data found for {ion_type} {shell_type}")
+                            print(f"      Warning: No data found for {ion_type} {shell_type}")
                             continue
                             
                     elif plot_mode == 'z_slices':
@@ -539,10 +539,10 @@
                                 coord_surface = np.sum(coord_values, axis=0)
                                 surface_label = f"z = {z_layer:.1f} Å"
                             else:
-                                print(f"      ⚠ No data found for {ion_type} at z = {z_layer}")
+                                print(f"      Warning: No data found for {ion_type} at z = {z_layer}")
                                 continue
                         else:
-                            print(f"      ⚠ No coordination_grids found for z = {z_layer}")
+                            print(f"      Warning: No coordination_grids found for z = {z_layer}")
                             continue
                     
                     # Convert coordination values to height surface
@@ -563,10 +563,10 @@
                     }
                     
                     ion_data['surfaces'][surface_key] = surface_info
-                    print(f"      ✓ Surface created: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
+                    print(f"      Surface created: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
                 
                 height_surfaces[ion_type] = ion_data
-                print(f"    ✓ {ion_type}: {len(ion_data['surfaces'])} surfaces created")
+                print(f"    {ion_type}: {len(ion_data['surfaces'])} surfaces created")
             
             # Create the height surface results structure (compatible with PMF method)
             height_surface_results = {
@@ -608,10 +608,10 @@
             # height_surface_results already created above
             pass
         
-        print(f"✅ Data conversion complete!")
+        print(f"Data conversion complete!")
         
         # Now call the adapted PMF plotting infrastructure with coordination-specific parameters
-        print(f"\n🎨 Rendering coordination height surfaces...")
+        print(f"\nRendering coordination height surfaces...")
         
         # Adapt the PMF method parameters for coordination plotting
         adapted_params = {
@@ -695,7 +695,7 @@
                 ax.set_title(coordination_title, fontsize=title_fontsize, fontweight='bold')
         
         # Print coordination-specific summary
-        print(f"\n📊 Coordination Height Surface Plotting Summary:")
+        print(f"\nCoordination Height Surface Plotting Summary:")
         print(f"  Plot mode: {plot_mode} ({plot_dimension})")
         print(f"  Ion types: {len(ion_types)} ({ion_types})")
         print(f"  Surfaces per ion: {len(surfaces_to_plot)}")
@@ -704,9 +704,9 @@
         print(f"  Coordinate range: X=[0, {x_display[-1]:.1f}], Y=[0, {y_display[-1]:.1f}]")
         
         if plot_mode == 'shells':
-            print(f"  💡 Shell-focused: Each surface shows a coordination shell aggregated across Z-layers")
+            print(f"  Shell-focused: Each surface shows a coordination shell aggregated across Z-layers")
         elif plot_mode == 'z_slices':
-            print(f"  💡 Z-slice-focused: Each surface shows total coordination at a Z-layer across all shells")
+            print(f"  Z-slice-focused: Each surface shows total coordination at a Z-layer across all shells")
         
         return plot_results
 
@@ -715,72 +715,72 @@
         """
         Debug helper to check what coordination data is available in analysis results
         """
-        print("🔍 DEBUGGING COORDINATION DATA AVAILABILITY")
+        print("DEBUGGING COORDINATION DATA AVAILABILITY")
         print("="*60)
         
         if not hasattr(self, 'analysis'):
-            print("❌ No analysis object found in plotter")
+            print("No analysis object found in plotter")
             return None
         
         if not hasattr(self.analysis, 'results'):
-            print("❌ No analysis.results found")
+            print("No analysis.results found")
             return None
         
-        print("✓ Analysis results found")
+        print("Analysis results found")
         
         # List all available results
         results_attrs = dir(self.analysis.results)
         results_attrs = [attr for attr in results_attrs if not attr.startswith('_')]
-        print(f"\n📋 Available results attributes ({len(results_attrs)}):")
+        print(f"\nAvailable results attributes ({len(results_attrs)}):")
         
         coordination_candidates = []
         
         for attr in sorted(results_attrs):
             value = getattr(self.analysis.results, attr)
             if value is not None:
-                print(f"  ✓ {attr}: {type(value)}")
+                print(f"  {attr}: {type(value)}")
                 
                 # Check if this might be coordination data
                 if isinstance(value, dict):
                     if 'layer_data' in value:
-                        print(f"    🎯 Contains 'layer_data' - LIKELY COORDINATION DATA!")
+                        print(f"    Contains 'layer_data' - LIKELY COORDINATION DATA!")
                         coordination_candidates.append(attr)
                         
                         # Examine layer_data structure
                         layer_data = value['layer_data']
-                        print(f"    📊 Layer data keys: {list(layer_data.keys())}")
+                        print(f"    Layer data keys: {list(layer_data.keys())}")
                         
                         # Check first layer
                         if layer_data:
                             first_key = list(layer_data.keys())[0]
                             first_layer = layer_data[first_key]
-                            print(f"    🔍 First layer ({first_key}) keys: {list(first_layer.keys())}")
+                            print(f"    First layer ({first_key}) keys: {list(first_layer.keys())}")
                             
                             # Check coordination_grids
                             if 'coordination_grids' in first_layer:
                                 coord_grids = first_layer['coordination_grids']
-                                print(f"    ✅ Coordination grids found:")
+                                print(f"    Coordination grids found:")
                                 for shell_type in coord_grids:
                                     ions = list(coord_grids[shell_type].keys())
                                     print(f"      {shell_type}: {ions}")
                             else:
-                                print(f"    ⚠️ No 'coordination_grids' in first layer")
+                                print(f"    Warning: No 'coordination_grids' in first layer")
                     
                     elif any(key in str(value).lower() for key in ['coord', 'shell', 'spatial']):
-                        print(f"    🤔 Might contain coordination data - checking...")
+                        print(f"    Might contain coordination data - checking...")
             else:
-                print(f"  ✗ {attr}: None")
+                print(f"  {attr}: None")
         
-        print(f"\n🎯 SUMMARY:")
+        print(f"\nSUMMARY:")
         if coordination_candidates:
-            print(f"✅ Found {len(coordination_candidates)} potential coordination data sources:")
+            print(f"Found {len(coordination_candidates)} potential coordination data sources:")
             for candidate in coordination_candidates:
                 print(f"  - analysis.results.{candidate}")
-            print(f"\n💡 Try using: coordination_surface_results=analysis.results.{coordination_candidates[0]}")
+            print(f"\nTry using: coordination_surface_results=analysis.results.{coordination_candidates[0]}")
             return coordination_candidates[0]
         else:
-            print("❌ No coordination data found")
-            print("\n🔧 Troubleshooting:")
+            print("No coordination data found")
+            print("\nTroubleshooting:")
             print("1. Make sure calculate_solvation_shells_vs_z_detailed() completed successfully")
             print("2. Check that the results were saved to analysis.results")
             print("3. Look for any error messages during calculation")
@@ -796,7 +796,7 @@
         Create comparison plots showing original PMF vs bootstrap mean with uncertainty.
         """
         
-        print(f"\n📊 Creating PMF Bootstrap Comparison ({comparison_type})")
+        print(f"\nCreating PMF Bootstrap Comparison ({comparison_type})")
         
         ion_types = list(pmf_results.keys())
         n_ions = len(ion_types)
@@ -830,13 +830,13 @@
             original_z = pmf_data['z_centers']
             original_pmf = pmf_data['pmf']
             
-            print(f"   📈 {ion_type} - Original PMF: z range {original_z.min():.1f} to {original_z.max():.1f}, PMF range {original_pmf.min():.3f} to {original_pmf.max():.3f}")
+            print(f"   {ion_type} - Original PMF: z range {original_z.min():.1f} to {original_z.max():.1f}, PMF range {original_pmf.min():.3f} to {original_pmf.max():.3f}")
             
             # Bootstrap data with key mapping
             if ion_type in bootstrap_results:
                 boot_data = bootstrap_results[ion_type]
                 
-                print(f"   🔧 {ion_type} - Available bootstrap keys: {list(boot_data.keys())}")
+                print(f"   {ion_type} - Available bootstrap keys: {list(boot_data.keys())}")
                 
                 # Get z-coordinates (try both possible keys)
                 boot_z = boot_data.get('z_centers', original_z)  # Fallback to original z if not found
@@ -862,7 +862,7 @@
                     ci_95_upper = boot_mean + 1.96 * boot_std
                 
                 if boot_mean is None or boot_std is None:
-                    print(f"   ❌ Missing bootstrap statistics for {ion_type}")
+                    print(f"   Missing bootstrap statistics for {ion_type}")
                     print(f"      Available keys: {list(boot_data.keys())}")
                     ax1.text(0.5, 0.5, f'Invalid bootstrap data for {ion_type}', 
                             ha='center', va='center', transform=ax1.transAxes)
@@ -870,17 +870,17 @@
                             ha='center', va='center', transform=ax2.transAxes)
                     continue
                 
-                print(f"   📊 {ion_type} - Bootstrap: z shape {boot_z.shape}, mean shape {boot_mean.shape}")
+                print(f"   {ion_type} - Bootstrap: z shape {boot_z.shape}, mean shape {boot_mean.shape}")
                 
-                # FIXED: Plot original PMF first (make sure it's visible)
+                # Plot original PMF first (make sure it's visible)
                 ax1.plot(original_z, original_pmf, 'b-', linewidth=3, 
                         label='Original PMF', alpha=0.8, zorder=3)
                 
-                # FIXED: Plot bootstrap mean with different color and style
+                # Plot bootstrap mean with different color and style
                 ax1.plot(boot_z, boot_mean, 'r-', linewidth=2.5, 
                         label='Bootstrap Mean', alpha=0.9, zorder=2)
                 
-                # FIXED: Plot 95% confidence band
+                # Plot 95% confidence band
                 if ci_95_lower is not None and ci_95_upper is not None:
                     ax1.fill_between(boot_z, ci_95_lower, ci_95_upper, alpha=0.3, 
                                 color='red', label='95% CI', zorder=1)
@@ -902,16 +902,16 @@
                                     label='Bootstrap samples' if i == 0 else "")
                 
                 # Debug: Print data ranges to verify they're different
-                print(f"   🔍 {ion_type} - Original PMF range: {original_pmf.min():.3f} to {original_pmf.max():.3f}")
-                print(f"   🔍 {ion_type} - Bootstrap mean range: {boot_mean.min():.3f} to {boot_mean.max():.3f}")
+                print(f"   {ion_type} - Original PMF range: {original_pmf.min():.3f} to {original_pmf.max():.3f}")
+                print(f"   {ion_type} - Bootstrap mean range: {boot_mean.min():.3f} to {boot_mean.max():.3f}")
                 
             else:
                 # Only original PMF available
                 ax1.plot(original_z, original_pmf, 'b-', linewidth=3, 
                         label=f'{ion_type} (No bootstrap)', alpha=0.8)
-                print(f"   ⚠️  {ion_type} - No bootstrap data available")
+                print(f"   Warning: {ion_type} - No bootstrap data available")
             
-            # FIXED: Set axis properties and legend
+            # Set axis properties and legend
             ax1.set_xlabel('z (Å)')
             ax1.set_ylabel(f'PMF ({units})')
             ax1.set_title(f'{ion_type}: Original vs Bootstrap PMF')
@@ -976,7 +976,7 @@
         filename = f'pmf_bootstrap_comparison_{comparison_type}.png'
         plt.savefig(filename, dpi=300, bbox_inches='tight')
         
-        print(f"✅ Comparison plot saved as: {filename}")
+        print(f"Comparison plot saved as: {filename}")
         
         plt.show()
         return fig
@@ -1272,7 +1272,7 @@
         from scipy.interpolate import interp2d
         import numpy as np
         
-        print(f"\n🧭 PLOTTING COORDINATION HEIGHT SURFACES")
+        print(f"\nPLOTTING COORDINATION HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Plot mode: {plot_mode}")
         print(f"Visualization mode: {visualization_mode}")
@@ -1319,7 +1319,7 @@
             if (hasattr(self.analysis.results, 'coordination_height_surfaces') and 
                 self.analysis.results.coordination_height_surfaces is not None):
                 height_surface_data = self.analysis.results.coordination_height_surfaces
-                print(f"✓ Found coordination height surface data in: analysis.results.coordination_height_surfaces")
+                print(f"Found coordination height surface data in: analysis.results.coordination_height_surfaces")
                 
                 # Use the height surface data directly - this is what we want!
                 coordination_surface_results = height_surface_data
@@ -1327,11 +1327,11 @@
             # Fallback: If no height surfaces, try to find raw coordination data and create height surfaces
             elif (hasattr(self.analysis.results, 'solvation_shells_xy_spatial') and 
                   self.analysis.results.solvation_shells_xy_spatial is not None):
-                print("⚠️ No height surfaces found, but found raw coordination data")
-                print("💡 You should run create_coordination_height_surfaces() first to convert coordination numbers to heights")
+                print("Warning: No height surfaces found, but found raw coordination data")
+                print("You should run create_coordination_height_surfaces() first to convert coordination numbers to heights")
                 
                 spatial_data = self.analysis.results.solvation_shells_xy_spatial
-                print(f"✓ Found spatial coordination data in: analysis.results.solvation_shells_xy_spatial")
+                print(f"Found spatial coordination data in: analysis.results.solvation_shells_xy_spatial")
                 
                 # Convert z_slices format to layer_data format expected by plotting
                 if 'z_slices' in spatial_data:
@@ -1340,7 +1340,7 @@
                         z_center = layer['z_center']
                         layer_data[z_center] = layer
                     coordination_surface_results = {'layer_data': layer_data}
-                    print(f"✓ Converted {len(spatial_data['z_slices'])} z_slices to layer_data format")
+                    print(f"Converted {len(spatial_data['z_slices'])} z_slices to layer_data format")
                 else:
                     coordination_surface_results = spatial_data
             
@@ -1361,13 +1361,13 @@
                         attr_value = getattr(self.analysis.results, attr_name)
                         if attr_value and isinstance(attr_value, dict) and 'layer_data' in attr_value:
                             coordination_surface_results = attr_value
-                            print(f"✓ Found coordination data in: analysis.results.{attr_name}")
+                            print(f"Found coordination data in: analysis.results.{attr_name}")
                             break
             
             if coordination_surface_results is None:
                 # Print available results to help debug
-                print("❌ No coordination surface results found.")
-                print("🔍 DEBUGGING: Available analysis.results attributes:")
+                print("No coordination surface results found.")
+                print("DEBUGGING: Available analysis.results attributes:")
                 
                 found_data = False
                 if hasattr(self.analysis, 'results'):
@@ -1375,43 +1375,43 @@
                     for attr in sorted(results_attrs):
                         value = getattr(self.analysis.results, attr)
                         if value is not None:
-                            print(f"  ✓ {attr}: {type(value)}")
+                            print(f"  {attr}: {type(value)}")
                             # Check if this might be coordination data
                             if isinstance(value, dict):
                                 if 'layer_data' in value:
-                                    print(f"    🎯 Contains 'layer_data' - this IS coordination data!")
+                                    print(f"    Contains 'layer_data' - this IS coordination data!")
                                     coordination_surface_results = value
                                     found_data = True
                                     break
                                 elif any(key in str(value).lower() for key in ['layer', 'coord', 'shell']):
-                                    print(f"    💡 Might contain coordination data - checking keys: {list(value.keys())}")
+                                    print(f"    Might contain coordination data - checking keys: {list(value.keys())}")
                         else:
-                            print(f"  ✗ {attr}: None")
+                            print(f"  {attr}: None")
                     
                     if not found_data:
-                        print(f"\n🔍 MANUAL SEARCH: Looking for any dict with coordination-like data...")
+                        print(f"\nMANUAL SEARCH: Looking for any dict with coordination-like data...")
                         for attr in sorted(results_attrs):
                             value = getattr(self.analysis.results, attr)
                             if isinstance(value, dict) and value:
                                 keys = list(value.keys())
                                 if any('layer' in str(k).lower() or 'coord' in str(k).lower() or 'shell' in str(k).lower() or 'z' in str(k).lower() for k in keys):
-                                    print(f"  🤔 {attr} has interesting keys: {keys}")
+                                    print(f"  {attr} has interesting keys: {keys}")
                                     # Try to access layer-like data
                                     for key in keys:
                                         if 'layer' in str(key).lower() and isinstance(value[key], dict):
-                                            print(f"    🔍 {attr}['{key}'] contains: {list(value[key].keys())}")
+                                            print(f"    {attr}['{key}'] contains: {list(value[key].keys())}")
                                             if 'coordination_grids' in value[key] or any('coord' in str(k).lower() for k in value[key].keys()):
-                                                print(f"    ✅ Found coordination data in {attr}['{key}']!")
+                                                print(f"    Found coordination data in {attr}['{key}']!")
                                                 coordination_surface_results = {'layer_data': value[key]}
                                                 found_data = True
                                                 break
                                     if found_data:
                                         break
                 else:
-                    print("  ✗ No analysis.results found")
+                    print("  No analysis.results found")
                 
                 if coordination_surface_results is None:
-                    print(f"\n💡 SOLUTION OPTIONS:")
+                    print(f"\nSOLUTION OPTIONS:")
                     print(f"1. Run the debug method first: plotter.debug_coordination_data_availability()")
                     print(f"2. Pass data directly: coordination_surface_results=your_coordination_data")
                     print(f"3. Re-run: analysis.calculate_solvation_shells_vs_z_detailed()")
@@ -1420,7 +1420,7 @@
         # Validate data structure - check if we have height surfaces (Step 2) or raw data (Step 1)
         if 'height_surfaces' in coordination_surface_results:
             # We have HEIGHT SURFACE data from create_coordination_height_surfaces() - STEP 2
-            print("✅ Using height surface data from create_coordination_height_surfaces() (Step 2)")
+            print("Using height surface data from create_coordination_height_surfaces() (Step 2)")
             height_surfaces = coordination_surface_results['height_surfaces']
             
             # Extract available ions from height surface data
@@ -1432,7 +1432,7 @@
             
         elif 'layer_data' in coordination_surface_results:
             # We have raw coordination data from calculate_solvation_shells_vs_z_detailed() - STEP 1
-            print("⚠️ Using raw coordination data - you should run create_coordination_height_surfaces() first")
+            print("Warning: Using raw coordination data - you should run create_coordination_height_surfaces() first")
             layer_data = coordination_surface_results['layer_data']
         
         else:
@@ -1473,7 +1473,7 @@
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -1483,7 +1483,7 @@
         
         # ===== HANDLE HEIGHT SURFACES (STEP 2 DATA) =====
         if layer_data is None:  # We have height surface data from Step 2
-            print("🎯 Using pre-computed height surfaces from create_coordination_height_surfaces()")
+            print("Using pre-computed height surfaces from create_coordination_height_surfaces()")
             
             # Get coordinate data from height surface results (stored at top level)
             x_centers = coordination_surface_results['x_centers']
@@ -1521,7 +1521,7 @@
             
         # ===== PROCESS RAW COORDINATION DATA (STEP 1 DATA) =====
         else:  # We have raw coordination data - process it
-            print("⚙️ Processing raw coordination data to create height surfaces...")
+            print("Processing raw coordination data to create height surfaces...")
             
             # Get shells and Z-slices to plot based on mode
             available_shells = []
@@ -1584,7 +1584,7 @@
             X_display, Y_display = np.meshgrid(x_display, y_display)
             
             # Convert coordination data to height surface format
-            print(f"\n📊 Converting coordination data to height surface format...")
+            print(f"\nConverting coordination data to height surface format...")
             
             height_surfaces = {}
             
@@ -1635,7 +1635,7 @@
                             coord_surface = np.mean(coord_values, axis=0)
                             surface_label = f"{shell_type.replace('_', ' ').title()}"
                         else:
-                            print(f"      ⚠ No data found for {ion_type} {shell_type}")
+                            print(f"      Warning: No data found for {ion_type} {shell_type}")
                             continue
                             
                     elif plot_mode == 'z_slices':
@@ -1659,10 +1659,10 @@
                                 coord_surface = np.sum(coord_values, axis=0)
                                 surface_label = f"z = {z_layer:.1f} Å"
                             else:
-                                print(f"      ⚠ No data found for {ion_type} at z = {z_layer}")
+                                print(f"      Warning: No data found for {ion_type} at z = {z_layer}")
                                 continue
                         else:
-                            print(f"      ⚠ No coordination_grids found for z = {z_layer}")
+                            print(f"      Warning: No coordination_grids found for z = {z_layer}")
                             continue
                     
                     # Convert coordination values to height surface
@@ -1683,10 +1683,10 @@
                     }
                     
                     ion_data['surfaces'][surface_key] = surface_info
-                    print(f"      ✓ Surface created: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
+                    print(f"      Surface created: coord range = {np.nanmin(coord_surface):.2f} to {np.nanmax(coord_surface):.2f}")
                 
                 height_surfaces[ion_type] = ion_data
-                print(f"    ✓ {ion_type}: {len(ion_data['surfaces'])} surfaces created")
+                print(f"    {ion_type}: {len(ion_data['surfaces'])} surfaces created")
             
             # Create the height surface results structure (compatible with PMF method)
             height_surface_results = {
@@ -1728,7 +1728,7 @@
             # height_surface_results already created above
             pass
         
-        print(f"✅ Data conversion complete!")
+        print(f"Data conversion complete!")
         
         # ===== HELPER FUNCTIONS FOR ADVANCED PROCESSING =====
         def _fill_missing_coord_data(coord_grid, method=interpolation_method,
@@ -1799,7 +1799,7 @@
                 filled_count += 1
             
             if filled_count > 0:
-                print(f"      🔧 Filled {filled_count}/{missing_count} missing cells")
+                print(f"      Filled {filled_count}/{missing_count} missing cells")
             
             return filled_grid
         
@@ -1838,7 +1838,7 @@
             
             if n_outliers > 0:
                 if outlier_log_corrections:
-                    print(f"      🔍 Detected {n_outliers} outliers ({n_outliers/finite_mask.sum()*100:.1f}%)")
+                    print(f"      Detected {n_outliers} outliers ({n_outliers/finite_mask.sum()*100:.1f}%)")
                 
                 # Correct outliers based on correction method
                 if outlier_correction == 'mean':
@@ -1865,7 +1865,7 @@
                 corrected_grid[outlier_mask] = correction_value
                 
                 if outlier_log_corrections:
-                    print(f"      ✅ Corrected outliers using {outlier_correction} method")
+                    print(f"      Corrected outliers using {outlier_correction} method")
             
             return corrected_grid
         
@@ -1877,7 +1877,7 @@
             finite_count = np.sum(np.isfinite(coord_grid))
             if finite_count < min_data_points_for_smoothing:
                 if adaptive_smoothing:
-                    print(f"      ⚠️ Insufficient data points ({finite_count}) for smoothing, skipping")
+                    print(f"      Warning: Insufficient data points ({finite_count}) for smoothing, skipping")
                     return coord_grid, X, Y
             
             smoothed_grid = coord_grid.copy()
@@ -1927,7 +1927,7 @@
         
         # ===== COORDINATION-SPECIFIC PLOTTING IMPLEMENTATION =====
         # Adapted from PMF method but tailored for coordination data
-        print(f"\n🎨 Rendering coordination height surfaces with proper coordination coloring...")
+        print(f"\nRendering coordination height surfaces with proper coordination coloring...")
         
         import matplotlib.pyplot as plt
         from mpl_toolkits.mplot3d import Axes3D
@@ -1950,7 +1950,7 @@
         # Plot each ion
         for ion_idx, ion_type in enumerate(ion_types):
             ax = plot_results['axes'][ion_idx]
-            print(f"\n📊 Plotting coordination surfaces for {ion_type}:")
+            print(f"\nPlotting coordination surfaces for {ion_type}:")
             
             ion_surfaces_data = height_surfaces[ion_type]['surfaces']
             ion_color = height_surfaces[ion_type]['color']
@@ -2055,7 +2055,7 @@
                                                      cstride=surface_cstride,
                                                      shade=surface_lighting)
                             
-                            print(f"    ✅ Applied coordination gradient: {vmin:.1f}-{vmax:.1f}")
+                            print(f"    Applied coordination gradient: {vmin:.1f}-{vmax:.1f}")
                             
                             # Add colorbar if requested
                             if show_colorbar and colorbar_scaling == 'individual':
@@ -2072,7 +2072,7 @@
                                                  alpha=surface_alpha,
                                                  linewidth=surface_linewidth or 0.1,
                                                  antialiased=surface_antialiased)
-                            print(f"    ⚠️ Used solid color (insufficient coord range)")
+                            print(f"    Warning: Used solid color (insufficient coord range)")
                     
                     elif color_scheme == 'height_gradient':
                         # Color based on height values
@@ -2093,7 +2093,7 @@
                                                  antialiased=surface_antialiased,
                                                  norm=norm,
                                                  shade=surface_lighting)
-                        print(f"    ✅ Applied height gradient: {height_min:.1f}-{height_max:.1f} Å")
+                        print(f"    Applied height gradient: {height_min:.1f}-{height_max:.1f} Å")
                     
                     else:  # 'adaptive' - solid color
                         if surface_style == 'wireframe':
@@ -2107,7 +2107,7 @@
                                                  alpha=surface_alpha,
                                                  linewidth=surface_linewidth,
                                                  antialiased=surface_antialiased)
-                        print(f"    ✅ Applied solid color: {ion_color}")
+                        print(f"    Applied solid color: {ion_color}")
                     
                     ion_plot_surfaces.append(surf)
             
@@ -2128,7 +2128,7 @@
         if save_plots:
             save_path = f"{filename_prefix}_{plot_mode}_coordination.png"
             plt.savefig(save_path, dpi=dpi, bbox_inches='tight')
-            print(f"💾 Plot saved: {save_path}")
+            print(f"Plot saved: {save_path}")
         
         plt.tight_layout()
         plt.show()
@@ -2154,7 +2154,7 @@
                 ax.set_title(coordination_title, fontsize=title_fontsize, fontweight='bold')
         
         # Print coordination-specific summary
-        print(f"\n📊 Coordination Height Surface Plotting Summary:")
+        print(f"\nCoordination Height Surface Plotting Summary:")
         print(f"{'='*60}")
         print(f"  Plot mode: {plot_mode} ({plot_dimension})")
         print(f"  Visualization mode: {visualization_mode}")
@@ -2168,7 +2168,7 @@
         
         # Advanced features summary
         if surface_smoothing:
-            print(f"\n🎯 Surface Smoothing Applied:")
+            print(f"\nSurface Smoothing Applied:")
             print(f"   Method: {smoothing_method}")
             if smoothing_method == 'gaussian':
                 print(f"   Gaussian sigma: {surface_smoothing_sigma}")
@@ -2185,11 +2185,11 @@
             if adaptive_smoothing:
                 print(f"   Adaptive smoothing: enabled (min_points={min_data_points_for_smoothing})")
         else:
-            print(f"\n🎯 Surface Smoothing: DISABLED (raw surfaces)")
+            print(f"\nSurface Smoothing: DISABLED (raw surfaces)")
         
         # NaN handling summary
         if handling_nan != 'default':
-            print(f"\n🎯 NaN Handling Applied:")
+            print(f"\nNaN Handling Applied:")
             print(f"   Method: {handling_nan}")
             if handling_nan == 'mask':
                 print(f"   NaN color: {nan_color} (α={nan_alpha})")
@@ -2198,11 +2198,11 @@
             elif handling_nan == 'transparent':
                 print(f"   NaN regions: fully transparent")
         else:
-            print(f"\n🎯 NaN Handling: DEFAULT (matplotlib default)")
+            print(f"\nNaN Handling: DEFAULT (matplotlib default)")
         
         # Outlier detection summary
         if outlier_detection:
-            print(f"\n🎯 Outlier Detection Applied:")
+            print(f"\nOutlier Detection Applied:")
             print(f"   Method: {outlier_method} (threshold={outlier_threshold})")
             print(f"   Correction: {outlier_correction}")
             print(f"   Statistical method: {statistical_outlier_method}")
@@ -2211,21 +2211,21 @@
         
         # Interpolation summary
         if fill_missing_data:
-            print(f"\n🎯 Spatial Interpolation Applied:")
+            print(f"\nSpatial Interpolation Applied:")
             print(f"   Method: {interpolation_method}")
             print(f"   Max neighbor cells: {max_neighbor_cells}")
             print(f"   Min neighbors required: {min_neighbors_required}")
         
         # Colorbar scaling summary
-        print(f"\n🎨 Colorbar Scaling: {colorbar_scaling}")
+        print(f"\nColorbar Scaling: {colorbar_scaling}")
         if colorbar_vmin is not None or colorbar_vmax is not None:
             print(f"   Custom range: [{colorbar_vmin}, {colorbar_vmax}]")
         
         # Plot mode explanation
         if plot_mode == 'shells':
-            print(f"\n💡 Shell-focused: Each surface shows a coordination shell aggregated across Z-layers")
+            print(f"\nShell-focused: Each surface shows a coordination shell aggregated across Z-layers")
         elif plot_mode == 'z_slices':
-            print(f"\n💡 Z-slice-focused: Each surface shows total coordination at a Z-layer across all shells")
+            print(f"\nZ-slice-focused: Each surface shows total coordination at a Z-layer across all shells")
         
         print(f"{'='*60}")
         
@@ -2236,72 +2236,72 @@
         """
         Debug helper to check what coordination data is available in analysis results
         """
-        print("🔍 DEBUGGING COORDINATION DATA AVAILABILITY")
+        print("DEBUGGING COORDINATION DATA AVAILABILITY")
         print("="*60)
         
         if not hasattr(self, 'analysis'):
-            print("❌ No analysis object found in plotter")
+            print("No analysis object found in plotter")
             return None
         
         if not hasattr(self.analysis, 'results'):
-            print("❌ No analysis.results found")
+            print("No analysis.results found")
             return None
         
-        print("✓ Analysis results found")
+        print("Analysis results found")
         
         # List all available results
         results_attrs = dir(self.analysis.results)
         results_attrs = [attr for attr in results_attrs if not attr.startswith('_')]
-        print(f"\n📋 Available results attributes ({len(results_attrs)}):")
+        print(f"\nAvailable results attributes ({len(results_attrs)}):")
         
         coordination_candidates = []
         
         for attr in sorted(results_attrs):
             value = getattr(self.analysis.results, attr)
             if value is not None:
-                print(f"  ✓ {attr}: {type(value)}")
+                print(f"  {attr}: {type(value)}")
                 
                 # Check if this might be coordination data
                 if isinstance(value, dict):
                     if 'layer_data' in value:
-                        print(f"    🎯 Contains 'layer_data' - LIKELY COORDINATION DATA!")
+                        print(f"    Contains 'layer_data' - LIKELY COORDINATION DATA!")
                         coordination_candidates.append(attr)
                         
                         # Examine layer_data structure
                         layer_data = value['layer_data']
-                        print(f"    📊 Layer data keys: {list(layer_data.keys())}")
+                        print(f"    Layer data keys: {list(layer_data.keys())}")
                         
                         # Check first layer
                         if layer_data:
                             first_key = list(layer_data.keys())[0]
                             first_layer = layer_data[first_key]
-                            print(f"    🔍 First layer ({first_key}) keys: {list(first_layer.keys())}")
+                            print(f"    First layer ({first_key}) keys: {list(first_layer.keys())}")
                             
                             # Check coordination_grids
                             if 'coordination_grids' in first_layer:
                                 coord_grids = first_layer['coordination_grids']
-                                print(f"    ✅ Coordination grids found:")
+                                print(f"    Coordination grids found:")
                                 for shell_type in coord_grids:
                                     ions = list(coord_grids[shell_type].keys())
                                     print(f"      {shell_type}: {ions}")
                             else:
-                                print(f"    ⚠️ No 'coordination_grids' in first layer")
+                                print(f"    Warning: No 'coordination_grids' in first layer")
                     
                     elif any(key in str(value).lower() for key in ['coord', 'shell', 'spatial']):
-                        print(f"    🤔 Might contain coordination data - checking...")
+                        print(f"    Might contain coordination data - checking...")
             else:
-                print(f"  ✗ {attr}: None")
+                print(f"  {attr}: None")
         
-        print(f"\n🎯 SUMMARY:")
+        print(f"\nSUMMARY:")
         if coordination_candidates:
-            print(f"✅ Found {len(coordination_candidates)} potential coordination data sources:")
+            print(f"Found {len(coordination_candidates)} potential coordination data sources:")
             for candidate in coordination_candidates:
                 print(f"  - analysis.results.{candidate}")
-            print(f"\n💡 Try using: coordination_surface_results=analysis.results.{coordination_candidates[0]}")
+            print(f"\nTry using: coordination_surface_results=analysis.results.{coordination_candidates[0]}")
             return coordination_candidates[0]
         else:
-            print("❌ No coordination data found")
-            print("\n🔧 Troubleshooting:")
+            print("No coordination data found")
+            print("\nTroubleshooting:")
             print("1. Make sure calculate_solvation_shells_vs_z_detailed() completed successfully")
             print("2. Check that the results were saved to analysis.results")
             print("3. Look for any error messages during calculation")
@@ -2317,7 +2317,7 @@
         Create comparison plots showing original PMF vs bootstrap mean with uncertainty.
         """
         
-        print(f"\n📊 Creating PMF Bootstrap Comparison ({comparison_type})")
+        print(f"\nCreating PMF Bootstrap Comparison ({comparison_type})")
         
         ion_types = list(pmf_results.keys())
         n_ions = len(ion_types)
@@ -2351,13 +2351,13 @@
             original_z = pmf_data['z_centers']
             original_pmf = pmf_data['pmf']
             
-            print(f"   📈 {ion_type} - Original PMF: z range {original_z.min():.1f} to {original_z.max():.1f}, PMF range {original_pmf.min():.3f} to {original_pmf.max():.3f}")
+            print(f"   {ion_type} - Original PMF: z range {original_z.min():.1f} to {original_z.max():.1f}, PMF range {original_pmf.min():.3f} to {original_pmf.max():.3f}")
             
             # Bootstrap data with key mapping
             if ion_type in bootstrap_results:
                 boot_data = bootstrap_results[ion_type]
                 
-                print(f"   🔧 {ion_type} - Available bootstrap keys: {list(boot_data.keys())}")
+                print(f"   {ion_type} - Available bootstrap keys: {list(boot_data.keys())}")
                 
                 # Get z-coordinates (try both possible keys)
                 boot_z = boot_data.get('z_centers', original_z)  # Fallback to original z if not found
@@ -2383,7 +2383,7 @@
                     ci_95_upper = boot_mean + 1.96 * boot_std
                 
                 if boot_mean is None or boot_std is None:
-                    print(f"   ❌ Missing bootstrap statistics for {ion_type}")
+                    print(f"   Missing bootstrap statistics for {ion_type}")
                     print(f"      Available keys: {list(boot_data.keys())}")
                     ax1.text(0.5, 0.5, f'Invalid bootstrap data for {ion_type}', 
                             ha='center', va='center', transform=ax1.transAxes)
@@ -2391,17 +2391,17 @@
                             ha='center', va='center', transform=ax2.transAxes)
                     continue
                 
-                print(f"   📊 {ion_type} - Bootstrap: z shape {boot_z.shape}, mean shape {boot_mean.shape}")
+                print(f"   {ion_type} - Bootstrap: z shape {boot_z.shape}, mean shape {boot_mean.shape}")
                 
-                # FIXED: Plot original PMF first (make sure it's visible)
+                # Plot original PMF first (make sure it's visible)
                 ax1.plot(original_z, original_pmf, 'b-', linewidth=3, 
                         label='Original PMF', alpha=0.8, zorder=3)
                 
-                # FIXED: Plot bootstrap mean with different color and style
+                # Plot bootstrap mean with different color and style
                 ax1.plot(boot_z, boot_mean, 'r-', linewidth=2.5, 
                         label='Bootstrap Mean', alpha=0.9, zorder=2)
                 
-                # FIXED: Plot 95% confidence band
+                # Plot 95% confidence band
                 if ci_95_lower is not None and ci_95_upper is not None:
                     ax1.fill_between(boot_z, ci_95_lower, ci_95_upper, alpha=0.3, 
                                 color='red', label='95% CI', zorder=1)
@@ -2423,16 +2423,16 @@
                                     label='Bootstrap samples' if i == 0 else "")
                 
                 # Debug: Print data ranges to verify they're different
-                print(f"   🔍 {ion_type} - Original PMF range: {original_pmf.min():.3f} to {original_pmf.max():.3f}")
-                print(f"   🔍 {ion_type} - Bootstrap mean range: {boot_mean.min():.3f} to {boot_mean.max():.3f}")
+                print(f"   {ion_type} - Original PMF range: {original_pmf.min():.3f} to {original_pmf.max():.3f}")
+                print(f"   {ion_type} - Bootstrap mean range: {boot_mean.min():.3f} to {boot_mean.max():.3f}")
                 
             else:
                 # Only original PMF available
                 ax1.plot(original_z, original_pmf, 'b-', linewidth=3, 
                         label=f'{ion_type} (No bootstrap)', alpha=0.8)
-                print(f"   ⚠️  {ion_type} - No bootstrap data available")
+                print(f"   Warning: {ion_type} - No bootstrap data available")
             
-            # FIXED: Set axis properties and legend
+            # Set axis properties and legend
             ax1.set_xlabel('z (Å)')
             ax1.set_ylabel(f'PMF ({units})')
             ax1.set_title(f'{ion_type}: Original vs Bootstrap PMF')
@@ -2497,7 +2497,7 @@
         filename = f'pmf_bootstrap_comparison_{comparison_type}.png'
         plt.savefig(filename, dpi=300, bbox_inches='tight')
         
-        print(f"✅ Comparison plot saved as: {filename}")
+        print(f"Comparison plot saved as: {filename}")
         
         plt.show()
         return fig
@@ -2559,7 +2559,7 @@
             Dictionary containing height surface data for plotting
         """
         
-        print(f"\n🏔️ CREATING PMF HEIGHT SURFACES")
+        print(f"\nCREATING PMF HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Surface type: Height-based (PMF as Z-coordinate)")
         print(f"Smoothing: {'Enabled' if smoothing else 'Disabled'}")
@@ -2583,8 +2583,8 @@
         if x_centers is None or y_centers is None:
             raise ValueError("Missing coordinate data in debug_results")
         
-        print(f"✓ Found {len(slab_results)} z-slabs in debug results")
-        print(f"✓ Grid dimensions: {len(x_centers)} × {len(y_centers)}")
+        print(f"Found {len(slab_results)} z-slabs in debug results")
+        print(f"Grid dimensions: {len(x_centers)} × {len(y_centers)}")
         
         # Get available ion types and z-values
         available_ions = set()
@@ -2616,7 +2616,7 @@
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠️ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -2701,11 +2701,11 @@
                 z_scale_factor = 1.0
         
         results['z_scale_factor'] = z_scale_factor
-        print(f"✓ Z-scale factor: {z_scale_factor:.3f} (Å per kJ/mol)")
+        print(f"Z-scale factor: {z_scale_factor:.3f} (Å per kJ/mol)")
         
         # Process each ion type
         for ion_idx, ion_type in enumerate(ion_types):
-            print(f"\n🔹 Processing {ion_type}:")
+            print(f"\nProcessing {ion_type}:")
             
             ion_surfaces = {}
             ion_color = colors[ion_type]
@@ -2723,14 +2723,14 @@
                             break
                 
                 if slab_idx is None:
-                    print(f"  ⚠️ No data found for z = {target_z:.1f} Å")
+                    print(f"  Warning: No data found for z = {target_z:.1f} Å")
                     continue
                 
                 ion_result = slab_results[slab_idx][ion_type]
                 pmf_grid = ion_result.get('pmf_grid')  # Fixed: singular 'pmf_grid' not 'pmf_grids'
                 
                 if pmf_grid is None or pmf_grid.size == 0:
-                    print(f"  ⚠️ No PMF grid data for z = {target_z:.1f} Å")
+                    print(f"  Warning: No PMF grid data for z = {target_z:.1f} Å")
                     continue
                 
                 # Handle NaN values based on method
@@ -2748,7 +2748,7 @@
                             pmf_grid = griddata(valid_coords, valid_values, (yi, xi), 
                                               method='nearest', fill_value=0.0)
                         except Exception as e:
-                            print(f"    ⚠️ Interpolation failed: {e}, using original grid")
+                            print(f"    Warning: Interpolation failed: {e}, using original grid")
                 elif nan_handling == 'zero':
                     pmf_grid = np.nan_to_num(pmf_grid, nan=0.0)
                 elif nan_handling == 'mask':
@@ -2766,7 +2766,7 @@
                             pmf_grid_smooth[~finite_mask] = np.nan
                         pmf_grid = pmf_grid_smooth
                     else:
-                        print(f"    ⚠️ No finite values to smooth for z = {target_z:.1f} Å")
+                        print(f"    Warning: No finite values to smooth for z = {target_z:.1f} Å")
                 
                 # Apply PMF threshold range if specified
                 if pmf_threshold_range is not None:
@@ -2807,7 +2807,7 @@
                             'upsampled': True
                         }
                     except Exception as e:
-                        print(f"    ⚠️ Upsampling failed: {e}, using original resolution")
+                        print(f"    Warning: Upsampling failed: {e}, using original resolution")
                         surface_data = {
                             'X': X, 'Y': Y, 'Z': height_surface,
                             'upsampled': False
@@ -2845,7 +2845,7 @@
                 pmf_range = surface_info['pmf_stats']['max'] - surface_info['pmf_stats']['min']
                 height_range = surface_info['height_stats']['range']
                 
-                print(f"  ✓ z = {target_z:5.1f} Å: {finite_points} points, "
+                print(f"  z = {target_z:5.1f} Å: {finite_points} points, "
                       f"PMF range = {pmf_range:.2f} kJ/mol, height range = {height_range:.2f} Å")
             
             # Store results for this ion type
@@ -2857,20 +2857,20 @@
                 'z_range': (min(ion_surfaces.keys()), max(ion_surfaces.keys())) if ion_surfaces else (0, 0)
             }
             
-            print(f"  ✅ Created {len(ion_surfaces)} height surfaces for {ion_type}")
+            print(f"  Created {len(ion_surfaces)} height surfaces for {ion_type}")
         
-        print(f"\n✅ PMF HEIGHT SURFACES COMPLETE!")
+        print(f"\nPMF HEIGHT SURFACES COMPLETE!")
         print(f"{'='*60}")
         
         total_surfaces = sum(len(data['surfaces']) for data in results['height_surfaces'].values())
-        print(f"📊 Summary:")
+        print(f"Summary:")
         print(f"  Ion types processed: {len(ion_types)}")
         print(f"  Total height surfaces: {total_surfaces}")
         print(f"  Smoothing applied: {'Yes' if smoothing else 'No'}")
         print(f"  Grid upsampling: {grid_upsampling_factor}x")
         print(f"  Z-scale factor: {z_scale_factor:.3f} Å/(kJ/mol)")
         
-        print(f"\n💡 Height Surface Interpretation:")
+        print(f"\nHeight Surface Interpretation:")
         print(f"  → Surface height = Base Z + (PMF × scale_factor)")
         print(f"  → Higher peaks: Less favorable binding (higher PMF)")
         print(f"  → Lower valleys: More favorable binding (lower PMF)")
@@ -3066,7 +3066,7 @@
         from scipy.ndimage import gaussian_filter, median_filter
         from scipy.interpolate import interp2d
         
-        print(f"\n🏔️ PLOTTING PMF HEIGHT SURFACES")
+        print(f"\nPLOTTING PMF HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Visualization mode: {visualization_mode}")
         print(f"Surface style: {surface_style}")
@@ -3098,7 +3098,7 @@
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -3157,7 +3157,7 @@
             total_cells = pmf_grid.size
             missing_percentage = (missing_count / total_cells) * 100
             
-            print(f"      🔧 Filling {missing_count}/{total_cells} missing cells ({missing_percentage:.1f}%)")
+            print(f"      Filling {missing_count}/{total_cells} missing cells ({missing_percentage:.1f}%)")
             
             # Get grid dimensions
             ny, nx = pmf_grid.shape
@@ -3235,7 +3235,7 @@
                 filled_count += 1
             
             fill_percentage = (filled_count / missing_count) * 100 if missing_count > 0 else 0
-            print(f"         ✓ Filled {filled_count}/{missing_count} cells ({fill_percentage:.1f}%)")
+            print(f"         Filled {filled_count}/{missing_count} cells ({fill_percentage:.1f}%)")
             
             return filled_grid
         
@@ -3272,34 +3272,34 @@
                     X_new, Y_new = np.meshgrid(x_new, y_new)
                     X, Y, Z = X_new, Y_new, Z_upsampled
                     
-                    print(f"      🔍 Upsampled grid from {nx}x{ny} to {new_nx}x{new_ny}")
+                    print(f"      Upsampled grid from {nx}x{ny} to {new_nx}x{new_ny}")
                 except Exception as e:
-                    print(f"      ⚠️ Upsampling failed: {e}, using original grid")
+                    print(f"      Warning: Upsampling failed: {e}, using original grid")
             
             # Apply smoothing
             try:
                 if method == 'gaussian':
                     Z_smoothed = gaussian_filter(Z, sigma=sigma)
-                    print(f"      🎯 Applied Gaussian smoothing (σ={sigma})")
+                    print(f"      Applied Gaussian smoothing (σ={sigma})")
                     
                 elif method == 'median':
                     kernel_size = max(3, int(sigma * 2) + 1)
                     if kernel_size % 2 == 0:
                         kernel_size += 1
                     Z_smoothed = median_filter(Z, size=kernel_size)
-                    print(f"      🎯 Applied median filtering (kernel={kernel_size})")
+                    print(f"      Applied median filtering (kernel={kernel_size})")
                     
                 elif method == 'bilateral':
                     # Simple bilateral-like filtering using Gaussian on both spatial and intensity
                     Z_smoothed = gaussian_filter(Z, sigma=sigma)
-                    print(f"      🎯 Applied bilateral-style smoothing (σ={sigma})")
+                    print(f"      Applied bilateral-style smoothing (σ={sigma})")
                     
                 else:
                     Z_smoothed = gaussian_filter(Z, sigma=sigma)
-                    print(f"      🎯 Applied default Gaussian smoothing (σ={sigma})")
+                    print(f"      Applied default Gaussian smoothing (σ={sigma})")
                     
             except Exception as e:
-                print(f"      ⚠️ Smoothing failed: {e}, using original data")
+                print(f"      Warning: Smoothing failed: {e}, using original data")
                 Z_smoothed = Z
             
             return {'X': X, 'Y': Y, 'Z': Z_smoothed}
@@ -3335,7 +3335,7 @@
         
         # Plot each ion type
         for idx, ion_type in enumerate(ion_types):
-            print(f"\n🔹 Plotting {ion_type}:")
+            print(f"\nPlotting {ion_type}:")
             
             # Create 3D subplot
             ax = fig.add_subplot(nrows, ncols, idx + 1, projection='3d')
@@ -3422,7 +3422,7 @@
                 # Apply spatial interpolation to fill missing data
                 if fill_missing_data:
                     z_label = f"{surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                    print(f"    🔧 Processing surface {z_label} for spatial interpolation")
+                    print(f"    Processing surface {z_label} for spatial interpolation")
                     
                     # Extract PMF grid from surface height
                     base_z = surface_info['base_z']
@@ -3445,7 +3445,7 @@
                 # Apply surface smoothing AFTER spatial interpolation for complete coverage
                 if surface_smoothing:
                     z_label = f"{surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                    print(f"    🎨 Applying surface smoothing to complete {z_label} surface")
+                    print(f"    Applying surface smoothing to complete {z_label} surface")
                     smoothed_data = _apply_surface_smoothing({
                         'X': X, 'Y': Y, 'Z': Z
                     })
@@ -3478,11 +3478,11 @@
                         # Use coordination-appropriate colormap (viridis good for continuous coordination values)
                         facecolors = plt.cm.get_cmap(surface_cmap)(coord_normalized)
                         color = None
-                        print(f"      ✓ Applied coordination gradient coloring (range: {coord_min:.3f} to {coord_max:.3f})")
+                        print(f"      Applied coordination gradient coloring (range: {coord_min:.3f} to {coord_max:.3f})")
                     else:
                         facecolors = None
                         color = ion_color
-                        print(f"      ⚠️ Coordination range too small, using solid color")
+                        print(f"      Warning: Coordination range too small, using solid color")
                         
                 elif color_scheme == 'pmf_gradient':
                     # Get the PMF data for coloring (SAME AS WORKING METHOD)
@@ -3504,14 +3504,14 @@
                         norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                         pmf_normalized = norm(pmf_for_coloring)
                         
-                        # CRITICAL: Use the EXACT same facecolors pattern as the working method
+                        # Use the EXACT same facecolors pattern as the working method
                         facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
                         color = None
-                        print(f"      ✓ Applied PMF gradient coloring (range: {surf_colorbar_vmin:.3f} to {surf_colorbar_vmax:.3f})")
+                        print(f"      Applied PMF gradient coloring (range: {surf_colorbar_vmin:.3f} to {surf_colorbar_vmax:.3f})")
                     else:
                         facecolors = None
                         color = ion_color
-                        print(f"      ⚠️ PMF range too small, using solid color")
+                        print(f"      Warning: PMF range too small, using solid color")
                         
                 elif color_scheme == 'height_gradient':
                     # Color based on height values
@@ -3521,7 +3521,7 @@
                         height_normalized = norm(Z)
                         facecolors = plt.cm.get_cmap(surface_cmap)(height_normalized)
                         color = None
-                        print(f"      ✓ Applied height gradient coloring")
+                        print(f"      Applied height gradient coloring")
                     else:
                         facecolors = None
                         color = ion_color
@@ -3530,7 +3530,7 @@
                     # Use solid color from results
                     facecolors = None
                     color = ion_color
-                    print(f"      ✓ Applied solid color: {color}")
+                    print(f"      Applied solid color: {color}")
                     
                 else:
                     # Default to solid color
@@ -3548,7 +3548,7 @@
                                              antialiased=surface_antialiased,
                                              label=f'z = {surf_z:.1f} Å' if isinstance(surf_z, (int, float)) else str(surf_z))
                         z_label = f"z = {surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                        print(f"      ✓ Applied facecolors (PMF-based) to surface at {z_label}")
+                        print(f"      Applied facecolors (PMF-based) to surface at {z_label}")
                     else:
                         # Use solid color (fallback when facecolors fails)
                         surf = ax.plot_surface(X, Y, Z,
@@ -3558,7 +3558,7 @@
                                              antialiased=surface_antialiased,
                                              label=f'z = {surf_z:.1f} Å' if isinstance(surf_z, (int, float)) else str(surf_z))
                         z_label = f"z = {surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                        print(f"      ✓ Applied solid color to surface at {z_label}")
+                        print(f"      Applied solid color to surface at {z_label}")
                 
                 elif surface_style == 'wireframe':
                     surf = ax.plot_wireframe(X, Y, Z,
@@ -3577,7 +3577,7 @@
                 ion_plot_surfaces.append(surf)
                 
                 z_label = f"z = {surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                print(f"    ✓ {z_label}: height range = {np.nanmin(Z):.2f} to {np.nanmax(Z):.2f} Å")
+                print(f"    {z_label}: height range = {np.nanmin(Z):.2f} to {np.nanmax(Z):.2f} Å")
             
             # Add reference planes if requested
             if show_reference_planes:
@@ -3605,11 +3605,11 @@
                         clay_y = clay_data['y'] - y_centers.min()
                         clay_z = clay_data['z']
                         ax.scatter(clay_x, clay_y, clay_z, c='brown', alpha=0.3, s=20, label='Clay atoms')
-                        print(f"      ✓ Added clay overlay with {len(clay_x)} atoms")
+                        print(f"      Added clay overlay with {len(clay_x)} atoms")
                     else:
-                        print(f"      ⚠️ Clay overlay requested but clay position data format not recognized")
+                        print(f"      Warning: Clay overlay requested but clay position data format not recognized")
                 else:
-                    print(f"      ⚠️ Clay overlay requested but no clay position data available")
+                    print(f"      Warning: Clay overlay requested but no clay position data available")
             
             # Store surface objects
             plot_results['surfaces'][ion_type] = ion_plot_surfaces
@@ -3696,7 +3696,7 @@
                 
                 cbar = fig.colorbar(sm, ax=ax, shrink=0.6, aspect=20)
                 cbar.set_label(colorbar_label_text, fontsize=combined_label_fontsize)
-                # CRITICAL FIX: Set colorbar tick font size for combined figure
+                # Set colorbar tick font size for combined figure
                 cbar.ax.tick_params(labelsize=combined_colorbar_tick_fontsize)
             
             # COMBINED FIGURE TICK FONT SIZE
@@ -3716,11 +3716,11 @@
                 if legend_elements:
                     ax.legend(handles=legend_elements, loc='upper right', fontsize=legend_fontsize, 
                              framealpha=0.8, fancybox=True, shadow=True)
-                    print(f"      ✓ Added legend with {len(legend_elements)} surface entries")
+                    print(f"      Added legend with {len(legend_elements)} surface entries")
         
         # Individual colorbars are now added per ion subplot above
         
-        # CRITICAL FIX: Apply generous padding to prevent cropping (copy from working method)
+        # Apply generous padding to prevent cropping (copy from working method)
         plt.tight_layout(pad=3.0)  # Increased padding
         
         # Handle individual and combined figure display and saving
@@ -3732,11 +3732,11 @@
             
             # Save/show individual figures if requested
             if save_individual_figures or show_individual_figures:
-                print(f"\n🎯 Processing individual figures for {len(ion_types)} ions...")
+                print(f"\nProcessing individual figures for {len(ion_types)} ions...")
                 
                 individual_results = []
                 for idx, ion_type in enumerate(ion_types):
-                    print(f"    🔄 Creating individual figure for {ion_type}...")
+                    print(f"    Creating individual figure for {ion_type}...")
                     
                     # Create individual figure for this ion
                     individual_fig = plt.figure(figsize=individual_figsize)
@@ -3838,7 +3838,7 @@
                                 norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                                 pmf_normalized = norm(pmf_for_coloring)
                                 
-                                # CRITICAL: Use the EXACT same facecolors pattern as the working method
+                                # Use the EXACT same facecolors pattern as the working method
                                 facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
                                 color = None
                             else:
@@ -3900,7 +3900,7 @@
                             surf = individual_ax.contour3D(X, Y, Z, levels=levels,
                                                   cmap=surface_cmap, alpha=ion_alpha)
                     
-                    # FIXED FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
+                    # FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
                     # Use the same pattern as plot_pmf_3d_spatial_distribution_vs_z() method
                     
                     # Set individual axis properties with INDIVIDUAL FIGURE font sizes
@@ -3975,13 +3975,13 @@
                         
                         cbar = individual_fig.colorbar(sm, ax=individual_ax, shrink=0.6, aspect=20)
                         cbar.set_label(colorbar_label_text, fontsize=label_fontsize)
-                        # CRITICAL FIX: Set colorbar tick font size (copy from working method)
+                        # Set colorbar tick font size (copy from working method)
                         cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                     
                     # INDIVIDUAL FIGURE TICK FONT SIZE (copy from working method)
                     individual_ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
                     
-                    # CRITICAL FIX: Use generous padding (copy from working method pattern)
+                    # Use generous padding (copy from working method pattern)
                     plt.tight_layout(pad=3.0)  # Increased padding to prevent label cropping
                     
                     # Save individual figure if requested
@@ -3991,7 +3991,7 @@
                         individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                              facecolor='white', pad_inches=0.3)  # Increased padding
                         figures_saved.append(individual_filename)
-                        print(f"    💾 Saved individual: {individual_filename}")
+                        print(f"    Saved individual: {individual_filename}")
                     
                     # Store individual figure info
                     individual_results.append({
@@ -4005,9 +4005,9 @@
                     if show_individual_figures:
                         # Individual figure will remain open for viewing
                         figures_displayed.append(f"{ion_type}_individual")
-                        print(f"    🖼️ Displayed individual: {ion_type}")
+                        print(f"    Displayed individual: {ion_type}")
                     else:
-                        # CRITICAL FIX: Close individual figures if not showing them (copy from working method)
+                        # Close individual figures if not showing them (copy from working method)
                         plt.close(individual_fig)
                 
                 plot_results['individual_figures'] = individual_results
@@ -4017,23 +4017,23 @@
                 combined_filename = f"{filename_prefix}_{visualization_mode}_combined.png"
                 fig.savefig(combined_filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                 figures_saved.append(combined_filename)
-                print(f"\n💾 Saved combined: {combined_filename}")
+                print(f"\nSaved combined: {combined_filename}")
             
             if show_combined_figure:
                 fig.show()
                 figures_displayed.append("combined")
-                print(f"\n🖼️ Displayed combined figure")
+                print(f"\nDisplayed combined figure")
         
         else:
             # Single ion: handle individual figures AND standard behavior
             
             # Save/show individual figures if requested (SAME LOGIC AS MULTI-ION)
             if save_individual_figures or show_individual_figures:
-                print(f"\n🎯 Processing individual figures for single ion...")
+                print(f"\nProcessing individual figures for single ion...")
                 
                 individual_results = []
                 for idx, ion_type in enumerate(ion_types):
-                    print(f"    🔄 Creating individual figure for {ion_type}...")
+                    print(f"    Creating individual figure for {ion_type}...")
                     
                     # Create individual figure for this ion
                     individual_fig = plt.figure(figsize=individual_figsize)
@@ -4048,7 +4048,7 @@
                     ion_color = ion_data['color']
                     ion_alpha = ion_data['alpha']
                     
-                    # CRITICAL FIX: Calculate colorbar range for single ion (same as main loop)
+                    # Calculate colorbar range for single ion (same as main loop)
                     if colorbar_scaling == 'unified':
                         # Use unified range for all ions and surfaces
                         ion_colorbar_vmin = colorbar_vmin if colorbar_vmin is not None else unified_pmf_min
@@ -4161,7 +4161,7 @@
                                 norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                                 pmf_normalized = norm(pmf_for_coloring)
                                 
-                                # CRITICAL: Use the EXACT same facecolors pattern as the working method
+                                # Use the EXACT same facecolors pattern as the working method
                                 facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
                                 color = None
                             else:
@@ -4223,7 +4223,7 @@
                             surf = individual_ax.contour3D(X, Y, Z, levels=levels,
                                                   cmap=surface_cmap, alpha=ion_alpha)
                     
-                    # FIXED FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
+                    # FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
                     # Use the same pattern as plot_pmf_3d_spatial_distribution_vs_z() method
                     
                     # Set individual axis properties with INDIVIDUAL FIGURE font sizes
@@ -4298,13 +4298,13 @@
                         
                         cbar = individual_fig.colorbar(sm, ax=individual_ax, shrink=0.6, aspect=20)
                         cbar.set_label(colorbar_label_text, fontsize=label_fontsize)
-                        # CRITICAL FIX: Set colorbar tick font size (copy from working method)
+                        # Set colorbar tick font size (copy from working method)
                         cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                     
                     # INDIVIDUAL FIGURE TICK FONT SIZE (copy from working method)
                     individual_ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
                     
-                    # CRITICAL FIX: Use generous padding (copy from working method pattern)
+                    # Use generous padding (copy from working method pattern)
                     plt.tight_layout(pad=3.0)  # Increased padding to prevent label cropping
                     
                     # Save individual figure if requested
@@ -4314,7 +4314,7 @@
                         individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                              facecolor='white', pad_inches=0.3)  # Increased padding
                         figures_saved.append(individual_filename)
-                        print(f"    💾 Saved individual: {individual_filename}")
+                        print(f"    Saved individual: {individual_filename}")
                     
                     # Store individual figure info
                     individual_results.append({
@@ -4328,9 +4328,9 @@
                     if show_individual_figures:
                         # Individual figure will remain open for viewing
                         figures_displayed.append(f"{ion_type}_individual")
-                        print(f"    🖼️ Displayed individual: {ion_type}")
+                        print(f"    Displayed individual: {ion_type}")
                     else:
-                        # CRITICAL FIX: Close individual figures if not showing them (copy from working method)
+                        # Close individual figures if not showing them (copy from working method)
                         plt.close(individual_fig)
                 
                 plot_results['individual_figures'] = individual_results
@@ -4340,7 +4340,7 @@
                 filename = f"{filename_prefix}_{visualization_mode}.png"
                 fig.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                 figures_saved.append(filename)
-                print(f"\n💾 Saved plot: {filename} (dpi={dpi})")
+                print(f"\nSaved plot: {filename} (dpi={dpi})")
             
             # Show figure (avoid duplicate display)
             if not (save_individual_figures or show_individual_figures):
@@ -4352,7 +4352,7 @@
         plot_results['figures_displayed'] = figures_displayed
         
         # Print summary
-        print(f"\n📊 PMF Height Surface Plotting Summary:")
+        print(f"\nPMF Height Surface Plotting Summary:")
         print(f"  Ion types: {len(ion_types)}")
         total_surfaces = sum(len(surfaces) for surfaces in plot_results['surfaces'].values())
         print(f"  Total surfaces plotted: {total_surfaces}")
@@ -4362,17 +4362,17 @@
         print(f"  Colorbar scaling: {colorbar_scaling}")
         
         if colorbar_scaling == 'individual':
-            print(f"  💡 Individual scaling: Each surface uses its own PMF range for optimal contrast")
+            print(f"  Individual scaling: Each surface uses its own PMF range for optimal contrast")
         elif colorbar_scaling == 'global':
-            print(f"  💡 Global scaling: All surfaces per ion use the same PMF range")
+            print(f"  Global scaling: All surfaces per ion use the same PMF range")
         elif colorbar_scaling == 'unified':
-            print(f"  💡 Unified scaling: All ions and surfaces use the same global PMF range")
+            print(f"  Unified scaling: All ions and surfaces use the same global PMF range")
         
         # Report saved figures
         if figures_saved:
             print(f"  Plots saved: {len(figures_saved)} files")
             for saved_file in figures_saved:
-                print(f"    📁 {saved_file}")
+                print(f"    {saved_file}")
         
         if figures_displayed:
             print(f"  Plots displayed: {len(figures_displayed)} figures")
@@ -4497,7 +4497,7 @@
             print(f"No valid ion pairs found. Available: {list(rdf_data.keys())}")
             return
         
-        print(f"\n🎨 Plotting RDF vs z for {len(pairs_to_plot)} ion pairs")
+        print(f"\nPlotting RDF vs z for {len(pairs_to_plot)} ion pairs")
         
         # Set default radii dictionaries if not provided
         if ion_solvation_radii is None:
@@ -4585,7 +4585,7 @@
         
         # Process individual figures if requested
         if save_individual_figures or show_individual_figures:
-            print(f"  📄 Processing individual figures...")
+            print(f"  Processing individual figures...")
             
             for idx, pair in enumerate(pairs_to_plot):
                 print(f"    Individual figure {idx + 1}/{len(pairs_to_plot)}: {pair}")
@@ -4645,9 +4645,9 @@
                         fig_ind.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                        pad_inches=0.2, facecolor='white')
                         figures_saved.append(individual_filename)
-                        print(f"      💾 Saved: {individual_filename}")
+                        print(f"      Saved: {individual_filename}")
                     except Exception as e:
-                        print(f"      ⚠️ Error saving {individual_filename}: {e}")
+                        print(f"      Warning: Error saving {individual_filename}: {e}")
                 
                 # Store individual figure info
                 individual_results.append({
@@ -4661,13 +4661,13 @@
                 if show_individual_figures:
                     plt.show()
                     figures_displayed.append(f"{pair}_individual")
-                    print(f"      🖼️ Displayed individual figure for {pair}")
+                    print(f"      Displayed individual figure for {pair}")
                 else:
                     plt.close(fig_ind)
         
         # Create combined figure if requested
         if show_combined_figure or save_combined_figure:
-            print(f"  📊 Creating combined figure...")
+            print(f"  Creating combined figure...")
             
             # Create subplots
             n_pairs = len(pairs_to_plot)
@@ -4741,21 +4741,21 @@
                 try:
                     fig.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                     figures_saved.append(filename)
-                    print(f"  💾 Saved combined: {filename}")
+                    print(f"  Saved combined: {filename}")
                 except Exception as e:
-                    print(f"  ⚠️ Error saving combined figure: {e}")
+                    print(f"  Warning: Error saving combined figure: {e}")
             
             # Show combined figure
             if show_combined_figure:
                 plt.show()
                 figures_displayed.append("combined")
-                print(f"  🖼️ Displayed combined figure")
+                print(f"  Displayed combined figure")
             else:
                 plt.close(fig)
         
         # Legacy save_plots behavior (deprecated but maintained for backward compatibility)
         elif save_plots and not save_individual_figures and not save_combined_figure:
-            print("  ⚠️ save_plots is deprecated. Use save_individual_figures and save_combined_figure instead.")
+            print("  Warning: save_plots is deprecated. Use save_individual_figures and save_combined_figure instead.")
             if filename is None:
                 filename = 'rdf_vs_z.png'
             
@@ -4814,7 +4814,7 @@
             plt.show()
         
         # Print summary
-        print(f"\n✅ Plot generation complete!")
+        print(f"\nPlot generation complete!")
         print(f"  Plot settings:")
         print(f"    Colormap: {cmap}")
         print(f"    Orientation: {'z (horizontal) vs r (vertical)' if swap_axes else 'r (horizontal) vs z (vertical)'}")
@@ -4925,7 +4925,7 @@
         print(f"Total integrated charge: {total_charge:.6f} e·Å")
         
         if abs(total_charge) > 1e-3:
-            print(f"⚠️  Warning: System is not charge neutral (total = {total_charge:.6f})")
+            print(f"Warning: System is not charge neutral (total = {total_charge:.6f})")
             print("   Consider adjusting charge_dict or checking ion assignments")
         
         # Convert to proper units for calculation
@@ -4997,7 +4997,7 @@
         print(f"  Method: {method}")
         print(f"  Potential range: {np.min(potential_profile):.3f} to {np.max(potential_profile):.3f} {unit_label}")
         print(f"  Charge density range: {np.min(charge_density_profile):.6f} to {np.max(charge_density_profile):.6f} e/Å³")
-        print(f"  System charge neutrality: {'✓' if abs(total_charge) < 1e-3 else '✗'}")
+        print(f"  System charge neutrality: {'' if abs(total_charge) < 1e-3 else ''}")
         
         return potential_profile
 
@@ -5300,14 +5300,14 @@
         molecule_com = np.mean(atom_coords, axis=0)
         
         if show_output:
-            print(f"✓ Molecule COM in PDB: [{molecule_com[0]:.2f}, {molecule_com[1]:.2f}, {molecule_com[2]:.2f}]")
+            print(f"Molecule COM in PDB: [{molecule_com[0]:.2f}, {molecule_com[1]:.2f}, {molecule_com[2]:.2f}]")
         
         # Shift ion positions from origin to molecule COM
         # Ion positions are relative to COM (centered at origin), so we add the COM offset
         ion_positions_shifted = ion_positions + molecule_com
         
         if show_output:
-            print(f"✓ Shifted {len(ion_positions)} ion positions to molecule COM")
+            print(f"Shifted {len(ion_positions)} ion positions to molecule COM")
         
         # Create viewer
         view = py3Dmol.view(width=width, height=height)
@@ -5318,7 +5318,7 @@
                           'sphere': {'radius': ball_scale, 'color': 'spectrum'}})
         
         if show_output:
-            print(f"✓ Molecule rendered as ball-and-stick")
+            print(f"Molecule rendered as ball-and-stick")
         
         # Calculate spatial density of ion positions using neighbor counting
         from scipy.spatial import cKDTree
@@ -5376,18 +5376,18 @@
             })
         
         if show_output:
-            print(f"✓ Added {len(filtered_positions)} ion binding spheres in space")
+            print(f"Added {len(filtered_positions)} ion binding spheres in space")
             print(f"\n{'='*60}")
-            print(f"✓ Interactive 3D viewer ready!")
+            print(f"Interactive 3D viewer ready!")
             print(f"{'='*60}")
             print(f"Controls:")
             print(f"  • Click and drag to rotate")
             print(f"  • Scroll to zoom")
             print(f"  • Right-click and drag to pan")
             print(f"\nColor scheme:")
-            print(f"  🔵 Blue spheres = Low-density binding regions")
-            print(f"  🟣 Purple/White spheres = Medium-density regions")
-            print(f"  🔴 Red spheres = High-density binding regions")
+            print(f"  Blue spheres = Low-density binding regions")
+            print(f"  Purple/White spheres = Medium-density regions")
+            print(f"  Red spheres = High-density binding regions")
             print(f"\nMolecule: Ball-and-stick structure (colored by atom type)")
         
         view.zoomTo()
@@ -5448,7 +5448,7 @@
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing RDF cache: {cache_file}")
+            print(f"Found existing RDF cache: {cache_file}")
             try:
                 print("   Loading cached RDF results...")
                 cached_data = np.load(cache_file, allow_pickle=True)
@@ -5468,12 +5468,12 @@
                     edges=cached_data['edges']
                 )
                 
-                print(f"   ✅ Loaded cached RDF successfully!")
+                print(f"   Loaded cached RDF successfully!")
                 print(f"   RDF range: {results.bins[0]:.2f} - {results.bins[-1]:.2f} Å")
                 return results
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to load cache: {e}")
+                print(f"   Warning: Failed to load cache: {e}")
                 print(f"   Recalculating RDF...")
         
         # Perform RDF calculation
@@ -5496,7 +5496,7 @@
         
         # Save to cache if requested
         if save_cache:
-            print(f"\n💾 Saving RDF to cache: {cache_file}")
+            print(f"\nSaving RDF to cache: {cache_file}")
             try:
                 np.savez(cache_file,
                         bins=results.bins,
@@ -5511,10 +5511,10 @@
                         step=step,
                         center_method=center_method,
                         normalize=normalize)
-                print(f"   ✅ Cache saved successfully!")
-                print(f"   📁 File: {cache_file}")
+                print(f"   Cache saved successfully!")
+                print(f"   File: {cache_file}")
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
+                print(f"   Warning: Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
         return results
@@ -5935,7 +5935,7 @@
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches,
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, axes_array
             

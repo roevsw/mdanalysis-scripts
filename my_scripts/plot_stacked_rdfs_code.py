@@ -453,6 +453,6 @@
         # Save figure if requested
         if save_fig:
             fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches)
-            print(f"✓ Saved: {filename} (DPI={dpi})")
+            print(f"Saved: {filename} (DPI={dpi})")
         
         return fig

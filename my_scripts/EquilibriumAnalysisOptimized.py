@@ -139,7 +139,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         # Store original trajectory info for debugging
         original_length = len(self.universe.trajectory)
         
-        # FIXED: Apply trajectory slicing ONLY if debug=True (not if frame params are provided)
+        # Apply trajectory slicing ONLY if debug=True (not if frame params are provided)
         # Debug mode is active ONLY if debug=True explicitly
         debug_mode_active = debug
         
@@ -659,43 +659,43 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if use_cache:
             print("1. Attempting to load from cache...")
             if self.load_solutes_from_file(cache_filename):
-                print("✓ Successfully loaded from cache")
+                print("Successfully loaded from cache")
                 return self.solutes_ci, self.solutes_ai
             else:
-                print("✗ Cache loading failed or not available")
+                print("Cache loading failed or not available")
         
         # Fallback to quick initialization
         print("2. Using quick initialization with defaults...")
         try:
             self.quick_initialize_solutes_with_defaults()
-            print("✓ Quick initialization successful")
+            print("Quick initialization successful")
             
             # Try to save to cache
             print("3. Saving to cache for future use...")
             if self.save_solutes_to_file(cache_filename):
-                print("✓ Cache saved successfully")
+                print("Cache saved successfully")
             else:
-                print("✗ Cache saving failed, but continuing...")
+                print("Cache saving failed, but continuing...")
                 
             return self.solutes_ci, self.solutes_ai
             
         except Exception as e:
-            print(f"✗ Quick initialization failed: {e}")
+            print(f"Quick initialization failed: {e}")
             print("4. Attempting full initialization as last resort...")
             
             try:
                 # Last resort - full initialization with minimal parameters
                 self.initialize_Solutes_by_type(step=5, force_recalc=True)
-                print("✓ Full initialization successful")
+                print("Full initialization successful")
                 
                 # Save to cache
                 if self.save_solutes_to_file(cache_filename):
-                    print("✓ Cache saved successfully")
+                    print("Cache saved successfully")
                     
                 return self.solutes_ci, self.solutes_ai
                 
             except Exception as e2:
-                print(f"✗ All initialization methods failed: {e2}")
+                print(f"All initialization methods failed: {e2}")
                 return None, None
 
     def clear_cache_files(self, cache_dir='.'):
@@ -739,15 +739,15 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         
         all_good = True
         for component, status in checks.items():
-            status_symbol = "✓" if status else "✗"
+            status_symbol = "yes" if status else "no"
             print(f"{status_symbol} {component}")
             if not status:
                 all_good = False
         
         if all_good:
-            print("✓ All systems operational!")
+            print("All systems operational!")
         else:
-            print("✗ Some components need attention")
+            print("Some components need attention")
         
         return all_good
 
@@ -820,7 +820,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             print(f"  File size: {file_size_mb:.1f} MB")
             print(f"  Saved {len([v for v in solute_data['cations'].values() if v is not None])} cation types")
             print(f"  Saved {len([v for v in solute_data['anions'].values() if v is not None])} anion types")
-            print(f"  ⚠️  Note: Full solutes include speciation data and may be large")
+            print(f"  Warning: Note: Full solutes include speciation data and may be large")
             
             return True
             
@@ -899,7 +899,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 has_speciation = hasattr(solute, 'speciation') and solute.speciation is not None
                 has_fraction = has_speciation and hasattr(solute.speciation, 'speciation_fraction')
                 
-                status = "✓" if has_fraction else "✗"
+                status = "yes" if has_fraction else "no"
                 print(f"    {status} {ion_type}: speciation={'Yes' if has_speciation else 'No'}, fraction={'Yes' if has_fraction else 'No'}")
             
             return True
@@ -1395,10 +1395,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load RDFs from cache...")
             if self.load_rdfs_from_file(cache_filename):
-                print("✓ Successfully loaded RDFs from cache")
+                print("Successfully loaded RDFs from cache")
                 return self.rdfs
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate RDFs
         print("Calculating RDFs...")
@@ -1408,9 +1408,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if rdfs:
             print("Saving RDFs to cache...")
             if self.save_rdfs_to_file(cache_filename):
-                print("✓ RDFs cached successfully")
+                print("RDFs cached successfully")
             else:
-                print("✗ Cache saving failed, but RDFs are available in memory")
+                print("Cache saving failed, but RDFs are available in memory")
         
         return rdfs
 
@@ -1603,7 +1603,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         ax1.tick_params(axis='y', labelcolor=color_rdf)
         ax1.set_xlim(0, plot_range)
         
-        # FIXED: Set RDF y-axis limits to start from 0
+        # Set RDF y-axis limits to start from 0
         rdf_max = g_r[r <= plot_range].max()
         ax1.set_ylim(0, rdf_max * 1.1)  # Start from 0, add 10% headroom
         
@@ -1622,16 +1622,16 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         line2 = ax2.plot(r, rcn, color=color_rcn, linewidth=2, label='RCN(r)', alpha=0.7)
         ax2.tick_params(axis='y', labelcolor=color_rcn)
         
-        # FIXED: SMART Y-AXIS SCALING - CN at r₀ should be at 25% of figure height
+        # SMART Y-AXIS SCALING - CN at r₀ should be at 25% of figure height
         if r0 is not None:
             idx_r0 = np.argmin(np.abs(r - r0))
             cn_at_r0 = rcn[idx_r0]
             
-            # CRITICAL FIX: Set y_max so CN at r₀ appears at exactly 25% of figure height
+            # Set y_max so CN at r₀ appears at exactly 25% of figure height
             # If CN at r₀ should be at 25%, then y_max = CN at r₀ * 4
             y_max_rcn = cn_at_r0 * 4.0
             
-            # CRITICAL FIX: Set both axes to start from 0 for alignment
+            # Set both axes to start from 0 for alignment
             ax2.set_ylim(0, y_max_rcn)
             
             print(f"Auto-scaled RCN y-axis:")
@@ -1942,43 +1942,43 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if use_cache:
             print("1. Attempting to load from cache...")
             if self.load_solutes_from_file(cache_filename):
-                print("✓ Successfully loaded from cache")
+                print("Successfully loaded from cache")
                 return self.solutes_ci, self.solutes_ai
             else:
-                print("✗ Cache loading failed or not available")
+                print("Cache loading failed or not available")
         
         # Fallback to quick initialization
         print("2. Using quick initialization with defaults...")
         try:
             self.quick_initialize_solutes_with_defaults()
-            print("✓ Quick initialization successful")
+            print("Quick initialization successful")
             
             # Try to save to cache
             print("3. Saving to cache for future use...")
             if self.save_solutes_to_file(cache_filename):
-                print("✓ Cache saved successfully")
+                print("Cache saved successfully")
             else:
-                print("✗ Cache saving failed, but continuing...")
+                print("Cache saving failed, but continuing...")
                 
             return self.solutes_ci, self.solutes_ai
             
         except Exception as e:
-            print(f"✗ Quick initialization failed: {e}")
+            print(f"Quick initialization failed: {e}")
             print("4. Attempting full initialization as last resort...")
             
             try:
                 # Last resort - full initialization with minimal parameters
                 self.initialize_Solutes_by_type(step=5, force_recalc=True)
-                print("✓ Full initialization successful")
+                print("Full initialization successful")
                 
                 # Save to cache
                 if self.save_solutes_to_file(cache_filename):
-                    print("✓ Cache saved successfully")
+                    print("Cache saved successfully")
                     
                 return self.solutes_ci, self.solutes_ai
                 
             except Exception as e2:
-                print(f"✗ All initialization methods failed: {e2}")
+                print(f"All initialization methods failed: {e2}")
                 return None, None
 
     def clear_cache_files(self, cache_dir='.'):
@@ -2025,15 +2025,15 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         
         all_good = True
         for component, status in checks.items():
-            status_symbol = "✓" if status else "✗"
+            status_symbol = "yes" if status else "no"
             print(f"{status_symbol} {component}")
             if not status:
                 all_good = False
         
         if all_good:
-            print("✓ All systems operational!")
+            print("All systems operational!")
         else:
-            print("✗ Some components need attention")
+            print("Some components need attention")
         
         return all_good
 
@@ -2213,7 +2213,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 del rdf
                 gc.collect()
                 
-                print(f'✓ Single ion RDF calculation complete: {rdf_name}')
+                print(f'Single ion RDF calculation complete: {rdf_name}')
                 print(f'  r range: {self.rdfs[rdf_name].bins.min():.2f} - {self.rdfs[rdf_name].bins.max():.2f} Å')
                 print(f'  Max g(r): {self.rdfs[rdf_name].rdf.max():.3f}')
                 
@@ -2389,7 +2389,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             Dictionary with ion type names as keys and AtomGroups as values
         '''
         
-        # FIXED: Handle empty ion groups
+        # Handle empty ion groups
         if len(ion_group) == 0:
             print(f"Warning: Empty ion group provided to _get_unique_ion_types")
             return {}
@@ -3794,10 +3794,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load shell coordination data from cache...")
             if self.load_shell_coordination_from_file(cache_filename):
-                print("✓ Successfully loaded shell coordination data from cache")
+                print("Successfully loaded shell coordination data from cache")
                 return self.coordination_by_shell_and_type
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate shell coordination numbers
         print("Calculating shell coordination numbers...")
@@ -3807,9 +3807,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print("Saving shell coordination data to cache...")
             if self.save_shell_coordination_to_file(cache_filename):
-                print("✓ Shell coordination data cached successfully")
+                print("Shell coordination data cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
         
         return results
 
@@ -3894,10 +3894,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     )
                     
                     self.cation_shells_by_type[cation_name] = shells
-                    print(f"    ✓ Shell determination successful for {cation_name}")
+                    print(f"    Shell determination successful for {cation_name}")
                     
                 except Exception as e:
-                    print(f"    ✗ Error determining {cation_name} shells: {e}")
+                    print(f"    Error determining {cation_name} shells: {e}")
                     self.cation_shells_by_type[cation_name] = None
                 
                 # CONDITIONAL plotting - only plot if this ion is in plot_only list (or plot_only is None)
@@ -3912,9 +3912,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             save_plots=save_plots, plot_range=ion_plot_range,
                             find_peaks_kwargs=find_peaks_kwargs
                         )
-                        print(f"    ✓ Plot generated for {cation_name}")
+                        print(f"    Plot generated for {cation_name}")
                     except Exception as e:
-                        print(f"    ⚠ Warning: Plotting failed for {cation_name}: {e}")
+                        print(f"    Warning: Plotting failed for {cation_name}: {e}")
                         print(f"    (Shell data preserved)")
                 elif plot and plot_only is not None and cation_name not in plot_only:
                     print(f"    - Skipping plot for {cation_name} (not in plot_only list)")
@@ -3953,10 +3953,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     )
                     
                     self.anion_shells_by_type[anion_name] = shells
-                    print(f"    ✓ Shell determination successful for {anion_name}")
+                    print(f"    Shell determination successful for {anion_name}")
                     
                 except Exception as e:
-                    print(f"    ✗ Error determining {anion_name} shells: {e}")
+                    print(f"    Error determining {anion_name} shells: {e}")
                     self.anion_shells_by_type[anion_name] = None
                 
                 # CONDITIONAL plotting - only plot if this ion is in plot_only list (or plot_only is None)
@@ -3971,9 +3971,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             save_plots=save_plots, plot_range=ion_plot_range,
                             find_peaks_kwargs=find_peaks_kwargs
                         )
-                        print(f"    ✓ Plot generated for {anion_name}")
+                        print(f"    Plot generated for {anion_name}")
                     except Exception as e:
-                        print(f"    ⚠ Warning: Plotting failed for {anion_name}: {e}")
+                        print(f"    Warning: Plotting failed for {anion_name}: {e}")
                         print(f"    (Shell data preserved)")
                 elif plot and plot_only is not None and anion_name not in plot_only:
                     print(f"    - Skipping plot for {anion_name} (not in plot_only list)")
@@ -4414,7 +4414,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         # Create Results object and use NON-PROTECTED attribute names
         shells = Results()
         
-        # FIXED: Use different attribute names to avoid protected dictionary attributes
+        # Use different attribute names to avoid protected dictionary attributes
         shells.data = {}                    # Shell boundaries - this is fine
         shells.peak_indices = peaks.copy()  # Changed from 'peaks'
         shells.minima_indices = minima.copy()  # Changed from 'minima'  
@@ -4571,7 +4571,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         # Plot RDF (no label to avoid legend)
         plt.plot(r, g_r, color='k', linewidth=2)
         
-        # FIXED: Count only shell regions, not bulk
+        # Count only shell regions, not bulk
         shell_regions = {k: v for k, v in shells.data.items() if k.startswith('shell_')}
         n_shells = len(shell_regions)
         has_bulk = 'bulk' in shells.data
@@ -4949,7 +4949,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     new_shells_data['bulk'] = shells.bulk
         
         elif merge_option == 'expand_both':
-            # NEW OPTION: Expand both previous and next shells to meet in the middle
+            # OPTION: Expand both previous and next shells to meet in the middle
             shell_width = shell_end - shell_start
             midpoint = shell_start + shell_width / 2
             
@@ -7047,7 +7047,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         # Re-run the analysis with original parameters
         self.determine_ion_pairing_cutoffs(ion_type=ion_type, use_extended_rdf=True, save_plots=False)
         
-        print(f"✓ {ion_type} ion pairing cutoffs reset to original values")
+        print(f"{ion_type} ion pairing cutoffs reset to original values")
         
         return True
 
@@ -7598,7 +7598,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         cation_types = self._get_unique_ion_types(self.cations)
         anion_types = self._get_unique_ion_types(self.anions)
         
-        # FIXED: Handle ion_type parameter to support lists
+        # Handle ion_type parameter to support lists
         if ion_type is not None:
             # Convert single string to list
             if isinstance(ion_type, str):
@@ -7846,7 +7846,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 return
         
         if combined_layout:
-            # NEW: Create single figure with all ion types in separate panels
+            # Create single figure with all ion types in separate panels
             n_ions = len(results)
             
             # Get maximum number of shells across all ions
@@ -8056,7 +8056,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             regions_to_analyze = ['CIP', 'SIP', 'DSIP']
             print(f"Analyzing all pairing regions")
         
-        # FIXED: Handle ion_type parameter to support lists
+        # Handle ion_type parameter to support lists
         if ion_type is not None:
             # Convert single string to list
             if isinstance(ion_type, str):
@@ -8243,7 +8243,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print(f"      Residence events: {region_data['n_residence_events']}")
                     
                     if region_data['n_residence_events'] > 0:
-                        # FIXED: Use correct key names that match the calculation method
+                        # Use correct key names that match the calculation method
                         print(f"      Mean residence: {region_data['mean_residence']:.2f} ± {region_data['std_residence']:.2f} frames")
                         print(f"      Median residence: {region_data['median_residence']:.2f} frames")
                         
@@ -9116,7 +9116,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     residence_times = region_data['residence_times']
                     
                     if len(residence_times) > 0:
-                        # FIXED: Changed from default to density=True for probability density
+                        # Changed from default to density=True for probability density
                         color = colors.get(region_name, 'lightgray')
                         ax.hist(residence_times, bins=30, alpha=0.7, color=color, 
                             edgecolor='black', linewidth=0.5, density=True)
@@ -9128,7 +9128,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         ax.set_title(f'{ion_name} {region_data["name"]}\n({start:.2f}-{end_str} Å)', 
                                 fontsize=10, fontweight='bold')
                         ax.set_xlabel('Residence Time (frames)', fontsize=9)
-                        ax.set_ylabel('Probability Density', fontsize=9)  # FIXED: Updated label
+                        ax.set_ylabel('Probability Density', fontsize=9)  # Updated label
                         ax.grid(True, alpha=0.3, axis='y')
                     else:
                         ax.text(0.5, 0.5, 'No Data', ha='center', va='center',
@@ -9225,7 +9225,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             if row < len(shell_names):
                                 shell_name = shell_names[row]
                                 shell_data = ion_data['shells'][shell_name]
-                                status = "✓ with inset" if (row, col) in inset_configs else "○ available"
+                                status = "with inset" if (row, col) in inset_configs else "○ available"
                                 print(f"  [{row},{col}]: {ion_name} {shell_data['name']} {status}")
                             else:
                                 print(f"  [{row},{col}]: (empty)")
@@ -9241,7 +9241,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print("Invalid size format. Use: size 50% or size 50")
             
             elif command == 'replot':
-                # CRITICAL FIX: Regenerate the entire plot from scratch
+                # Regenerate the entire plot from scratch
                 print("Regenerating plot with current insets...")
                 self._regenerate_residence_plot_with_insets(plot_type, inset_configs, current_size)
                 
@@ -9433,7 +9433,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         # NOW show the plot - this will work because it's a fresh figure
         plt.show()
         
-        print(f"✓ Plot regenerated with {len(inset_configs)} insets") 
+        print(f"Plot regenerated with {len(inset_configs)} insets") 
 
 
 
@@ -9500,11 +9500,11 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 for shell_name, shell_data in ion_data['shells'].items():
                     water_residence_data[ion_type]['shells'][shell_name] = {
                         'bounds': shell_data['bounds'],
-                        # FIXED: Use shell_name as name if 'name' key doesn't exist
+                        # Use shell_name as name if 'name' key doesn't exist
                         'name': shell_data.get('name', shell_name),
                         'residence_times': shell_data['residence_times'].copy(),
                         'n_residence_events': shell_data['n_residence_events'],
-                        # FIXED: Use .get() with defaults for statistical keys
+                        # Use .get() with defaults for statistical keys
                         'mean_residence': shell_data.get('mean_residence', np.mean(shell_data['residence_times']) if len(shell_data['residence_times']) > 0 else 0.0),
                         'median_residence': shell_data.get('median_residence', np.median(shell_data['residence_times']) if len(shell_data['residence_times']) > 0 else 0.0),
                         'std_residence': shell_data.get('std_residence', np.std(shell_data['residence_times']) if len(shell_data['residence_times']) > 0 else 0.0)
@@ -9536,11 +9536,11 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 for region_name, region_data in ion_data['regions'].items():
                     pairing_residence_data[ion_type]['regions'][region_name] = {
                         'bounds': region_data['bounds'],
-                        # FIXED: Use region_name as name if 'name' key doesn't exist
+                        # Use region_name as name if 'name' key doesn't exist
                         'name': region_data.get('name', region_name),
                         'residence_times': region_data['residence_times'].copy(),
                         'n_residence_events': region_data['n_residence_events'],
-                        # FIXED: Use .get() with defaults for statistical keys
+                        # Use .get() with defaults for statistical keys
                         'mean_residence': region_data.get('mean_residence', np.mean(region_data['residence_times']) if len(region_data['residence_times']) > 0 else 0.0),
                         'median_residence': region_data.get('median_residence', np.median(region_data['residence_times']) if len(region_data['residence_times']) > 0 else 0.0),
                         'std_residence': region_data.get('std_residence', np.std(region_data['residence_times']) if len(region_data['residence_times']) > 0 else 0.0)
@@ -9562,7 +9562,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             
             file_size_mb = os.path.getsize(filename) / (1024 * 1024)
             
-            print(f"\n✓ Residence times saved to {filename}")
+            print(f"\nResidence times saved to {filename}")
             print(f"  File size: {file_size_mb:.1f} MB")
             
             if ion_types is None:
@@ -9660,7 +9660,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 
                 self.water_residence_times = filtered_data
                 loaded_count += len(self.water_residence_times)
-                print(f"  ✓ Loaded water residence for {len(self.water_residence_times)} ion types")
+                print(f"  Loaded water residence for {len(self.water_residence_times)} ion types")
                 print(f"    Ion types: {list(self.water_residence_times.keys())}")
             
             # Load ion pairing residence times
@@ -9676,7 +9676,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 
                 self.ion_pairing_residence_times = filtered_data
                 loaded_count += len(self.ion_pairing_residence_times)
-                print(f"  ✓ Loaded ion pairing residence for {len(self.ion_pairing_residence_times)} ion types")
+                print(f"  Loaded ion pairing residence for {len(self.ion_pairing_residence_times)} ion types")
                 print(f"    Ion types: {list(self.ion_pairing_residence_times.keys())}")
             
             if loaded_count == 0:
@@ -9684,9 +9684,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 return False
             
             if ion_types is None:
-                print(f"\n✓ Successfully loaded residence times for ALL ion types ({loaded_count} total)")
+                print(f"\nSuccessfully loaded residence times for ALL ion types ({loaded_count} total)")
             else:
-                print(f"\n✓ Successfully loaded residence times for specified ion types: {ion_types}")
+                print(f"\nSuccessfully loaded residence times for specified ion types: {ion_types}")
             
             return True
             
@@ -9733,13 +9733,13 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print(f"Attempting to load {residence_type} residence times from cache...")
             if self.load_residence_times_from_file(cache_filename, residence_type):
-                print(f"✓ Successfully loaded {residence_type} residence times from cache")
+                print(f"Successfully loaded {residence_type} residence times from cache")
                 if residence_type == 'water':
                     return self.water_residence_times
                 else:
                     return self.ion_pairing_residence_times
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate residence times
         print(f"Calculating {residence_type} residence times...")
@@ -9756,9 +9756,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print(f"Saving {residence_type} residence times to cache...")
             if self.save_residence_times_to_file(cache_filename, residence_type):
-                print(f"✓ {residence_type.title()} residence times cached successfully")
+                print(f"{residence_type.title()} residence times cached successfully")
             else:
-                print(f"✗ Cache saving failed, but results are available in memory")
+                print(f"Cache saving failed, but results are available in memory")
         
         return results
 
@@ -9855,7 +9855,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 
                 print(f"\n  Saving underlying data...")
                 
-                # FIXED: Use your existing save_all_residence_times_to_file method
+                # Use your existing save_all_residence_times_to_file method
                 # Determine which residence types to save
                 if plot_type == 'water_residence':
                     residence_types = ['water']
@@ -10231,10 +10231,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load shell occupancy probabilities from cache...")
             if self.load_shell_occupancy_probabilities_from_file(cache_filename):
-                print("✓ Successfully loaded shell occupancy probabilities from cache")
+                print("Successfully loaded shell occupancy probabilities from cache")
                 return self.shell_probabilities_by_type
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate shell occupancy probabilities
         print("Calculating shell occupancy probabilities...")
@@ -10244,9 +10244,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print("Saving shell occupancy probabilities to cache...")
             if self.save_shell_occupancy_probabilities_to_file(cache_filename):
-                print("✓ Shell occupancy probabilities cached successfully")
+                print("Shell occupancy probabilities cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
         
         return results
 
@@ -11759,7 +11759,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print(f"  Top 5 most probable:")
                     top_5 = df.nlargest(5, 'fraction')
                     for idx, row in top_5.iterrows():
-                        # FIXED: Convert count to int before formatting, handle potential float
+                        # Convert count to int before formatting, handle potential float
                         count_val = int(row['count']) if isinstance(row['count'], (int, float)) else row['count']
                         print(f"    {row['shell']:>6s}: {row['fraction']*100:>6.2f}% (count: {count_val:>6d})")
             
@@ -11773,11 +11773,11 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print(f"  Top 5 most probable:")
                     top_5 = df.nlargest(5, 'fraction')
                     for idx, row in top_5.iterrows():
-                        # FIXED: Convert count to int before formatting, handle potential float
+                        # Convert count to int before formatting, handle potential float
                         count_val = int(row['count']) if isinstance(row['count'], (int, float)) else row['count']
                         print(f"    {row['shell']:>6s}: {row['fraction']*100:>6.2f}% (count: {count_val:>6d})")
         else:
-            print("\n⚠️  Shell coordination probabilities not calculated.")
+            print("\nWarning: Shell coordination probabilities not calculated.")
             print("   Run shell_coordination_probabilities_by_type() first.")
         
         # ===== PART 2: Shell Region Coordination Probabilities =====
@@ -11809,7 +11809,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             
                             for coord_env, prob in sorted_probs:
                                 count = shell_data['coordination_environments'].get(coord_env, 0)
-                                # FIXED: Ensure count is integer
+                                # Ensure count is integer
                                 count_val = int(count) if isinstance(count, (int, float)) else count
                                 print(f"    {coord_env:>6s}: {prob*100:>6.2f}% (count: {count_val:>6d})")
                             
@@ -11839,7 +11839,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             
                             for coord_env, prob in sorted_probs:
                                 count = shell_data['coordination_environments'].get(coord_env, 0)
-                                # FIXED: Ensure count is integer
+                                # Ensure count is integer
                                 count_val = int(count) if isinstance(count, (int, float)) else count
                                 print(f"    {coord_env:>6s}: {prob*100:>6.2f}% (count: {count_val:>6d})")
                             
@@ -11850,7 +11850,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         else:
                             print(f"    No coordination data for this shell")
         else:
-            print("\n⚠️  Shell region coordination probabilities not calculated.")
+            print("\nWarning: Shell region coordination probabilities not calculated.")
             print("   Run shell_coordination_probabilities_by_shell_region_by_type() first.")
         
         print("\n" + "="*80)
@@ -11860,8 +11860,8 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         has_region_probs = hasattr(self, 'shell_region_coordination_probabilities') and self.shell_region_coordination_probabilities
         
         print("\nDATA AVAILABILITY:")
-        print(f"  Shell coordination probabilities: {'✓ Available' if has_shell_probs else '✗ Not calculated'}")
-        print(f"  Shell region probabilities: {'✓ Available' if has_region_probs else '✗ Not calculated'}")
+        print(f"  Shell coordination probabilities: {'Available' if has_shell_probs else 'Not calculated'}")
+        print(f"  Shell region probabilities: {'Available' if has_region_probs else 'Not calculated'}")
         print("="*80)
 
 
@@ -12393,10 +12393,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load shell region coordination probabilities from cache...")
             if self.load_shell_region_coordination_probabilities_from_file(cache_filename):
-                print("✓ Successfully loaded shell region coordination probabilities from cache")
+                print("Successfully loaded shell region coordination probabilities from cache")
                 return self.shell_region_coordination_probabilities
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate shell region coordination probabilities
         print("Calculating shell region coordination probabilities...")
@@ -12406,9 +12406,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print("Saving shell region coordination probabilities to cache...")
             if self.save_shell_region_coordination_probabilities_to_file(cache_filename):
-                print("✓ Shell region coordination probabilities cached successfully")
+                print("Shell region coordination probabilities cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
         
         return results
 
@@ -13159,15 +13159,15 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 # Check if we have the requested ion type
                 if ion_type is not None:
                     if ion_type in self.dipole_distributions_by_type:
-                        print(f"✓ Successfully loaded dipole distribution for {ion_type} from cache")
+                        print(f"Successfully loaded dipole distribution for {ion_type} from cache")
                         return self.dipole_distributions_by_type[ion_type]
                     else:
-                        print(f"✗ {ion_type} not found in cache, will calculate")
+                        print(f"{ion_type} not found in cache, will calculate")
                 else:
-                    print("✓ Successfully loaded all dipole distributions from cache")
+                    print("Successfully loaded all dipole distributions from cache")
                     return self.dipole_distributions_by_type
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate dipole distributions
         print("Calculating water dipole distributions...")
@@ -13186,9 +13186,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             # Save to cache
             print("Saving dipole distributions to cache...")
             if self.save_dipole_distributions_to_file(cache_filename):
-                print("✓ Dipole distributions cached successfully")
+                print("Dipole distributions cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
             
             return angles
         else:
@@ -13209,9 +13209,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             # Save to cache
             print("Saving all dipole distributions to cache...")
             if self.save_dipole_distributions_to_file(cache_filename):
-                print("✓ All dipole distributions cached successfully")
+                print("All dipole distributions cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
             
             return self.dipole_distributions_by_type
 
@@ -13858,7 +13858,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         else:
             axes = axes.flatten()
         
-        # UPDATED: Use darker colors from viridis colormap
+        # Use darker colors from viridis colormap
         colors = plt.cm.viridis(np.linspace(0.2, 0.8, n_coords))  # Changed from (0, 1) to (0.2, 0.8) for darker colors
         
         # Plot each coordination number
@@ -13866,7 +13866,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             ax = axes[i]
             angles = results[cn]
             
-            # UPDATED: Filled histogram with higher alpha for darker appearance
+            # Filled histogram with higher alpha for darker appearance
             ax.hist(angles, bins=bins, alpha=0.85, color=colors[i],  # Changed alpha from 0.7 to 0.85
                     edgecolor='black', linewidth=0.5, density=True)
             
@@ -13888,7 +13888,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 ax.set_title(f'CN = {cn} (n={len(angles)})',
                              fontweight=title_font_weight, fontsize=title_font_size)
             
-            # UPDATED: Frameless legend
+            # Frameless legend
             _legend_kw = dict(fontsize=legend_font_size, frameon=False, loc=legend_loc)
             if legend_bbox_to_anchor is not None:
                 _legend_kw['bbox_to_anchor'] = legend_bbox_to_anchor
@@ -13918,7 +13918,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         
         for i, cn in enumerate(coordination_numbers):
             angles = results[cn]
-            # UPDATED: Filled histogram with higher alpha for darker colors
+            # Filled histogram with higher alpha for darker colors
             ax.hist(angles, bins=bins, alpha=0.65, color=colors[i],  # Changed alpha from 0.5 to 0.65
                     label=f'CN={cn} (n={len(angles)})', density=True,
                     edgecolor='black', linewidth=1)
@@ -13932,7 +13932,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             ax.set_title(f'{ion_type.upper()} Water Dipole Distribution: All Coordination Numbers', 
                         fontweight='bold', fontsize=suptitle_font_size)
         
-        # UPDATED: Frameless legend
+        # Frameless legend
         _legend_kw_ov = dict(frameon=False, loc=legend_loc, fontsize=legend_font_size)
         if legend_bbox_to_anchor is not None:
             _legend_kw_ov['bbox_to_anchor'] = legend_bbox_to_anchor
@@ -14027,7 +14027,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             else:
                 color = 'red'
             
-            # UPDATED: Filled histogram with transparency
+            # Filled histogram with transparency
             ax.hist(angles, bins=bins, alpha=0.5, color=color,
                     label=f'{ion_type} CN={cn_to_use} (n={len(angles)})',
                     density=True, edgecolor='black', linewidth=1)
@@ -14348,21 +14348,21 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     if isinstance(ion_type, list):
                         missing_types = [ion for ion in ion_type if ion not in self.dipole_by_coordination]
                         if not missing_types:
-                            print(f"✓ All requested ion types found in cache")
+                            print(f"All requested ion types found in cache")
                             return self.dipole_by_coordination
                         else:
-                            print(f"✗ Missing ion types in cache: {missing_types}")
+                            print(f"Missing ion types in cache: {missing_types}")
                             print("  Will recalculate missing types...")
                     elif ion_type in self.dipole_by_coordination:
-                        print(f"✓ Ion type '{ion_type}' found in cache")
+                        print(f"Ion type '{ion_type}' found in cache")
                         return self.dipole_by_coordination[ion_type]
                     else:
-                        print(f"✗ Ion type '{ion_type}' not in cache, will recalculate...")
+                        print(f"Ion type '{ion_type}' not in cache, will recalculate...")
                 else:
-                    print("✓ Successfully loaded dipole-by-coordination data from cache")
+                    print("Successfully loaded dipole-by-coordination data from cache")
                     return self.dipole_by_coordination
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate dipole distribution by coordination
         print("Calculating dipole distribution by coordination...")
@@ -14372,9 +14372,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print("Saving dipole-by-coordination data to cache...")
             if self.save_dipole_by_coordination_to_file(cache_filename):
-                print("✓ Dipole-by-coordination data cached successfully")
+                print("Dipole-by-coordination data cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
         
         return results
 
@@ -14504,17 +14504,17 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             # Physical interpretation
             print(f"\nPhysical interpretation:")
             if cip_slope < -0.05:
-                print("  ⚠ Higher coordination → LESS contact pairing")
+                print("  Warning: Higher coordination → LESS contact pairing")
                 print("    → Water coordination competes with direct ion contact")
             elif cip_slope > 0.05:
-                print("  ⚠ Higher coordination → MORE contact pairing")
+                print("  Warning: Higher coordination → MORE contact pairing")
                 print("    → Unusual behavior - check system")
             
             if fi_slope > 0.05:
-                print("  ✓ Higher coordination → MORE free ions")
+                print("  Higher coordination → MORE free ions")
                 print("    → Well-solvated ions are less likely to pair")
             elif fi_slope < -0.05:
-                print("  ⚠ Higher coordination → FEWER free ions")
+                print("  Warning: Higher coordination → FEWER free ions")
                 print("    → Highly coordinated ions still pair significantly")
         
         print(f"\n{'='*80}")
@@ -14895,7 +14895,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         cbar = plt.colorbar(im, ax=ax)
         cbar.set_label('Probability')
         
-        # NEW Plot 5: Coordination state populations as PERCENTAGE histogram
+        # Plot 5: Coordination state populations as PERCENTAGE histogram
         ax = axes[0, 2]
         
         # Calculate percentages
@@ -14917,7 +14917,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         ax.grid(True, alpha=0.3, axis='y')
         ax.set_ylim(0, max(observation_percentages) * 1.15)  # Add headroom for labels
         
-        # NEW Plot 6: Combined population + pairing info
+        # Plot 6: Combined population + pairing info
         ax = axes[1, 2]
         
         # Create a text summary of most probable pairing for each coordination state
@@ -15130,10 +15130,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load coordination-pairing analysis from cache...")
             if self.load_coordination_pairing_analysis_from_file(cache_filename):
-                print("✓ Successfully loaded coordination-pairing analysis from cache")
+                print("Successfully loaded coordination-pairing analysis from cache")
                 return self.coordination_pairing_analysis
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate coordination-pairing analysis
         print("Calculating coordination-pairing analysis...")
@@ -15143,9 +15143,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print("Saving coordination-pairing analysis to cache...")
             if self.save_coordination_pairing_analysis_to_file(cache_filename):
-                print("✓ Coordination-pairing analysis cached successfully")
+                print("Coordination-pairing analysis cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
         
         return results
 
@@ -15671,10 +15671,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load polyhedron results from cache...")
             if self.load_polyhedron_results_from_file(cache_filename):
-                print("✓ Successfully loaded polyhedron results from cache")
+                print("Successfully loaded polyhedron results from cache")
                 return self.polyhedron_results_by_type
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate polyhedron sizes
         print("Calculating polyhedron sizes...")
@@ -15684,9 +15684,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if results:
             print("Saving polyhedron results to cache...")
             if self.save_polyhedron_results_to_file(cache_filename):
-                print("✓ Polyhedron results cached successfully")
+                print("Polyhedron results cached successfully")
             else:
-                print("✗ Cache saving failed, but results are available in memory")
+                print("Cache saving failed, but results are available in memory")
         
         return results
 
@@ -15838,7 +15838,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 coordination_radius = r0
                 print(f"  Using provided coordination radius: {coordination_radius:.2f} Å")
             
-            # FIXED: Create frame batches for parallel processing
+            # Create frame batches for parallel processing
             frame_batches = []
             batch_size = max(1, n_frames // (njobs * 2))  # More batches than CPUs for better load balancing
             
@@ -15870,7 +15870,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         ion_results.areas[:, frame_idx] = areas
                         ion_results.volumes[:, frame_idx] = volumes
             else:
-                # FIXED: TRUE parallel processing
+                # TRUE parallel processing
                 print(f"  Using parallel processing with {njobs} workers")
                 
                 # Create partial function with fixed parameters
@@ -15901,10 +15901,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             ion_results.areas[:, i] = areas
                             ion_results.volumes[:, i] = volumes
                     
-                    print(f"  ✓ Parallel processing completed successfully")
+                    print(f"  Parallel processing completed successfully")
                     
                 except Exception as e:
-                    print(f"  ✗ Parallel processing failed: {e}")
+                    print(f"  Parallel processing failed: {e}")
                     print(f"  Falling back to sequential processing...")
                     
                     # Fallback to sequential
@@ -15932,7 +15932,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             
             results[ion_name] = ion_results
             
-            print(f"  ✓ {ion_name} polyhedron analysis complete")
+            print(f"  {ion_name} polyhedron analysis complete")
             print(f"    Mean volume: {ion_results.overall_mean_volume:.2f} ± {ion_results.overall_std_volume:.2f} Å³")
             print(f"    Mean area: {ion_results.overall_mean_area:.2f} ± {ion_results.overall_std_area:.2f} Å²")
             
@@ -16491,7 +16491,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             Format: {'shell_type': frame_number}
         '''
         
-        # FIXED: Check which shell probability data we have
+        # Check which shell probability data we have
         has_region_probs = hasattr(self, 'shell_region_coordination_probabilities') and ion_type in self.shell_region_coordination_probabilities
         has_ion_probs = hasattr(self, 'shell_probabilities_by_ion_type') and ion_type in self.shell_probabilities_by_ion_type
         
@@ -16500,7 +16500,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             print('Run shell_coordination_probabilities_by_shell_region_by_type() or shell_coordination_probabilities_by_type() first')
             return None
         
-        # FIXED: Determine which data source to use and get shell data
+        # Determine which data source to use and get shell data
         if has_region_probs:
             # Use shell_region_coordination_probabilities (preferred - has shell_1, shell_2, etc.)
             region_data = self.shell_region_coordination_probabilities[ion_type]
@@ -16591,7 +16591,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 try:
                     coion_count, water_count = map(int, shell_type.split('-'))
                 except ValueError:
-                    # FIXED: Skip shell types that can't be parsed (like 'Shell_1')
+                    # Skip shell types that can't be parsed (like 'Shell_1')
                     # This is expected when using shell_probabilities_by_ion_type which doesn't
                     # provide the detailed coion-water breakdown
                     continue
@@ -16638,7 +16638,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 for shell_type in found_shells:
                     frame_num = representative_frames[shell_type]
                     prob = coordination_envs[shell_type]
-                    # FIXED: prob is already 0-1, multiply by 100 manually and use .1f
+                    # Prob is already 0-1, multiply by 100 manually and use .1f
                     print(f"Shell {shell_type:>4s}: Frame {frame_num:>5d} ({prob*100:.1f}% probability)")
         else:
             # Use shell_probabilities_by_ion_type
@@ -16647,7 +16647,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             for shell_type in found_shells:
                 frame_num = representative_frames[shell_type]
                 fraction = shell_data[shell_data['shell'] == shell_type]['fraction'].iloc[0]
-                # FIXED: fraction is already 0-1, multiply by 100 manually
+                # Fraction is already 0-1, multiply by 100 manually
                 print(f"Shell {shell_type:>4s}: Frame {frame_num:>5d} ({fraction*100:.1f}% probability)")
         
         if missing_shells:
@@ -16710,7 +16710,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             ion_category = self.shell_probabilities_by_ion_type[ion_type]['category']
             print(f"\n{ion_type.upper()} ({ion_category}):")
             
-            # FIXED: Determine which data source to use for probabilities
+            # Determine which data source to use for probabilities
             has_region_probs = (hasattr(self, 'shell_region_coordination_probabilities') and 
                             ion_type in self.shell_region_coordination_probabilities)
             has_ion_probs = (hasattr(self, 'shell_probabilities_by_ion_type') and 
@@ -16727,7 +16727,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     for shell_type, frame_num in representatives.items():
                         if shell_type in coordination_envs:
                             prob = coordination_envs[shell_type]
-                            # CRITICAL FIX: prob is already a fraction (0-1), so just multiply by 100
+                            # Prob is already a fraction (0-1), so just multiply by 100
                             # Don't use :.1% format which would multiply by 100 again
                             print(f"  {shell_type}: Frame {frame_num} ({prob*100:.1f}% probability)")
                         else:
@@ -16746,7 +16746,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     
                     if len(matching_rows) > 0:
                         fraction = matching_rows['fraction'].iloc[0]
-                        # FIXED: fraction is already 0-1, so multiply by 100 manually
+                        # Fraction is already 0-1, so multiply by 100 manually
                         print(f"  {shell_type}: Frame {frame_num} ({fraction*100:.1f}% probability)")
                     else:
                         print(f"  {shell_type}: Frame {frame_num} (probability data not available)")
@@ -17602,7 +17602,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             anion_types = list(self._get_unique_ion_types(self.anions).keys())
             ion_types = cation_types + anion_types
         
-        # FIXED: Collect dipole data using cache first
+        # Collect dipole data using cache first
         dipole_data = {}
         for ion_type in ion_types:
             # Check if we already have cached data
@@ -17675,7 +17675,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             Specific ion type (e.g., 'Na', 'Mg', 'Cl') or broad category ('cation', 'anion')
         """
         
-        # FIXED: Check for cached dipole data first - use self instead of eq_opt
+        # Check for cached dipole data first - use self instead of eq_opt
         angles = None
         
         # Try to get cached dipole data
@@ -18584,10 +18584,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load ion pairing cutoffs from cache...")
             if self.load_ion_pairing_cutoffs_from_file(cache_filename):
-                print("✓ Successfully loaded ion pairing cutoffs from cache")
+                print("Successfully loaded ion pairing cutoffs from cache")
                 return self.ion_pairs_by_type
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate ion pairing cutoffs
         print("Calculating ion pairing cutoffs...")
@@ -18597,9 +18597,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if cutoffs:
             print("Saving ion pairing cutoffs to cache...")
             if self.save_ion_pairing_cutoffs_to_file(cache_filename):
-                print("✓ Ion pairing cutoffs cached successfully")
+                print("Ion pairing cutoffs cached successfully")
             else:
-                print("✗ Cache saving failed, but cutoffs are available in memory")
+                print("Cache saving failed, but cutoffs are available in memory")
         
         return cutoffs
 
@@ -18817,7 +18817,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         
         r0 = get_coordination_radius(self, ion_type, actual_category)
         
-        # FIXED: Get vdW radii - handle both class types and different import formats
+        # Get vdW radii - handle both class types and different import formats
         def get_vdw_radii(eq_analysis):
             """Get van der Waals radii dictionary"""
             
@@ -18933,7 +18933,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             waters_in_shell = shell.select_atoms('name OW or name Ow')  # water oxygens
             hydrogens_in_shell = shell.select_atoms('name HW1 or name HW2 or name HW or name Hw or name H or name H1 or name H2')  # hydrogens
             
-            # FIXED: Plot water oxygens with safe element access
+            # Plot water oxygens with safe element access
             if len(waters_in_shell) > 0:
                 # Get van der Waals radii for oxygen atoms and scale for plotting
                 o_radii = []
@@ -18957,7 +18957,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         waters_in_shell.positions[:,2], c='red', s=o_sizes, marker='o', 
                         alpha=0.8, edgecolors='darkred', linewidth=1, zorder=10)
             
-            # FIXED: Plot hydrogens with safe element access
+            # Plot hydrogens with safe element access
             if len(hydrogens_in_shell) > 0:
                 # Get van der Waals radii for hydrogen atoms and scale for plotting
                 h_radii = []
@@ -18981,7 +18981,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         hydrogens_in_shell.positions[:,2], c='white', s=h_sizes, marker='o', 
                         alpha=0.9, edgecolors='gray', linewidth=1, zorder=10)
             
-            # FIXED: Plot ion with proper color and van der Waals size based on specific ion type
+            # Plot ion with proper color and van der Waals size based on specific ion type
             # Try different ways to get ion element
             if hasattr(ion, 'element') and ion.element:
                 ion_element_for_radius = ion.element
@@ -19198,7 +19198,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             sys.path.append(_PKG_DIR)
             from utils.linear_algebra import create_plane_from_point_and_normal, line_plane_intersection, project_to_plane
         
-        # CRITICAL FIX: Set trajectory frame FIRST and ensure it's properly set
+        # Set trajectory frame FIRST and ensure it's properly set
         print(f"Setting trajectory to frame {frame}")
         self.universe.trajectory[frame]
         # Force a refresh of the trajectory state
@@ -19374,7 +19374,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         for i in range(n_ions):
             ax = fig.add_subplot(1, n_ions, i+1, projection='3d')
             
-            # CRITICAL: Re-confirm frame before each ion analysis
+            # Re-confirm frame before each ion analysis
             if self.universe.trajectory.frame != frame:
                 print(f"  Frame drift detected for ion {i+1}, resetting to frame {frame}")
                 self.universe.trajectory[frame]
@@ -19445,7 +19445,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             print(f"    Waters in shell: {len(waters_in_shell)}")
             print(f"    Hydrogens in shell: {len(hydrogens_in_shell)}")
             
-            # FIXED: Get coions without using selection_string
+            # Get coions without using selection_string
             print(f"    Looking for coions in shell for {ion_type} (category: {actual_category})")
             print(f"    Ion position: {ion.position}")
             print(f"    Using coordination radius: {r0:.2f} Å")
@@ -19880,7 +19880,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         cation_types = self._get_unique_ion_types(self.cations)
         anion_types = self._get_unique_ion_types(self.anions)
         
-        # FIXED: Check if system has any ions at all
+        # Check if system has any ions at all
         if not cation_types and not anion_types:
             print("Error: No ions found in system!")
             print(f"  Cations: {len(self.cations)} atoms")
@@ -19906,7 +19906,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print(f"  Skipping {cation_name} (already cached)")
                     continue
                 
-                # FIXED: Build solvents dict properly - exclude coion if no anions
+                # Build solvents dict properly - exclude coion if no anions
                 solvents = {'water': self.waters}
                 if len(self.anions) > 0:
                     solvents['coion'] = self.anions
@@ -19931,7 +19931,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     print(f"  Skipping {anion_name} (already cached)")
                     continue
                 
-                # FIXED: Build solvents dict properly - exclude coion if no cations
+                # Build solvents dict properly - exclude coion if no cations
                 solvents = {'water': self.waters}
                 if len(self.cations) > 0:
                     solvents['coion'] = self.cations
@@ -19954,7 +19954,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         print(f"  Processing {len(tasks)} ion types...")
         
         # Process tasks (parallel or sequential)
-        if njobs == 1 or len(tasks) == 1:  # FIXED: Also check task count
+        if njobs == 1 or len(tasks) == 1:  # Also check task count
             # Sequential processing
             print("Using sequential processing (single CPU or single ion type)")
             results = []
@@ -19983,12 +19983,12 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             if result['success']:
                 if result['ion_category'] == 'cation':
                     self.solutes_ci[result['ion_type']] = result['solute']
-                    print(f"  ✓ {result['ion_type']} (cation) initialized")
+                    print(f"  {result['ion_type']} (cation) initialized")
                 else:
                     self.solutes_ai[result['ion_type']] = result['solute']
-                    print(f"  ✓ {result['ion_type']} (anion) initialized")
+                    print(f"  {result['ion_type']} (anion) initialized")
             else:
-                print(f"  ✗ {result['ion_type']} ({result['ion_category']}) failed: {result['error']}")
+                print(f"  {result['ion_type']} ({result['ion_category']}) failed: {result['error']}")
         
         # Create combined solutes for backward compatibility
         self._create_combined_solutes()
@@ -20288,7 +20288,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             print("\nANIONS: No anion solutes found")
         
         if not found_any:
-            print("\n⚠️  No coordination radii found!")
+            print("\nWarning: No coordination radii found!")
             print("   The cached solutes might be corrupted.")
             print("   Try: eq_opt.quick_initialize_solutes_with_defaults()")
         
@@ -20314,7 +20314,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         
         print(f"\nAll available RDFs:")
         for rdf_name, rdf_data in self.rdfs.items():
-            status = "✓" if rdf_data is not None else "✗"
+            status = "yes" if rdf_data is not None else "no"
             print(f"  {status} {rdf_name}")
         
         print(f"\nIon-water RDFs:")
@@ -20328,14 +20328,14 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 else:
                     classification = "UNKNOWN"
                 
-                status = "✓" if rdf_data is not None else "✗"
+                status = "yes" if rdf_data is not None else "no"
                 print(f"  {status} {rdf_name} -> {classification}")
         
         print(f"\nCation-anion cross RDFs:")
         for rdf_name, rdf_data in self.rdfs.items():
             if ('-' in rdf_name and not rdf_name.endswith('-w') and 
                 rdf_name not in ['ci-w', 'ai-w', 'w-w', 'ci-ai']):
-                status = "✓" if rdf_data is not None else "✗"
+                status = "yes" if rdf_data is not None else "no"
                 print(f"  {status} {rdf_name}")  
 
 
@@ -20407,9 +20407,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         'bounds': shell_data['bounds']
                     }
             coord_data_found = True
-            print(f"  ✓ Saved shell coordination numbers: {list(self.coordination_by_shell_and_type.keys())}")
+            print(f"  Saved shell coordination numbers: {list(self.coordination_by_shell_and_type.keys())}")
         else:
-            print("  ⚠️  Shell coordination numbers not found.")
+            print("  Warning: Shell coordination numbers not found.")
             print("     Run get_coordination_numbers_by_shell_and_type() before exporting")
         
         # OPTIONAL: Basic coordination numbers (overall, not by shell)
@@ -20423,7 +20423,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     'mean': data['mean'],
                     'std': data['std']
                 }
-            print(f"  ✓ Saved overall coordination numbers: {list(self.coordination_numbers_by_type.keys())}")
+            print(f"  Saved overall coordination numbers: {list(self.coordination_numbers_by_type.keys())}")
         else:
             print("  Note: Overall coordination numbers not calculated (optional)")
         
@@ -20437,7 +20437,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 }
         
         # Shell Region Coordination Probabilities
-        # FIXED: Handle both old and new key names for backward compatibility
+        # Handle both old and new key names for backward compatibility
         if hasattr(self, 'shell_region_coordination_probabilities'):
             results['shell_region_coordination_probabilities'] = {}
             for ion_type, ion_data in self.shell_region_coordination_probabilities.items():
@@ -20448,7 +20448,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 }
                 
                 for shell_name, shell_data in ion_data['shell_regions'].items():
-                    # FIXED: Try both key names for backward compatibility
+                    # Try both key names for backward compatibility
                     if 'coordination_environments' in shell_data:
                         coord_envs = shell_data['coordination_environments'].copy()
                     elif 'coordination_envs' in shell_data:
@@ -20464,7 +20464,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     }
         
         # Water Residence Times
-        # FIXED: Safely handle missing statistical keys
+        # Safely handle missing statistical keys
         if hasattr(self, 'water_residence_times') and self.water_residence_times:
             results['water_residence_times'] = {}
             for ion_type, ion_data in self.water_residence_times.items():
@@ -20478,7 +20478,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 }
                 
                 for shell_name, shell_data in ion_data['shells'].items():
-                    # FIXED: Safely get statistical values with fallback to calculated values
+                    # Safely get statistical values with fallback to calculated values
                     residence_times = shell_data['residence_times']
                     
                     # Calculate statistics on-the-fly if not present
@@ -20495,10 +20495,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         'std_residence_time': float(std_residence_time),
                         'n_events': int(n_events)
                     }
-            print(f"  ✓ Saved water residence times: {len(results['water_residence_times'])} ion types")
+            print(f"  Saved water residence times: {len(results['water_residence_times'])} ion types")
         
         # Ion Pairing Residence Times
-        # FIXED: Safely handle missing statistical keys
+        # Safely handle missing statistical keys
         if hasattr(self, 'ion_pairing_residence_times') and self.ion_pairing_residence_times:
             results['ion_pairing_residence_times'] = {}
             for ion_type, ion_data in self.ion_pairing_residence_times.items():
@@ -20512,7 +20512,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 }
                 
                 for region_name, region_data in ion_data['regions'].items():
-                    # FIXED: Safely get statistical values with fallback to calculated values
+                    # Safely get statistical values with fallback to calculated values
                     residence_times = region_data['residence_times']
                     
                     # Calculate statistics on-the-fly if not present
@@ -20529,9 +20529,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         'std_residence_time': float(std_residence_time),
                         'n_events': int(n_events)
                     }
-            print(f"  ✓ Saved ion pairing residence times: {len(results['ion_pairing_residence_times'])} ion types")
+            print(f"  Saved ion pairing residence times: {len(results['ion_pairing_residence_times'])} ion types")
         
-        # NEW: Water Dipole Distribution by Coordination
+        # Water Dipole Distribution by Coordination
         if hasattr(self, 'dipole_by_coordination') and self.dipole_by_coordination:
             results['dipole_by_coordination'] = {}
             for ion_type, cn_data in self.dipole_by_coordination.items():
@@ -20545,7 +20545,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                         'median': float(np.median(angles)),
                         'n_samples': len(angles)
                     }
-            print(f"  ✓ Saved dipole by coordination: {len(results['dipole_by_coordination'])} ion types")
+            print(f"  Saved dipole by coordination: {len(results['dipole_by_coordination'])} ion types")
         
         # Polyhedron sizes by type
         if hasattr(self, 'polyhedron_results_by_type'):
@@ -20666,7 +20666,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         print(f"{'='*70}")
         
         if not coord_data_found:
-            print(f"\n⚠️  WARNING: Shell coordination numbers were NOT exported!")
+            print(f"\nWARNING: Shell coordination numbers were NOT exported!")
             print(f"   Run: eq_opt.get_coordination_numbers_by_shell_and_type()")
             print(f"   before exporting to include this critical data.")
         
@@ -20956,10 +20956,10 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if not force_recalc and os.path.exists(cache_filename):
             print("Attempting to load ion-type-specific shells from cache...")
             if self.load_ion_solvation_shells_by_type_from_file(cache_filename):
-                print("✓ Successfully loaded ion-type-specific shells from cache")
+                print("Successfully loaded ion-type-specific shells from cache")
                 return self.cation_shells_by_type, self.anion_shells_by_type
             else:
-                print("✗ Cache loading failed, will recalculate")
+                print("Cache loading failed, will recalculate")
         
         # Calculate shells
         print("Calculating ion-type-specific shells...")
@@ -20969,9 +20969,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         if cation_shells or anion_shells:
             print("Saving ion-type-specific shells to cache...")
             if self.save_ion_solvation_shells_by_type_to_file(cache_filename):
-                print("✓ Shells cached successfully")
+                print("Shells cached successfully")
             else:
-                print("✗ Cache saving failed, but shells are available in memory")
+                print("Cache saving failed, but shells are available in memory")
         
         return cation_shells, anion_shells
 
@@ -21237,7 +21237,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             try:
                 with open(cache_abs, 'rb') as fh:
                     result = pickle.load(fh)
-                print(f"[cache] ✓ Loaded  "
+                print(f"[cache] Loaded  "
                       f"({len(result['d_inverted']):,} inverted, "
                       f"{len(result['d_normal']):,} normal).")
                 if not hasattr(self, '_cond_dipole_dist_cache'):
@@ -21245,7 +21245,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 self._cond_dipole_dist_cache[_mem_key] = result
                 return result
             except Exception as exc:
-                print(f"[cache] ✗ Load failed ({exc}) — recomputing.")
+                print(f"[cache] Load failed ({exc}) — recomputing.")
 
         # ---- resolve shell ion ----
         try:
@@ -21436,9 +21436,9 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             try:
                 with open(cache_abs, 'wb') as fh:
                     pickle.dump(result, fh, protocol=pickle.HIGHEST_PROTOCOL)
-                print(f"[cache] ✓ Saved to {cache_abs}")
+                print(f"[cache] Saved to {cache_abs}")
             except Exception as exc:
-                print(f"[cache] ✗ Save failed: {exc}")
+                print(f"[cache] Save failed: {exc}")
 
         return result
 

@@ -101,7 +101,7 @@ def write_logP_correlation_results(
     txt_path = output_dir / 'logP_correlation_results.txt'
     with open(txt_path, 'w') as f:
         f.write('\n'.join(text_lines))
-    print(f'✓ Text  → {txt_path}')
+    print(f'Text  → {txt_path}')
 
     # ── Word document ─────────────────────────────────────────────────────
     docx_path = None
@@ -157,9 +157,9 @@ def write_logP_correlation_results(
 
             docx_path = output_dir / 'logP_correlation_results.docx'
             doc.save(docx_path)
-            print(f'✓ Word  → {docx_path}')
+            print(f'Word  → {docx_path}')
         except ImportError:
-            print('⚠ python-docx not installed; Word export skipped.')
+            print('Warning: python-docx not installed; Word export skipped.')
 
     return '\n'.join(text_lines), docx_path
 

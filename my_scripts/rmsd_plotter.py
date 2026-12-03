@@ -5804,7 +5804,7 @@ class RMSDPlotter:
         if save_fig and save_path:
             fig.savefig(save_path, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Saved combined plot: {save_path}")
+            print(f"Saved combined plot: {save_path}")
         
         return fig
 
@@ -6652,7 +6652,7 @@ class RMSDPlotter:
         if save_fig and save_path:
             fig.savefig(save_path, dpi=dpi, bbox_inches=bbox_inches,
                         transparent=transparent_bg)
-            print(f"✓ Saved coordination comparison plot: {save_path}")
+            print(f"Saved coordination comparison plot: {save_path}")
 
         return fig
 
@@ -7783,11 +7783,11 @@ class RMSDPlotter:
         if save_fig and save_path:
             fig.savefig(save_path, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Saved combined figure: {save_path}")
+            print(f"Saved combined figure: {save_path}")
         elif save_path:  # Backward compatibility
             fig.savefig(save_path, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Saved: {save_path}")
+            print(f"Saved: {save_path}")
         
         # Save individual figures
         if save_individual_figures:
@@ -7875,7 +7875,7 @@ class RMSDPlotter:
             dist_path = os.path.join(individual_save_dir, f'{base_name}_distribution.png')
             fig_dist.savefig(dist_path, dpi=dpi, bbox_inches=bbox_inches, 
                            transparent=transparent_bg)
-            print(f"✓ Saved distribution plot: {dist_path}")
+            print(f"Saved distribution plot: {dist_path}")
             plt.close(fig_dist)
             
             # Save mean comparison plot
@@ -7928,7 +7928,7 @@ class RMSDPlotter:
             mean_path = os.path.join(individual_save_dir, f'{base_name}_mean.png')
             fig_mean.savefig(mean_path, dpi=dpi, bbox_inches=bbox_inches, 
                            transparent=transparent_bg)
-            print(f"✓ Saved mean plot: {mean_path}")
+            print(f"Saved mean plot: {mean_path}")
             plt.close(fig_mean)
         
         return fig
@@ -8684,7 +8684,7 @@ class RMSDPlotter:
         if save_fig and save_path:
             fig.savefig(save_path, dpi=dpi, bbox_inches=bbox_inches,
                        transparent=transparent_bg)
-            print(f"✓ Saved multi-moiety coordination plot: {save_path}")
+            print(f"Saved multi-moiety coordination plot: {save_path}")
         
         # Save individual figures if requested
         if save_individual_figures:
@@ -8890,7 +8890,7 @@ class RMSDPlotter:
             dist_path = os.path.join(individual_save_dir, 'multi_moiety_distribution.png')
             fig_dist.savefig(dist_path, dpi=dpi, bbox_inches=bbox_inches,
                            transparent=transparent_bg)
-            print(f"✓ Saved distribution panel: {dist_path}")
+            print(f"Saved distribution panel: {dist_path}")
             plt.close(fig_dist)
             
             # ===== MEAN PANEL =====
@@ -8998,7 +8998,7 @@ class RMSDPlotter:
             mean_path = os.path.join(individual_save_dir, 'multi_moiety_mean.png')
             fig_mean.savefig(mean_path, dpi=dpi, bbox_inches=bbox_inches,
                            transparent=transparent_bg)
-            print(f"✓ Saved mean panel: {mean_path}")
+            print(f"Saved mean panel: {mean_path}")
             plt.close(fig_mean)
         
         return fig
@@ -9773,7 +9773,7 @@ class RMSDPlotter:
             plt.tight_layout()
             dist_path = os.path.join(individual_save_dir, f'{clean_key}_orientation_distribution.png')
             fig_dist.savefig(dist_path, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved distribution panel: {dist_path}")
+            print(f"Saved distribution panel: {dist_path}")
             plt.close(fig_dist)
             
             # ===== MEAN ANGLE PANEL =====
@@ -9843,7 +9843,7 @@ class RMSDPlotter:
             plt.tight_layout()
             mean_path = os.path.join(individual_save_dir, f'{clean_key}_orientation_mean.png')
             fig_mean.savefig(mean_path, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved mean angle panel: {mean_path}")
+            print(f"Saved mean angle panel: {mean_path}")
             plt.close(fig_mean)
         
         # Save combined figure
@@ -11686,7 +11686,7 @@ class RMSDPlotter:
             plt.tight_layout()
             path1 = os.path.join(individual_save_dir, 'angle_comparison_frequency.png')
             fig1.savefig(path1, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 1: {path1}")
+            print(f"Saved Panel 1: {path1}")
             plt.close(fig1)
             
             # ===== PANEL 2: Total Events =====
@@ -11709,7 +11709,7 @@ class RMSDPlotter:
             plt.tight_layout()
             path2 = os.path.join(individual_save_dir, 'angle_comparison_events.png')
             fig2.savefig(path2, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 2: {path2}")
+            print(f"Saved Panel 2: {path2}")
             plt.close(fig2)
             
             # ===== PANEL 3: Angle Selectivity =====
@@ -11743,7 +11743,7 @@ class RMSDPlotter:
             plt.tight_layout()
             path3 = os.path.join(individual_save_dir, 'angle_comparison_selectivity.png')
             fig3.savefig(path3, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 3: {path3}")
+            print(f"Saved Panel 3: {path3}")
             plt.close(fig3)
             
             # ===== PANEL 4: Bridge Distances =====
@@ -11783,7 +11783,7 @@ class RMSDPlotter:
             plt.tight_layout()
             path4 = os.path.join(individual_save_dir, 'angle_comparison_distances.png')
             fig4.savefig(path4, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Saved Panel 4: {path4}")
+            print(f"Saved Panel 4: {path4}")
             plt.close(fig4)
         
         # Save combined figure
@@ -12428,7 +12428,7 @@ class RMSDPlotter:
                     })
                 
                 if len(valid_frames) > 0:
-                    print(f"✓ Loaded {len(valid_frames)} pre-calculated bridging events")
+                    print(f"Loaded {len(valid_frames)} pre-calculated bridging events")
                 else:
                     print("WARNING: No valid events in saved data after filtering")
             else:
@@ -12783,7 +12783,7 @@ class RMSDPlotter:
             # Show full molecule if requested
             if molecule_sel is not None:
                 try:
-                    # ✅ ADVANCED MOLECULE RENDERING: Select ENTIRE molecule by residue
+                    # ADVANCED MOLECULE RENDERING: Select ENTIRE molecule by residue
                     # Get the residue of the bridging molecule atom
                     mol_residue = mol_atom.residue
                     mol_resid = mol_atom.resid
@@ -12796,11 +12796,11 @@ class RMSDPlotter:
                     mol_atoms = mol_atoms - mol_atom
                     print(f"    Molecule atoms: {len(mol_atoms)} (residue {mol_resname} {mol_resid})")
                     
-                    # ✅ GET BOX DIMENSIONS for PBC unwrapping
+                    # GET BOX DIMENSIONS for PBC unwrapping
                     box = u.dimensions  # [a, b, c, alpha, beta, gamma]
                     box_lengths = box[:3]  # a, b, c
                     
-                    # ✅ UNWRAP POSITIONS to prevent broken molecules across PBC
+                    # UNWRAP POSITIONS to prevent broken molecules across PBC
                     def unwrap_position(pos, ref_pos, box_lengths):
                         """Unwrap position relative to reference using minimum image convention"""
                         delta = pos - ref_pos
@@ -12832,7 +12832,7 @@ class RMSDPlotter:
                                   s=radius, c=color, edgecolors='black',
                                   linewidths=boundary_linewidth, alpha=molecule_alpha, zorder=70)
                     
-                    # ✅ DRAW MOLECULAR BONDS (using MDAnalysis topology + distance-based fallback)
+                    # DRAW MOLECULAR BONDS (using MDAnalysis topology + distance-based fallback)
                     # Add the bridging molecule atom to position dict (use unwrapped position)
                     mol_atoms_pos[mol_atom.index] = mol_atom_pos_unwrapped
                     
@@ -12887,12 +12887,12 @@ class RMSDPlotter:
                     total_bonds = len(drawn_bonds)
                     if fallback_bonds > 0:
                         print(f"    Molecular bonds: {total_bonds} total ({topology_bonds} topology + {fallback_bonds} distance-detected)")
-                        print(f"    ✓ Distance-based fallback caught {fallback_bonds} missing bonds (likely cyclopropyl/aromatic)")
+                        print(f"    Distance-based fallback caught {fallback_bonds} missing bonds (likely cyclopropyl/aromatic)")
                     else:
                         print(f"    Molecular bonds: {total_bonds} (all from topology)")
                         
                 except Exception as e:
-                    print(f"    ⚠️  Could not load molecule: {e}")
+                    print(f"    Warning: Could not load molecule: {e}")
             
             # Show waters if requested
             if show_waters:
@@ -13019,7 +13019,7 @@ class RMSDPlotter:
                 # 2. Plot full molecule if requested
                 if molecule_sel is not None:
                     try:
-                        # ✅ ADVANCED MOLECULE RENDERING: Select ENTIRE molecule by residue (same as main panel)
+                        # ADVANCED MOLECULE RENDERING: Select ENTIRE molecule by residue (same as main panel)
                         mol_residue = mol_atom.residue
                         mol_resid = mol_atom.resid
                         mol_resname = mol_atom.resname
@@ -13028,11 +13028,11 @@ class RMSDPlotter:
                         mol_atoms = u.select_atoms(f'{molecule_sel} and resid {mol_resid}')
                         mol_atoms = mol_atoms - mol_atom  # Exclude bridging atom to avoid duplication
                         
-                        # ✅ GET BOX DIMENSIONS for PBC unwrapping (individual figure)
+                        # GET BOX DIMENSIONS for PBC unwrapping (individual figure)
                         box = u.dimensions  # [a, b, c, alpha, beta, gamma]
                         box_lengths = box[:3]  # a, b, c
                         
-                        # ✅ UNWRAP POSITIONS to prevent broken molecules across PBC
+                        # UNWRAP POSITIONS to prevent broken molecules across PBC
                         def unwrap_position(pos, ref_pos, box_lengths):
                             """Unwrap position relative to reference using minimum image convention"""
                             delta = pos - ref_pos
@@ -13064,7 +13064,7 @@ class RMSDPlotter:
                                           s=radius, c=color, edgecolors='black',
                                           linewidths=boundary_linewidth, alpha=molecule_alpha, zorder=70)
                         
-                        # ✅ DRAW MOLECULAR BONDS (using MDAnalysis topology + distance-based fallback)
+                        # DRAW MOLECULAR BONDS (using MDAnalysis topology + distance-based fallback)
                         # Add the bridging molecule atom to position dict (use unwrapped position)
                         mol_atoms_pos[mol_atom.index] = mol_atom_pos_unwrapped
                         
@@ -13117,7 +13117,7 @@ class RMSDPlotter:
                                     fallback_bonds += 1
                                     
                     except Exception as e:
-                        print(f"    ⚠️  Could not load molecule in individual figure: {e}")
+                        print(f"    Warning: Could not load molecule in individual figure: {e}")
                 
                 # 3. Plot water molecules if requested
                 if show_waters:
@@ -13260,7 +13260,7 @@ class RMSDPlotter:
                 # 10. Save and close
                 ind_path = save_path.replace('.png', f'_panel{panel_idx+1}.png')
                 fig_ind.savefig(ind_path, dpi=dpi, bbox_inches='tight', facecolor='white')
-                print(f"✓ Saved individual panel: {ind_path}")
+                print(f"Saved individual panel: {ind_path}")
                 plt.close(fig_ind)
         
         plt.tight_layout()
@@ -13268,7 +13268,7 @@ class RMSDPlotter:
         # Save combined figure
         if save_combined_figure and save_path:
             fig.savefig(save_path, dpi=dpi, bbox_inches='tight', facecolor='white')
-            print(f"✓ Saved combined figure: {save_path}")
+            print(f"Saved combined figure: {save_path}")
         
         print(f"\n{'='*70}")
         print(f"Bridging geometry visualization complete!")
@@ -14710,7 +14710,7 @@ class RMSDPlotter:
                     base_name = os.path.splitext(os.path.basename(filename))[0]
                     individual_filename = os.path.join(save_dir, f"{base_name}_{sel_name}.png")
                     fig_individual.savefig(individual_filename, dpi=dpi, bbox_inches=bbox_inches)
-                    print(f"  ✓ Saved: {individual_filename}")
+                    print(f"  Saved: {individual_filename}")
                     plt.close(fig_individual)
         
         else:
@@ -15416,7 +15416,7 @@ class RMSDPlotter:
                     
                     # Save individual figure
                     fig_individual.savefig(individual_filename, dpi=dpi, bbox_inches=bbox_inches)
-                    print(f"  ✓ Saved: {individual_filename}")
+                    print(f"  Saved: {individual_filename}")
                     plt.close(fig_individual)
         
         # Hide extra subplots if any
@@ -15433,14 +15433,14 @@ class RMSDPlotter:
         # Save figure if requested
         if save_fig:
             fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches)
-            print(f"✓ Saved combined figure: {filename} (DPI={dpi})")
+            print(f"Saved combined figure: {filename} (DPI={dpi})")
         
         # Print summary if individual figures were saved
         if save_individual_figures:
             if cluster_treatment == 'group':
-                print(f"✓ Saved {len(selection_names)} individual moiety figures (DPI={dpi})")
+                print(f"Saved {len(selection_names)} individual moiety figures (DPI={dpi})")
             else:
-                print(f"✓ Saved {n_clusters} individual cluster figures (DPI={dpi})")
+                print(f"Saved {n_clusters} individual cluster figures (DPI={dpi})")
         
         return fig
 
@@ -15946,7 +15946,7 @@ class RMSDPlotter:
 
         if save_fig:
             fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches)
-            print(f'✓ Saved: {filename}')
+            print(f'Saved: {filename}')
 
         return fig
 
@@ -16374,7 +16374,7 @@ class RMSDPlotter:
         # Save figure if requested
         if save_fig:
             fig.savefig(filename, dpi=dpi, bbox_inches=bbox_inches)
-            print(f"✓ Saved: {filename} (DPI={dpi})")
+            print(f"Saved: {filename} (DPI={dpi})")
         
         return fig
     
@@ -16458,10 +16458,10 @@ class RMSDPlotter:
             )
             plt.close(fig2)
             
-            print(f"  ✓ Plots saved to {output_dir}/")
+            print(f"  Plots saved to {output_dir}/")
         
         print(f"\n{'='*70}")
-        print("✓ BATCH VISUALIZATION COMPLETE")
+        print("BATCH VISUALIZATION COMPLETE")
         print(f"{'='*70}")
         print("\nAll plots generated and saved to respective directories:")
         for pair_name in analyzer_pairs.keys():
@@ -16620,10 +16620,10 @@ class RMSDPlotter:
             )
             plt.close(fig7)
             
-            print(f"  ✓ All plots saved to {output_dir}/")
+            print(f"  All plots saved to {output_dir}/")
         
         print(f"\n{'='*70}")
-        print("✓ COMPREHENSIVE BATCH VISUALIZATION COMPLETE")
+        print("COMPREHENSIVE BATCH VISUALIZATION COMPLETE")
         print(f"{'='*70}")
         print("\nGenerated comprehensive plots for all reference pairs:")
         for pair_name in analyzer_pairs.keys():
@@ -16984,7 +16984,7 @@ class RMSDPlotter:
             
             self._save_report_to_file(report, report_path, cluster_ids)
             if verbose:
-                print(f"\n✓ Report saved to: {report_path}")
+                print(f"\nReport saved to: {report_path}")
         
         return report
     
@@ -17549,7 +17549,7 @@ RECOMMENDATION:
         if universe is not None and representative_frame is not None:
             universe.trajectory[representative_frame]
             if show_output:
-                print(f"✓ Using cluster representative structure from frame {representative_frame}")
+                print(f"Using cluster representative structure from frame {representative_frame}")
                 print(f"  (Matches temp trajectory frame 0 used in analysis)")
         
         # Print cluster-specific header
@@ -17601,7 +17601,7 @@ RECOMMENDATION:
         )
         
         if show_output:
-            print(f"\n✓ 3D visualization ready for Cluster {cluster_id}")
+            print(f"\n3D visualization ready for Cluster {cluster_id}")
             print(f"  Interact with the view above:")
             print(f"    - Click and drag to rotate")
             print(f"    - Scroll to zoom")
@@ -18005,7 +18005,7 @@ RECOMMENDATION:
         print(f"Cluster {cluster_id}: {n_hbonds} unique H-bonds")
         
         if n_hbonds == 0:
-            print("⚠️  No H-bonds to visualize!")
+            print("Warning: No H-bonds to visualize!")
             return None, None
         
         # Select and sort H-bonds
@@ -18033,7 +18033,7 @@ RECOMMENDATION:
         n_selected = len(selected_pairs)
         print(f"Displaying {n_selected} H-bonds")
         
-        # ⭐ PRIORITIZE O1/O2 DONORS if requested
+        # PRIORITIZE O1/O2 DONORS if requested
         if prioritise_O:
             print(f"\n{'='*70}")
             print(f"PRIORITIZING CARBOXYLIC ACID O→Ob H-BONDS")
@@ -18044,15 +18044,15 @@ RECOMMENDATION:
                        if pair[1] in ['O1', 'O2'] and pair[6] == 'Ob']
             
             if len(o_donors) > 0:
-                print(f"✓ Found {len(o_donors)} O1/O2→Ob H-bonds in data")
+                print(f"Found {len(o_donors)} O1/O2→Ob H-bonds in data")
                 
                 # Check if any O1/O2 donors are already in selected_pairs
                 already_has_o = any(pair[1] in ['O1', 'O2'] for pair in selected_pairs)
                 
                 if already_has_o:
-                    print(f"✓ O1/O2→Ob H-bond already in selection")
+                    print(f"O1/O2→Ob H-bond already in selection")
                 else:
-                    print(f"⚠️  No O1/O2→Ob in current selection - adding prioritized O→Ob H-bond")
+                    print(f"Warning: No O1/O2→Ob in current selection - adding prioritized O→Ob H-bond")
                     
                     # Sort O donors by occupancy to get the most common one
                     o_sorted = []
@@ -18080,7 +18080,7 @@ RECOMMENDATION:
                     acc_name = best_o_pair[6]
                     print(f"   {donor_name} → {acc_name}")
             else:
-                print(f"⚠️  No O1/O2→Ob H-bonds found in this cluster's data")
+                print(f"Warning: No O1/O2→Ob H-bonds found in this cluster's data")
                 print(f"   (O1/O2 may not be donating to Ob at these cutoff criteria)")
             
             print(f"{'='*70}\n")
@@ -18107,15 +18107,15 @@ RECOMMENDATION:
             'S': 1.80, 'Cl': 1.75, 'K': 2.75, 'Ca': 2.31
         }
         
-        # ✅ FRAME SEARCH: Manual scanning required
+        # FRAME SEARCH: Manual scanning required
         # compute_hydrogen_bonds() doesn't return per-pair frame lists (only occupancy/lifetimes)
         # So we need to search frames and verify BOTH distance AND angle criteria match the cutoff
         
         # Import distance_array for PBC-aware distance calculations
         from MDAnalysis.lib.distances import distance_array
         
-        # ✅ PRE-VALIDATION: Find which H-bonds actually have valid frames
-        print(f"\n🔍 Pre-validating H-bonds to find frames meeting cutoff criteria...")
+        # PRE-VALIDATION: Find which H-bonds actually have valid frames
+        print(f"\nPre-validating H-bonds to find frames meeting cutoff criteria...")
         
         valid_hbonds = []  # List of (pair_info, found_frame)
         
@@ -18202,7 +18202,7 @@ RECOMMENDATION:
         
         # If no valid O-Ob H-bonds found, try to add N-Ob H-bonds
         if len(valid_hbonds) == 0 or (prioritise_O and not any(p[0][1] in ['O1', 'O2'] for p in valid_hbonds)):
-            print(f"\n⚠️  No O→Ob H-bonds with valid frames found")
+            print(f"\nWarning: No O→Ob H-bonds with valid frames found")
             print(f"   Searching for N→Ob H-bonds instead...")
             
             # Get N-Ob H-bonds from full list
@@ -18262,7 +18262,7 @@ RECOMMENDATION:
                     
                     if found_frame is not None:
                         valid_hbonds.append((pair_info, found_frame))
-                        print(f"   ✓ Added N→Ob: {donor_name}→Ob (occupancy: {occ:.2%})")
+                        print(f"   Added N→Ob: {donor_name}→Ob (occupancy: {occ:.2%})")
                         
                         if len(valid_hbonds) >= max_hbonds:
                             break
@@ -18271,19 +18271,19 @@ RECOMMENDATION:
         
         # Check if we have enough valid H-bonds
         if len(valid_hbonds) == 0:
-            print(f"\n⚠️  No H-bonds with frames meeting cutoff criteria found!")
+            print(f"\nWarning: No H-bonds with frames meeting cutoff criteria found!")
             print(f"   Occupancies may be too low, or cutoff too strict")
             print(f"   Try: looser cutoffs, increase skip_when_searching=1, or check trajectory")
             return None, None
         
         if len(valid_hbonds) < min_hbonds:
-            print(f"\n⚠️  Found only {len(valid_hbonds)} valid H-bonds (minimum required: {min_hbonds})")
+            print(f"\nWarning: Found only {len(valid_hbonds)} valid H-bonds (minimum required: {min_hbonds})")
             print(f"   Not enough valid H-bonds to create meaningful visualization")
             print(f"   Try: looser cutoffs, decrease min_hbonds, or check trajectory")
             return None, None
         
         n_valid = len(valid_hbonds)
-        print(f"\n✅ Proceeding with {n_valid} valid H-bonds (min: {min_hbonds}, max: {max_hbonds})\n")
+        print(f"\nProceeding with {n_valid} valid H-bonds (min: {min_hbonds}, max: {max_hbonds})\n")
         
         # Create figure with correct number of panels
         fig = plt.figure(figsize=(figsize_per_panel * n_valid, 6))
@@ -18336,7 +18336,7 @@ RECOMMENDATION:
             h_pos = h_atom.position
             acc_pos = acc_atom.position
             
-            # ✅ Calculate H-bond geometry with PBC corrections at the found frame
+            # Calculate H-bond geometry with PBC corrections at the found frame
             # Get box dimensions for periodic boundary conditions
             box = u.dimensions  # [a, b, c, alpha, beta, gamma]
             box_lengths = box[:3]  # a, b, c
@@ -18344,7 +18344,7 @@ RECOMMENDATION:
             # Calculate H···A distance with PBC (same as H-bond computation method)
             dist_ha = distance_array(h_pos.reshape(1, 3), acc_pos.reshape(1, 3), box=box)[0][0]
             
-            # ✅ SIMPLIFIED UNWRAPPING - Use acceptor as central reference
+            # SIMPLIFIED UNWRAPPING - Use acceptor as central reference
             # Keep the acceptor in its original position, unwrap everything else relative to it
             def unwrap_position(pos, ref_pos, box_lengths):
                 """Unwrap position relative to reference using minimum image convention"""
@@ -18365,7 +18365,7 @@ RECOMMENDATION:
             print(f"    Using acceptor as reference: ({acc_pos_unwrapped[0]:.1f}, {acc_pos_unwrapped[1]:.1f}, {acc_pos_unwrapped[2]:.1f})")
             print(f"    H-bond geometry: H=({h_pos_unwrapped[0]:.1f}, {h_pos_unwrapped[1]:.1f}, {h_pos_unwrapped[2]:.1f}) → A=({acc_pos_unwrapped[0]:.1f}, {acc_pos_unwrapped[1]:.1f}, {acc_pos_unwrapped[2]:.1f})")
             
-            # ✅ Calculate H-bond geometry with PBC corrections at the found frame
+            # Calculate H-bond geometry with PBC corrections at the found frame
             # Use unwrapped positions for accurate geometry calculations
             dist_ha = distance_array(h_pos_unwrapped.reshape(1, 3), acc_pos_unwrapped.reshape(1, 3), box=box)[0][0]
             
@@ -18391,7 +18391,7 @@ RECOMMENDATION:
             # SHOW SURFACE ATOMS (MMT only)
             if show_surface_atoms:
                 try:
-                    # ✅ Only show MMT clay atoms from the SAME SURFACE as acceptor
+                    # Only show MMT clay atoms from the SAME SURFACE as acceptor
                     # Use Z-filtering to avoid showing the opposite clay sheet
                     
                     # Get acceptor Z position (stays in original position)
@@ -18407,7 +18407,7 @@ RECOMMENDATION:
                         f'(prop z > {z_min} and prop z < {z_max})'
                     )
                     
-                    # ✅ FLOOR FILTERING: Use Si atoms plane as reference
+                    # FLOOR FILTERING: Use Si atoms plane as reference
                     if surface_floor_value > 0 and len(initial_surface_atoms) > 0:
                         # Find Si atoms to determine the silicate sheet plane
                         si_atoms_in_selection = initial_surface_atoms.select_atoms('name Si')
@@ -18440,7 +18440,7 @@ RECOMMENDATION:
                         surface_atoms = initial_surface_atoms
                         print(f"    Surface atoms (MMT, z={acc_z:.1f}±{surface_z_thickness:.1f}Å): {len(surface_atoms)}")
                     
-                    # ✅ CEILING FILTERING: Use Si atoms plane as reference
+                    # CEILING FILTERING: Use Si atoms plane as reference
                     if surface_ceiling_value > 0 and len(surface_atoms) > 0:
                         # Find Si atoms to determine the silicate sheet plane
                         si_atoms_in_selection = surface_atoms.select_atoms('name Si')
@@ -18496,7 +18496,7 @@ RECOMMENDATION:
                             color = 'darkgreen'
                             alpha = 0.4
                         elif 'O' in surf_atom.name:
-                            color = 'red'  # ✅ Using water oxygen color (red) for Ob atoms
+                            color = 'red'  # Using water oxygen color (red) for Ob atoms
                             alpha = 0.5
                         else:
                             color = 'gray'
@@ -18506,7 +18506,7 @@ RECOMMENDATION:
                                  c=color, s=size, alpha=alpha, edgecolors='black',
                                  linewidth=boundary_linewidth, zorder=1)
                     
-                    # ✅ DRAW Si-Si CONNECTIVITY (ditrigonal/tetrahedral structure)
+                    # DRAW Si-Si CONNECTIVITY (ditrigonal/tetrahedral structure)
                     # Connect Si atoms within ~4.5 Å (typical Si-Si distance in clay)
                     if show_surface_bonds:
                         si_connections = 0
@@ -18526,14 +18526,14 @@ RECOMMENDATION:
                             print(f"    Si connections: {si_connections}")
                     
                 except Exception as e:
-                    print(f"    ⚠️  Could not load surface atoms: {e}")
+                    print(f"    Warning: Could not load surface atoms: {e}")
             
-            # ✅ WATERS REMOVED - Visualization limited to api (CIP) + MMT only
+            # WATERS REMOVED - Visualization limited to api (CIP) + MMT only
             
             # SHOW MOLECULE CONTEXT
             if molecule_sel:
                 try:
-                    # ✅ FIXED: Select ENTIRE molecule by residue, not just nearby atoms
+                    # Select ENTIRE molecule by residue, not just nearby atoms
                     # Get the residue of the donor atom
                     donor_resid = donor_atom.resid
                     donor_resname = donor_atom.resname
@@ -18563,7 +18563,7 @@ RECOMMENDATION:
                             'C': carbon_color,
                             'N': 'blue',
                             'O': 'red',
-                            'H': 'lightcyan',  # ✅ Light cyan for hydrogens on CIP
+                            'H': 'lightcyan',  # Light cyan for hydrogens on CIP
                             'F': 'lightgreen',
                             'S': 'yellow',
                             'P': 'orange'
@@ -18574,7 +18574,7 @@ RECOMMENDATION:
                                  c=color, s=size, alpha=molecule_alpha, edgecolors='black',
                                  linewidth=boundary_linewidth, zorder=3)
                     
-                    # ✅ DRAW MOLECULAR BONDS (using MDAnalysis topology + distance-based fallback)
+                    # DRAW MOLECULAR BONDS (using MDAnalysis topology + distance-based fallback)
                     # Add donor atom to position dict
                     mol_atoms_pos_unwrapped[donor_idx] = donor_pos_unwrapped
                     mol_atoms_pos_unwrapped[h_idx] = h_pos_unwrapped
@@ -18630,12 +18630,12 @@ RECOMMENDATION:
                     total_bonds = len(drawn_bonds)
                     if fallback_bonds > 0:
                         print(f"    Molecular bonds: {total_bonds} total ({topology_bonds} topology + {fallback_bonds} distance-detected)")
-                        print(f"    ✓ Distance-based fallback caught {fallback_bonds} missing bonds (likely cyclopropyl/aromatic)")
+                        print(f"    Distance-based fallback caught {fallback_bonds} missing bonds (likely cyclopropyl/aromatic)")
                     else:
                         print(f"    Molecular bonds: {total_bonds} (all from topology)")
                     
                 except Exception as e:
-                    print(f"    ⚠️  Could not load molecule: {e}")
+                    print(f"    Warning: Could not load molecule: {e}")
             
             # PLOT H-BOND ATOMS (PROMINENTLY) - Use unwrapped positions
             # Donor
@@ -18735,7 +18735,7 @@ RECOMMENDATION:
                 ax.tick_params(axis='y', labelsize=tick_fontsize)
                 ax.tick_params(axis='z', labelsize=tick_fontsize)
                 
-                # ✅ Adjust Y-axis tick spacing (less tight than 2.5Å intervals)
+                # Adjust Y-axis tick spacing (less tight than 2.5Å intervals)
                 # Get current Y-limits and set ticks every 5Å instead of 2.5Å
                 y_lims = ax.get_ylim()
                 y_min, y_max = y_lims
@@ -18745,7 +18745,7 @@ RECOMMENDATION:
                                    y_tick_spacing)
                 ax.set_yticks(y_ticks)
                 
-                # ✅ CLEAN WHITE BACKGROUND (remove gray panes)
+                # CLEAN WHITE BACKGROUND (remove gray panes)
                 ax.grid(False)
                 ax.xaxis.pane.fill = False
                 ax.yaxis.pane.fill = False
@@ -18788,11 +18788,11 @@ RECOMMENDATION:
                     combined_path += '_combined.png'
                 fig.savefig(combined_path, dpi=dpi, bbox_inches='tight', facecolor='white')
                 saved_files.append(combined_path)
-                print(f"\n✅ Combined figure saved: {combined_path}")
+                print(f"\nCombined figure saved: {combined_path}")
             
             if save_individual_figures:
                 # Create and save individual figures for each H-bond panel
-                print(f"\n📊 Creating individual figures...")
+                print(f"\nCreating individual figures...")
                 base_path = save_path.rsplit('.', 1)[0] if '.' in save_path else save_path
                 
                 for i, (pair_info, found_frame) in enumerate(valid_hbonds):
@@ -18803,7 +18803,7 @@ RECOMMENDATION:
                     individual_fig.patch.set_facecolor('white')
                     individual_ax = individual_fig.add_subplot(111, projection='3d')
                     
-                    print(f"  🔄 Re-rendering H-bond {i+1}: {donor_res}:{donor_name}-{h_name}···{acc_res}:{acc_name}")
+                    print(f"  Re-rendering H-bond {i+1}: {donor_res}:{donor_name}-{h_name}···{acc_res}:{acc_name}")
                     print(f"    Using frame: {found_frame}")
                     
                     # Set trajectory to the pre-found valid frame
@@ -18927,7 +18927,7 @@ RECOMMENDATION:
                                                               color=surface_bond_color, linewidth=surface_bond_linewidth, 
                                                               alpha=0.4, linestyle='-', zorder=0)
                         except Exception as e:
-                            print(f"    ⚠️  Could not load surface atoms: {e}")
+                            print(f"    Warning: Could not load surface atoms: {e}")
                     
                     # Re-plot molecule context
                     if molecule_sel:
@@ -18993,7 +18993,7 @@ RECOMMENDATION:
                                                           color='darkgray', linewidth=1.2, linestyle=bond_ls, alpha=molecule_alpha, zorder=2)
                                         drawn_bonds.add(bond_key)
                         except Exception as e:
-                            print(f"    ⚠️  Could not load molecule: {e}")
+                            print(f"    Warning: Could not load molecule: {e}")
                     
                     # Plot H-bond atoms
                     donor_element = donor_atom.element if (hasattr(donor_atom, 'element') and donor_atom.element) else donor_name[0]
@@ -19122,7 +19122,7 @@ RECOMMENDATION:
                     # Save individual figure
                     individual_fig.savefig(individual_path, dpi=dpi, bbox_inches='tight', facecolor='white')
                     saved_files.append(individual_path)
-                    print(f"  ✅ Panel {i+1} saved: {individual_path}")
+                    print(f"  Panel {i+1} saved: {individual_path}")
                     
                     # Close individual figure to free memory
                     plt.close(individual_fig)
@@ -19131,10 +19131,10 @@ RECOMMENDATION:
             if not save_combined_figure and not save_individual_figures:
                 fig.savefig(save_path, dpi=dpi, bbox_inches='tight', facecolor='white')
                 saved_files.append(save_path)
-                print(f"\n✅ Figure saved: {save_path}")
+                print(f"\nFigure saved: {save_path}")
         
         print(f"\n{'='*70}")
-        print(f"✓ 3D H-bond geometry visualization complete")
+        print(f"3D H-bond geometry visualization complete")
         print(f"{'='*70}")
         
         return fig, np.array(axes)

@@ -119,7 +119,7 @@ def write_drug_correlation_results(
     text_path = output_dir / 'drug_correlation_results.txt'
     with open(text_path, 'w') as f:
         f.write('\n'.join(text_lines))
-    print(f"\n✓ Saved text: {text_path}")
+    print(f"\nSaved text: {text_path}")
     
     # Save as Word document (if python-docx available)
     docx_path = None
@@ -150,10 +150,10 @@ def write_drug_correlation_results(
             
             docx_path = output_dir / 'drug_correlation_results.docx'
             doc.save(docx_path)
-            print(f"✓ Saved Word document: {docx_path}")
+            print(f"Saved Word document: {docx_path}")
             
         except ImportError:
-            print("⚠ python-docx not available. Install with: pip install python-docx")
+            print("Warning: python-docx not available. Install with: pip install python-docx")
     
     return '\n'.join(text_lines), docx_path
 

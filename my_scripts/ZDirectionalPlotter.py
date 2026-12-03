@@ -109,7 +109,7 @@ class PublicationExportMixin:
         
         for format_name in export_formats:
             if format_name not in format_specs:
-                print(f"\n⚠ Warning: Unknown format '{format_name}'. Skipping...")
+                print(f"\nWarning: Unknown format '{format_name}'. Skipping...")
                 continue
             
             specs = format_specs[format_name].copy()
@@ -119,7 +119,7 @@ class PublicationExportMixin:
             
             filename = f"{base_filename}_{format_name}.{specs['extension']}"
             
-            print(f"\n📊 Exporting: {specs['description']}")
+            print(f"\nExporting: {specs['description']}")
             print(f"   Format: {format_name}")
             print(f"   DPI: {specs['dpi']}")
             print(f"   File: {filename}")
@@ -129,7 +129,7 @@ class PublicationExportMixin:
                            facecolor='white', edgecolor='none')
                 
                 exported_files.append(filename)
-                print(f"   ✓ Successfully exported: {filename}")
+                print(f"   Successfully exported: {filename}")
                 
                 # Print file size
                 import os
@@ -141,7 +141,7 @@ class PublicationExportMixin:
                         print(f"   File size: {file_size:.2f} KB")
             
             except Exception as e:
-                print(f"   ✗ Error exporting {format_name}: {e}")
+                print(f"   Error exporting {format_name}: {e}")
         
         print(f"\n{'='*70}")
         print(f"EXPORT COMPLETE: {len(exported_files)} file(s) created")
@@ -392,7 +392,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     upper_ob_linestyle='-.',
                                     lower_ob_linestyle='-.',                                    boundary_linewidth=2.5,
                                     boundary_alpha=0.8,
-                                    show_boundary_lines=True,  # ✅ NEW PARAMETER
+                                    show_boundary_lines=True,
                                     water_density_color='blue',
                                     ion_density_color='red',
                                     ion_density_colors=None,
@@ -840,7 +840,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     alpha=0.15, color=line_color)
             
             if unmapped_ions:
-                print(f"⚠ Warning: Ion types not in ion_density_colors dict: {unmapped_ions}")
+                print(f"Warning: Ion types not in ion_density_colors dict: {unmapped_ions}")
                 print(f"   Using default colors for these ions.")
             
             ax2.set_ylabel(ylabel_ion_text, color=ion_density_color, fontsize=label_fontsize)
@@ -850,7 +850,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax2.legend(loc='upper right', fontsize=legend_fontsize, frameon=legend_frameon, 
                         framealpha=legend_framealpha)
         
-        # ✅ Plot boundaries only if show_boundary_lines=True
+        # Plot boundaries only if show_boundary_lines=True
         if symmetrize_boundaries and sym_boundaries is not None:
             if show_boundary_lines:
                 # Clay average lines
@@ -889,7 +889,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             linestyle=upper_ob_linestyle, linewidth=boundary_linewidth,
                             alpha=boundary_alpha)
             
-            # ✅ Show asymmetry shading if requested (independent of show_boundary_lines)
+            # Show asymmetry shading if requested (independent of show_boundary_lines)
             if show_asymmetry_std:
                 if sym_boundaries['clay_avg'] is not None:
                     ax1.axvspan(sym_boundaries['clay_avg'] - sym_boundaries['clay_std'], 
@@ -915,7 +915,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             -sym_boundaries['mgo_avg'] + sym_boundaries['mgo_std'],
                             alpha=0.1, color=upper_mgo_color)
             
-            # ✅ Fill clay regions (always shown if fill_clay_region=True)
+            # Fill clay regions (always shown if fill_clay_region=True)
             if fill_clay_region:
                 if sym_boundaries['si_avg'] is not None and sym_boundaries['mgo_avg'] is not None:
                     ax1.axvspan(sym_boundaries['si_avg'], sym_boundaries['mgo_avg'], 
@@ -924,7 +924,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             alpha=clay_fill_alpha, color=clay_fill_color, zorder=0)
         
         else:
-            # ✅ Original boundaries - only show lines if show_boundary_lines=True
+            # Original boundaries - only show lines if show_boundary_lines=True
             if show_boundary_lines:
                 if clay_data['clay_average_z_positive'] is not None:
                     ax1.axvline(clay_data['clay_average_z_positive'], color=upper_clay_avg_color, 
@@ -974,7 +974,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             alpha=boundary_alpha,
                             label=f'Lower Ob ({clay_data["ob_average_z_negative"]:.2f} Å)')
             
-            # ✅ Fill clay regions (always shown if fill_clay_region=True)
+            # Fill clay regions (always shown if fill_clay_region=True)
             if fill_clay_region:
                 # Apply periodic boundary correction for clay region filling
                 upper_si = clay_data['si_average_z_positive']
@@ -1055,7 +1055,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print("\n=== Clay Interface Boundaries ===")
             
             if not show_boundary_lines:
-                print("\n⚠ Note: Boundary lines are HIDDEN (show_boundary_lines=False)")
+                print("\nWarning: Note: Boundary lines are HIDDEN (show_boundary_lines=False)")
                 print("  Only filled clay regions are visible")
             
             if ion_density_colors is not None:
@@ -1102,7 +1102,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             suffix += "_no_lines" if not show_boundary_lines else ""
             final_filename = filename.replace('.png', f'{suffix}.png')
             plt.savefig(final_filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Clay interface boundaries plot saved as: {final_filename} (dpi={dpi})")
+            print(f"Clay interface boundaries plot saved as: {final_filename} (dpi={dpi})")
         
         plt.show()
         return fig, (ax1, ax2 if hasattr(self.analysis.results, 'ion_densities_by_type') else None)
@@ -1172,16 +1172,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     """Plot clay interface boundaries with density profiles"""
         
     #     if not hasattr(self.analysis.results, 'clay_interface_boundaries'):
-    #         print("❌ No clay interface boundaries data available. Run calculate_clay_interface_boundaries() first.")
+    #         print("No clay interface boundaries data available. Run calculate_clay_interface_boundaries() first.")
     #         return
         
     #     clay_data = self.analysis.results.clay_interface_boundaries
-    #     print("🎨 PLOTTING CLAY INTERFACE BOUNDARIES...")
+    #     print("PLOTTING CLAY INTERFACE BOUNDARIES...")
         
     #     if print_summary:
     #         self._print_clay_boundaries_summary(clay_data)
         
-    #     # ✅ SYMMETRIZATION (if requested) - WITH PERIODIC BOUNDARY CORRECTION FOR MG
+    #     # SYMMETRIZATION (if requested) - WITH PERIODIC BOUNDARY CORRECTION FOR MG
     #     sym_boundaries = None
     #     if symmetrize_boundaries:
     #         upper_clay_avg = clay_data['clay_average_z_positive']
@@ -1252,7 +1252,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 'mgo_std': mgo_std
     #             }
                 
-    #             print(f"  ✓ Boundaries symmetrized around z = {symmetry_center}")
+    #             print(f"  Boundaries symmetrized around z = {symmetry_center}")
     #             if upper_clay_avg is not None and lower_clay_avg is not None:
     #                 print(f"    Clay: {upper_clay_avg:.2f} & {lower_clay_avg:.2f} → ±{clay_avg:.2f}")
     #             if upper_si is not None and lower_si is not None:
@@ -1264,12 +1264,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             else:
     #                 print(f"    Mg: No Mg atoms found")
     #         else:
-    #             print(f"  ⚠ Cannot symmetrize: No clay boundaries found")
+    #             print(f"  Warning: Cannot symmetrize: No clay boundaries found")
         
-    #     # ✅ USE SYMMETRIZED OR ORIGINAL BOUNDARIES
+    #     # USE SYMMETRIZED OR ORIGINAL BOUNDARIES
     #     boundaries_to_plot = sym_boundaries if sym_boundaries is not None else clay_data
         
-    #     # ✅ APPLY PERIODIC BOUNDARY CORRECTION TO ORIGINAL BOUNDARIES (FOR CLAY REGION FILL)
+    #     # APPLY PERIODIC BOUNDARY CORRECTION TO ORIGINAL BOUNDARIES (FOR CLAY REGION FILL)
     #     plot_boundaries = clay_data.copy()
         
     #     # Apply periodic boundary correction for Mg atoms in original boundaries too
@@ -1281,7 +1281,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     elif lower_mgo_orig is None and upper_mgo_orig is not None:
     #         plot_boundaries['mgo_average_z_negative'] = -upper_mgo_orig
         
-    #     # ✅ GET DENSITY DATA
+    #     # GET DENSITY DATA
     #     water_density = self.analysis.results.water_density
     #     z_centers = self.analysis.z_centers
         
@@ -1291,7 +1291,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             water_density, z_centers, method=symmetrize_method, center=symmetry_center
     #         )
         
-    #     # ✅ CREATE THE PLOT
+    #     # CREATE THE PLOT
     #     fig, ax1 = plt.subplots(figsize=figsize or (10, 7), dpi=dpi)
         
     #     # Plot water density
@@ -1305,7 +1305,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     ax1.set_xlabel(xlabel_text, fontsize=label_fontsize)
     #     ax1.set_ylabel(ylabel_text, fontsize=label_fontsize)
         
-    #     # ✅ ION DENSITIES ON SECONDARY AXIS (if available)
+    #     # ION DENSITIES ON SECONDARY AXIS (if available)
     #     ax2 = None
     #     if show_density_overlay and hasattr(self.analysis.results, 'ion_densities_by_type'):
     #         ax2 = ax1.twinx()
@@ -1316,7 +1316,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Handle length mismatch
     #             if len(ion_density) != len(plot_z_centers):
-    #                 print(f"  ⚠ Length mismatch for {ion_type}: density={len(ion_density)}, z={len(plot_z_centers)}")
+    #                 print(f"  Warning: Length mismatch for {ion_type}: density={len(ion_density)}, z={len(plot_z_centers)}")
     #                 continue
                 
     #             # Symmetrize ion density if requested
@@ -1341,7 +1341,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         ax2.set_ylabel(ylabel_ion_text, fontsize=label_fontsize)
         
-    #     # ✅ CLAY BOUNDARY LINES - WITH PERIODIC CORRECTION
+    #     # CLAY BOUNDARY LINES - WITH PERIODIC CORRECTION
     #     if show_boundary_lines:
     #         if symmetrize_boundaries and sym_boundaries is not None:
     #             # Symmetrized boundaries
@@ -1406,7 +1406,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         alpha=boundary_alpha, 
     #                         label=f'Lower Mg ({plot_boundaries["mgo_average_z_negative"]:.2f} Å)')
         
-    #     # ✅ CLAY REGION FILL - WITH PERIODIC CORRECTION
+    #     # CLAY REGION FILL - WITH PERIODIC CORRECTION
     #     if fill_clay_region:
     #         if symmetrize_boundaries and sym_boundaries is not None:
     #             # Symmetrized fill
@@ -1433,12 +1433,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         color=clay_fill_color, zorder=0,
     #                         label='Lower clay region' if not show_boundary_lines else '')
         
-    #     # ✅ ZERO LINE
+    #     # ZERO LINE
     #     if show_zero_line:
     #         ax1.axvline(0, color=zero_line_color, linestyle=zero_line_style,
     #                 alpha=zero_line_alpha, linewidth=zero_line_width)
         
-    #     # ✅ FORMATTING
+    #     # FORMATTING
     #     if show_title and title_text:
     #         ax1.set_title(title_text, fontsize=title_fontsize, fontweight='bold')
     #     elif show_title:
@@ -1468,7 +1468,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-    #         print(f"  ✓ Plot saved as: {filename}")
+    #         print(f"  Plot saved as: {filename}")
         
     #     plt.show()
         
@@ -2321,25 +2321,25 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         zero_line_style='--',
     #                         zero_line_alpha=0.5,
     #                         zero_line_width=1.0,
-    #                         # ✅ NEW CLAY SPATIAL DISTRIBUTION PARAMETERS
-    #                         show_clay_spatial=False,           # NEW: Whether to plot clay spatial distribution
-    #                         clay_plot_mode='overlay',          # NEW: 'overlay', 'separate', or 'both'
-    #                         mg_vdw_scaling=2.0,               # NEW: Scale Mg VdW radius
-    #                         apply_mg_smoothing=True,          # NEW: Apply Gaussian smoothing to Mg
-    #                         mg_smoothing_sigma=None,          # NEW: Custom smoothing parameter for Mg
-    #                         clay_spatial_alpha=0.7,           # NEW: Transparency for clay spatial overlay
-    #                         clay_spatial_cmap='Reds',         # NEW: Colormap for clay spatial distribution
-    #                         clay_spatial_vmax=None,           # NEW: Max value for clay spatial colorbar
-    #                         show_clay_colorbar=True,          # NEW: Whether to show clay spatial colorbar
-    #                         clay_colorbar_label='Clay Density', # NEW: Label for clay colorbar
-    #                         step=1,                           # NEW: Frame sampling interval for clay calculation
-    #                         use_cache=True,                   # NEW: Whether to use cached clay data
-    #                         cache_filename='clay_spatial_xy_cache.npz', # NEW: Cache filename
-    #                         max_frames=None):                 # NEW: Maximum frames for clay calculation
+    #                         # CLAY SPATIAL DISTRIBUTION PARAMETERS
+    #                         Show_clay_spatial=False,           # Whether to plot clay spatial distribution
+    #                         Clay_plot_mode='overlay',          # 'overlay', 'separate', or 'both'
+    #                         Mg_vdw_scaling=2.0,               # Scale Mg VdW radius
+    #                         Apply_mg_smoothing=True,          # Apply Gaussian smoothing to Mg
+    #                         Mg_smoothing_sigma=None,          # Custom smoothing parameter for Mg
+    #                         Clay_spatial_alpha=0.7,           # Transparency for clay spatial overlay
+    #                         Clay_spatial_cmap='Reds',         # Colormap for clay spatial distribution
+    #                         Clay_spatial_vmax=None,           # Max value for clay spatial colorbar
+    #                         Show_clay_colorbar=True,          # Whether to show clay spatial colorbar
+    #                         Clay_colorbar_label='Clay Density', # Label for clay colorbar
+    #                         Step=1,                           # Frame sampling interval for clay calculation
+    #                         Use_cache=True,                   # Whether to use cached clay data
+    #                         Cache_filename='clay_spatial_xy_cache.npz', # Cache filename
+    #                         Max_frames=None):                 # Maximum frames for clay calculation
     #     '''
     #     Plot XY heatmaps at different Z-positions with optional clay spatial distribution
         
-    #     ENHANCED VERSION: Now supports both ion density heatmaps AND clay spatial distribution!
+    #     Now supports both ion density heatmaps AND clay spatial distribution!
         
     #     Parameters
     #     ----------
@@ -2373,7 +2373,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     dpi : int
     #         Resolution for saved figure (default: 300)
         
-    #     ✅ NEW CLAY SPATIAL DISTRIBUTION PARAMETERS:
+    #     CLAY SPATIAL DISTRIBUTION PARAMETERS:
     #     ----------------------------------------
     #     show_clay_spatial : bool, default=False
     #         Whether to calculate and plot clay spatial distribution
@@ -2410,7 +2410,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     [... all other existing parameters ...]
     #     '''
         
-    #     # ✅ Import required modules
+    #     # Import required modules
     #     from scipy.ndimage import gaussian_filter
     #     from matplotlib.colors import LinearSegmentedColormap
     #     import numpy as np
@@ -2425,21 +2425,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         print(f"Mg VdW scaling: {mg_vdw_scaling}x")
     #         print(f"Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
         
-    #     # ✅ CALCULATE CLAY SPATIAL DISTRIBUTION IF REQUESTED
+    #     # CALCULATE CLAY SPATIAL DISTRIBUTION IF REQUESTED
     #     clay_results = None
     #     if show_clay_spatial:
-    #         print(f"\n🧮 Calculating clay spatial distribution...")
+    #         print(f"\nCalculating clay spatial distribution...")
             
     #         # Check if clay analysis method exists
     #         if not hasattr(self.analysis, 'calculate_clay_spatial_distribution_xy'):
-    #             print("❌ Error: Clay spatial distribution method not available!")
+    #             print("Error: Clay spatial distribution method not available!")
     #             print("   Please add the method to your ZDirectionalAnalysis class.")
     #             show_clay_spatial = False
     #         else:
     #             try:
     #                 # Get z-slice centers from ion data for consistency
     #                 if not hasattr(self.analysis.results, 'ion_spatial_xy'):
-    #                     print("❌ Error: Run calculate_ion_spatial_distribution_xy() first")
+    #                     print("Error: Run calculate_ion_spatial_distribution_xy() first")
     #                     return
                     
     #                 ion_data = self.analysis.results.ion_spatial_xy
@@ -2460,16 +2460,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     max_frames=max_frames
     #                 )
                     
-    #                 print(f"✅ Clay spatial distribution calculated successfully!")
+    #                 print(f"Clay spatial distribution calculated successfully!")
                     
     #             except Exception as e:
-    #                 print(f"❌ Error calculating clay spatial distribution: {e}")
+    #                 print(f"Error calculating clay spatial distribution: {e}")
     #                 show_clay_spatial = False
     #                 clay_results = None
         
-    #     # ✅ PROCEED WITH ORIGINAL ION PLOTTING LOGIC (enhanced)
+    #     # PROCEED WITH ORIGINAL ION PLOTTING LOGIC (enhanced)
     #     if not hasattr(self.analysis.results, 'ion_spatial_xy'):
-    #         print("❌ Run calculate_ion_spatial_distribution_xy() first")
+    #         print("Run calculate_ion_spatial_distribution_xy() first")
     #         return
         
     #     data = self.analysis.results.ion_spatial_xy
@@ -2480,7 +2480,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     n_plots = len(z_indices)
         
-    #     # ✅ ADJUST SUBPLOT LAYOUT BASED ON CLAY PLOT MODE
+    #     # ADJUST SUBPLOT LAYOUT BASED ON CLAY PLOT MODE
     #     if show_clay_spatial and clay_plot_mode == 'separate':
     #         # Double the number of subplots (ion + clay for each z-slice)
     #         total_plots = n_plots * 2
@@ -2500,7 +2500,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     fig, axes = plt.subplots(nrows, ncols, figsize=figsize)
     #     axes = np.atleast_2d(axes).flatten()
         
-    #     # ✅ PROCESS ION DATA WITH SMOOTHING
+    #     # PROCESS ION DATA WITH SMOOTHING
     #     all_ion_heatmaps = []
     #     for z_idx in z_indices:
     #         heatmap = data['xy_grids'][ion_type][z_idx].copy()
@@ -2508,7 +2508,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             heatmap = gaussian_filter(heatmap, sigma=sigma)
     #         all_ion_heatmaps.append(heatmap)
         
-    #     # ✅ PROCESS CLAY DATA IF AVAILABLE
+    #     # PROCESS CLAY DATA IF AVAILABLE
     #     all_clay_heatmaps = []
     #     if show_clay_spatial and clay_results:
     #         for z_idx in z_indices:
@@ -2520,7 +2520,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # Fallback: create empty grid
     #                 all_clay_heatmaps.append(np.zeros_like(all_ion_heatmaps[0]))
         
-    #     # ✅ DETERMINE COLOR SCALES
+    #     # DETERMINE COLOR SCALES
     #     if vmin is None:
     #         vmin = min(heatmap.min() for heatmap in all_ion_heatmaps)
     #     if vmax is None:
@@ -2529,12 +2529,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     if show_clay_spatial and clay_spatial_vmax is None and all_clay_heatmaps:
     #         clay_spatial_vmax = max(heatmap.max() for heatmap in all_clay_heatmaps)
         
-    #     print(f"\n📊 Color scales:")
+    #     print(f"\nColor scales:")
     #     print(f"  Ion density: {vmin:.4f} to {vmax:.4f}")
     #     if show_clay_spatial:
     #         print(f"  Clay density: 0 to {clay_spatial_vmax:.4f}")
         
-    #     # ✅ GET CLAY ATOM POSITIONS (existing logic)
+    #     # GET CLAY ATOM POSITIONS (existing logic)
     #     si_positions = None
     #     mgo_positions = None
 
@@ -2565,7 +2565,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     if clay_z_tolerance is None:
     #         clay_z_tolerance = data.get('z_slice_width', 1.0) / 2.0
         
-    #     # ✅ PLOTTING FUNCTION FOR CLAY ATOM OVERLAYS
+    #     # PLOTTING FUNCTION FOR CLAY ATOM OVERLAYS
     #     def add_clay_atom_overlays(ax, z_center, is_positive_slice):
     #         """Add Si connections and Mg markers to axis"""
             
@@ -2608,7 +2608,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
     #                 # ax.legend(loc='upper right', fontsize=legend_fontsize, framealpha=0.8)
         
-    #     # ✅ MAIN PLOTTING LOOP WITH MULTIPLE MODES
+    #     # MAIN PLOTTING LOOP WITH MULTIPLE MODES
     #     plot_idx = 0
         
     #     for i, z_idx in enumerate(z_indices):
@@ -2618,9 +2618,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         ion_heatmap = all_ion_heatmaps[i]
     #         clay_heatmap = all_clay_heatmaps[i] if all_clay_heatmaps else None
             
-    #         print(f"\n🔍 Processing z-slice {z_idx}: z = {z_center:.2f} Å ({'positive' if is_positive_slice else 'negative'} region)")
+    #         print(f"\nProcessing z-slice {z_idx}: z = {z_center:.2f} Å ({'positive' if is_positive_slice else 'negative'} region)")
             
-    #         # ✅ MODE 1: OVERLAY MODE (Default) - Clay overlaid on ion density
+    #         # MODE 1: OVERLAY MODE (Default) - Clay overlaid on ion density
     #         if not show_clay_spatial or clay_plot_mode in ['overlay', 'both']:
     #             ax = axes[plot_idx]
                 
@@ -2672,7 +2672,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             plot_idx += 1
             
-    #         # ✅ MODE 2: SEPARATE MODE - Ion and clay as separate subplots
+    #         # MODE 2: SEPARATE MODE - Ion and clay as separate subplots
     #         if show_clay_spatial and clay_plot_mode in ['separate', 'both']:
     #             # Ion subplot
     #             ax_ion = axes[plot_idx]
@@ -2730,10 +2730,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     for i in range(plot_idx, len(axes)):
     #         axes[i].axis('off')
         
-    #     # ✅ APPLY CUSTOM SPACING
+    #     # APPLY CUSTOM SPACING
     #     plt.subplots_adjust(wspace=subplot_wspace, hspace=subplot_hspace)
         
-    #     # ✅ SAVE WITH DESCRIPTIVE FILENAME
+    #     # SAVE WITH DESCRIPTIVE FILENAME
     #     if save_plots:
     #         filename_parts = [f'ion_xy_heatmaps_{ion_type}']
             
@@ -2758,53 +2758,53 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         filename = '_'.join(filename_parts) + '.png'
             
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-    #         print(f"\n✅ Saved: {filename} (dpi={dpi})")
+    #         print(f"\nSaved: {filename} (dpi={dpi})")
         
     #     plt.show()
         
-    #     # # ✅ PRINT COMPREHENSIVE SUMMARY
+    #     # # PRINT COMPREHENSIVE SUMMARY
     #     # print(f"\n{'='*70}")
     #     # print(f"ENHANCED ION XY HEATMAPS SUMMARY")
     #     # print(f"{'='*70}")
-    #     # print(f"✓ Ion type: {ion_type}")
-    #     # print(f"✓ Z-slices plotted: {len(z_indices)}")
-    #     # print(f"✓ Grid dimensions: {data['grid_dimensions'][0]} × {data['grid_dimensions'][1]}")
-    #     # print(f"✓ Ion density range: {vmin:.4f} to {vmax:.4f}")
+    #     # print(f"Ion type: {ion_type}")
+    #     # print(f"Z-slices plotted: {len(z_indices)}")
+    #     # print(f"Grid dimensions: {data['grid_dimensions'][0]} × {data['grid_dimensions'][1]}")
+    #     # print(f"Ion density range: {vmin:.4f} to {vmax:.4f}")
         
     #     # Get grid dimensions from actual data
     #     if 'xy_grids' in data and ion_type in data['xy_grids'] and len(data['xy_grids'][ion_type]) > 0:
     #         grid_shape = data['xy_grids'][ion_type][0].shape
-    #         print(f"✓ Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
+    #         print(f"Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
     #     else:
-    #         print(f"✓ Grid dimensions: Available from xy_grids")
+    #         print(f"Grid dimensions: Available from xy_grids")
 
     #     if show_clay_spatial:
-    #         print(f"\n🧮 Clay Spatial Distribution:")
-    #         print(f"  ✓ Mode: {clay_plot_mode}")
-    #         print(f"  ✓ Mg VdW scaling: {mg_vdw_scaling}x")
-    #         print(f"  ✓ Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
+    #         print(f"\nClay Spatial Distribution:")
+    #         print(f"  Mode: {clay_plot_mode}")
+    #         print(f"  Mg VdW scaling: {mg_vdw_scaling}x")
+    #         print(f"  Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
     #         if apply_mg_smoothing:
     #             effective_sigma = mg_smoothing_sigma if mg_smoothing_sigma else (0.72 * mg_vdw_scaling / 2.0)
     #             print(f"    → Mg smoothing σ: {effective_sigma:.2f} Å")
-    #         print(f"  ✓ Clay density range: 0 to {clay_spatial_vmax:.4f}")
-    #         print(f"  ✓ Overlay transparency: {clay_spatial_alpha}")
-    #         print(f"  ✓ Clay colormap: {clay_spatial_cmap}")
+    #         print(f"  Clay density range: 0 to {clay_spatial_vmax:.4f}")
+    #         print(f"  Overlay transparency: {clay_spatial_alpha}")
+    #         print(f"  Clay colormap: {clay_spatial_cmap}")
         
     #     if show_clay_atoms or show_mgo:
-    #         print(f"\n🔸 Clay Atom Overlays:")
+    #         print(f"\nClay Atom Overlays:")
     #         if show_clay_atoms:
-    #             print(f"  ✓ Si atoms: Connected with α={clay_line_alpha}")
+    #             print(f"  Si atoms: Connected with α={clay_line_alpha}")
     #         if show_mgo:
-    #             print(f"  ✓ Mg atoms: Markers (size={mgo_marker_size}, α={mgo_atom_alpha})")
+    #             print(f"  Mg atoms: Markers (size={mgo_marker_size}, α={mgo_atom_alpha})")
         
     #     if sigma is not None and sigma > 0:
-    #         print(f"\n📊 Ion Smoothing: σ={sigma:.2f} applied")
+    #         print(f"\nIon Smoothing: σ={sigma:.2f} applied")
         
-    #     print(f"\n🎨 Visual Settings:")
-    #     print(f"  ✓ Ion colormap: {cmap}")
-    #     print(f"  ✓ Figure size: {figsize}")
-    #     print(f"  ✓ DPI: {dpi}")
-    #     print(f"  ✓ Colorbar width: {colorbar_width}")
+    #     print(f"\nVisual Settings:")
+    #     print(f"  Ion colormap: {cmap}")
+    #     print(f"  Figure size: {figsize}")
+    #     print(f"  DPI: {dpi}")
+    #     print(f"  Colorbar width: {colorbar_width}")
         
     #     return fig, clay_results if show_clay_spatial else None
 
@@ -2840,21 +2840,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         zero_line_style='--',
     #                         zero_line_alpha=0.5,
     #                         zero_line_width=1.0,
-    #                         # ✅ NEW CLAY SPATIAL DISTRIBUTION PARAMETERS
-    #                         show_clay_spatial=False,           # NEW: Whether to plot clay spatial distribution
-    #                         clay_plot_mode='overlay',          # NEW: 'overlay', 'separate', or 'both'
-    #                         mg_vdw_scaling=2.0,               # NEW: Scale Mg VdW radius
-    #                         apply_mg_smoothing=True,          # NEW: Apply Gaussian smoothing to Mg
-    #                         mg_smoothing_sigma=None,          # NEW: Custom smoothing parameter for Mg
-    #                         clay_spatial_alpha=0.7,           # NEW: Transparency for clay spatial overlay
-    #                         clay_spatial_cmap='Reds',         # NEW: Colormap for clay spatial distribution
-    #                         clay_spatial_vmax=None,           # NEW: Max value for clay spatial colorbar
-    #                         show_clay_colorbar=True,          # NEW: Whether to show clay spatial colorbar
-    #                         clay_colorbar_label='Clay Density', # NEW: Label for clay colorbar
-    #                         step=1,                           # NEW: Frame sampling interval for clay calculation
-    #                         use_cache=True,                   # NEW: Whether to use cached clay data
-    #                         cache_filename='clay_spatial_xy_cache.npz', # NEW: Cache filename
-    #                         max_frames=None,                 # NEW: Maximum frames for clay calculation
+    #                         # CLAY SPATIAL DISTRIBUTION PARAMETERS
+    #                         Show_clay_spatial=False,           # Whether to plot clay spatial distribution
+    #                         Clay_plot_mode='overlay',          # 'overlay', 'separate', or 'both'
+    #                         Mg_vdw_scaling=2.0,               # Scale Mg VdW radius
+    #                         Apply_mg_smoothing=True,          # Apply Gaussian smoothing to Mg
+    #                         Mg_smoothing_sigma=None,          # Custom smoothing parameter for Mg
+    #                         Clay_spatial_alpha=0.7,           # Transparency for clay spatial overlay
+    #                         Clay_spatial_cmap='Reds',         # Colormap for clay spatial distribution
+    #                         Clay_spatial_vmax=None,           # Max value for clay spatial colorbar
+    #                         Show_clay_colorbar=True,          # Whether to show clay spatial colorbar
+    #                         Clay_colorbar_label='Clay Density', # Label for clay colorbar
+    #                         Step=1,                           # Frame sampling interval for clay calculation
+    #                         Use_cache=True,                   # Whether to use cached clay data
+    #                         Cache_filename='clay_spatial_xy_cache.npz', # Cache filename
+    #                         Max_frames=None,                 # Maximum frames for clay calculation
                             
     #                         # 🆕 CLAY CONTOUR OVERLAY SYSTEM (Suggestion 1)
     #                         overlay_clay_contours=False,
@@ -2891,7 +2891,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     '''
     #     Plot XY heatmaps at different Z-positions with optional clay spatial distribution
         
-    #     ENHANCED VERSION: Now supports both ion density heatmaps AND clay spatial distribution!
+    #     Now supports both ion density heatmaps AND clay spatial distribution!
         
     #     Parameters
     #     ----------
@@ -2925,7 +2925,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     dpi : int
     #         Resolution for saved figure (default: 300)
         
-    #     ✅ NEW CLAY SPATIAL DISTRIBUTION PARAMETERS:
+    #     CLAY SPATIAL DISTRIBUTION PARAMETERS:
     #     ----------------------------------------
     #     show_clay_spatial : bool, default=False
     #         Whether to calculate and plot clay spatial distribution
@@ -3023,7 +3023,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     [... all other existing parameters ...]
     #     '''
         
-    #     # ✅ Import required modules
+    #     # Import required modules
     #     from scipy.ndimage import gaussian_filter
     #     from matplotlib.colors import LinearSegmentedColormap
     #     import numpy as np
@@ -3064,21 +3064,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             alpha=contour_params.get('mg_contour_alpha', 0.6),
     #                             linewidths=contour_params.get('mg_contour_linewidth', 1.0))
         
-    #     # ✅ CALCULATE CLAY SPATIAL DISTRIBUTION IF REQUESTED (Enhanced with Suggestion 2)
+    #     # CALCULATE CLAY SPATIAL DISTRIBUTION IF REQUESTED (Enhanced with Suggestion 2)
     #     clay_results = None
     #     if show_clay_spatial:
-    #         print(f"\n🧮 Calculating clay spatial distribution...")
+    #         print(f"\nCalculating clay spatial distribution...")
             
     #         # Check if clay analysis method exists
     #         if not hasattr(self.analysis, 'calculate_clay_spatial_distribution_xy'):
-    #             print("❌ Error: Clay spatial distribution method not available!")
+    #             print("Error: Clay spatial distribution method not available!")
     #             print("   Please add the method to your ZDirectionalAnalysis class.")
     #             show_clay_spatial = False
     #         else:
     #             try:
     #                 # Get z-slice centers from ion data for consistency
     #                 if not hasattr(self.analysis.results, 'ion_spatial_xy'):
-    #                     print("❌ Error: Run calculate_ion_spatial_distribution_xy() first")
+    #                     print("Error: Run calculate_ion_spatial_distribution_xy() first")
     #                     return
                     
     #                 ion_data = self.analysis.results.ion_spatial_xy
@@ -3105,16 +3105,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         max_frames=max_frames
     #                     )
                     
-    #                 print(f"✅ Clay spatial distribution calculated successfully!")
+    #                 print(f"Clay spatial distribution calculated successfully!")
                     
     #             except Exception as e:
-    #                 print(f"❌ Error calculating clay spatial distribution: {e}")
+    #                 print(f"Error calculating clay spatial distribution: {e}")
     #                 show_clay_spatial = False
     #                 clay_results = None
         
-    #     # ✅ PROCEED WITH ORIGINAL ION PLOTTING LOGIC (enhanced)
+    #     # PROCEED WITH ORIGINAL ION PLOTTING LOGIC (enhanced)
     #     if not hasattr(self.analysis.results, 'ion_spatial_xy'):
-    #         print("❌ Run calculate_ion_spatial_distribution_xy() first")
+    #         print("Run calculate_ion_spatial_distribution_xy() first")
     #         return
         
     #     data = self.analysis.results.ion_spatial_xy
@@ -3125,7 +3125,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     n_plots = len(z_indices)
         
-    #     # ✅ ADJUST SUBPLOT LAYOUT BASED ON CLAY PLOT MODE
+    #     # ADJUST SUBPLOT LAYOUT BASED ON CLAY PLOT MODE
     #     if show_clay_spatial and clay_plot_mode == 'separate':
     #         # Double the number of subplots (ion + clay for each z-slice)
     #         total_plots = n_plots * 2
@@ -3145,7 +3145,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     fig, axes = plt.subplots(nrows, ncols, figsize=figsize)
     #     axes = np.atleast_2d(axes).flatten()
         
-    #     # ✅ PROCESS ION DATA WITH SMOOTHING
+    #     # PROCESS ION DATA WITH SMOOTHING
     #     all_ion_heatmaps = []
     #     for z_idx in z_indices:
     #         heatmap = data['xy_grids'][ion_type][z_idx].copy()
@@ -3153,7 +3153,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             heatmap = gaussian_filter(heatmap, sigma=sigma)
     #         all_ion_heatmaps.append(heatmap)
         
-    #     # ✅ PROCESS CLAY DATA IF AVAILABLE
+    #     # PROCESS CLAY DATA IF AVAILABLE
     #     all_clay_heatmaps = []
     #     if show_clay_spatial and clay_results:
     #         for z_idx in z_indices:
@@ -3178,7 +3178,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             vmax_default = vmax if vmax is not None else max(heatmap.max() for heatmap in all_ion_heatmaps)
     #             return (vmin_default, vmax_default)
         
-    #     # ✅ DETERMINE COLOR SCALES
+    #     # DETERMINE COLOR SCALES
     #     if vmin is None:
     #         vmin = min(heatmap.min() for heatmap in all_ion_heatmaps)
     #     if vmax is None:
@@ -3187,12 +3187,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     if show_clay_spatial and clay_spatial_vmax is None and all_clay_heatmaps:
     #         clay_spatial_vmax = max(heatmap.max() for heatmap in all_clay_heatmaps)
         
-    #     print(f"\n📊 Color scales:")
+    #     print(f"\nColor scales:")
     #     print(f"  Ion density: {vmin:.4f} to {vmax:.4f}")
     #     if show_clay_spatial:
     #         print(f"  Clay density: 0 to {clay_spatial_vmax:.4f}")
         
-    #     # ✅ GET CLAY ATOM POSITIONS (existing logic with enhanced parameters)
+    #     # GET CLAY ATOM POSITIONS (existing logic with enhanced parameters)
     #     si_positions = None
     #     mgo_positions = None
 
@@ -3227,7 +3227,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     def add_clay_atom_overlays(ax, z_center, is_positive_slice):
     #         """Add Si connections and Mg markers to axis with enhanced styling and clipping"""
             
-    #         # ✅ GET AXIS LIMITS FOR CLIPPING
+    #         # GET AXIS LIMITS FOR CLIPPING
     #         original_xlim = ax.get_xlim()
     #         original_ylim = ax.get_ylim()
             
@@ -3257,7 +3257,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             else:
     #                                 linestyle = '-'
                                 
-    #                             # ✅ CREATE LINE WITH VISUAL CLIPPING
+    #                             # CREATE LINE WITH VISUAL CLIPPING
     #                             line = ax.plot([si_xy[j,0], si_xy[k,0]], 
     #                                 [si_xy[j,1], si_xy[k,1]], 
     #                                 color=si_color, alpha=si_connection_alpha, 
@@ -3265,7 +3265,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 linestyle=linestyle,
     #                                 zorder=si_connection_zorder)[0]
                                 
-    #                             # ✅ APPLY VISUAL CLIPPING TO LINE
+    #                             # APPLY VISUAL CLIPPING TO LINE
     #                             line.set_clip_box(ax.bbox)
                     
     #                 # Show Si atom centers if requested with clipping
@@ -3275,7 +3275,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             marker='o', edgecolors='black', linewidth=0.5,
     #                             zorder=si_connection_zorder + 1)
                         
-    #                     # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+    #                     # APPLY VISUAL CLIPPING TO SCATTER POINTS
     #                     scatter.set_clip_box(ax.bbox)
             
     #         # 🆕 Enhanced Mgo atoms with advanced styling and clipping (Suggestion 3)
@@ -3309,12 +3309,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             # Add texture intensity variation
     #                             actual_alpha = alpha * mg_texture_intensity
                                 
-    #                             # ✅ CREATE CIRCLE WITH VISUAL CLIPPING
+    #                             # CREATE CIRCLE WITH VISUAL CLIPPING
     #                             circle = plt.Circle(mg_pos, radius, 
     #                                             color=mgo_color, alpha=actual_alpha,
     #                                             zorder=10 + i)
                                 
-    #                             # ✅ APPLY VISUAL CLIPPING
+    #                             # APPLY VISUAL CLIPPING
     #                             circle.set_clip_box(ax.bbox)
     #                             ax.add_patch(circle)
     #                 else:
@@ -3325,14 +3325,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             linewidths=0.8, alpha=mgo_atom_alpha,
     #                             zorder=10)
                         
-    #                     # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+    #                     # APPLY VISUAL CLIPPING TO SCATTER POINTS
     #                     scatter.set_clip_box(ax.bbox)
             
-    #         # ✅ RESTORE ORIGINAL AXIS LIMITS AFTER CLAY OVERLAY
+    #         # RESTORE ORIGINAL AXIS LIMITS AFTER CLAY OVERLAY
     #         ax.set_xlim(original_xlim)
     #         ax.set_ylim(original_ylim)
         
-    #     # ✅ MAIN PLOTTING LOOP WITH MULTIPLE MODES (Enhanced)
+    #     # MAIN PLOTTING LOOP WITH MULTIPLE MODES (Enhanced)
     #     plot_idx = 0
         
     #     for i, z_idx in enumerate(z_indices):
@@ -3342,12 +3342,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         ion_heatmap = all_ion_heatmaps[i]
     #         clay_heatmap = all_clay_heatmaps[i] if all_clay_heatmaps else None
             
-    #         print(f"\n🔍 Processing z-slice {z_idx}: z = {z_center:.2f} Å ({'positive' if is_positive_slice else 'negative'} region)")
+    #         print(f"\nProcessing z-slice {z_idx}: z = {z_center:.2f} Å ({'positive' if is_positive_slice else 'negative'} region)")
             
     #         # 🆕 Get region-specific color limits (Suggestion 5)
     #         vmin_actual, vmax_actual = get_colorbar_limits_for_z(z_center)
             
-    #         # ✅ MODE 1: OVERLAY MODE (Default) - Clay overlaid on ion density
+    #         # MODE 1: OVERLAY MODE (Default) - Clay overlaid on ion density
     #         if not show_clay_spatial or clay_plot_mode in ['overlay', 'both']:
     #             ax = axes[plot_idx]
                 
@@ -3357,7 +3357,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         aspect=aspect, vmin=vmin_actual, vmax=vmax_actual,
     #                         interpolation=interpolation)
                 
-    #             # ✅ SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
+    #             # SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
     #             original_xlim = ax.get_xlim()
     #             original_ylim = ax.get_ylim()
                 
@@ -3384,7 +3384,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # Add enhanced clay atom overlays with clipping
     #             add_clay_atom_overlays(ax, z_center, is_positive_slice)
                 
-    #             # ✅ RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
+    #             # RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
     #             ax.set_xlim(original_xlim)
     #             ax.set_ylim(original_ylim)
                 
@@ -3417,7 +3417,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             plot_idx += 1
             
-    #         # ✅ MODE 2: SEPARATE MODE - Ion and clay as separate subplots
+    #         # MODE 2: SEPARATE MODE - Ion and clay as separate subplots
     #         if show_clay_spatial and clay_plot_mode in ['separate', 'both']:
     #             # Ion subplot
     #             ax_ion = axes[plot_idx]
@@ -3426,13 +3426,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         aspect=aspect, vmin=vmin_actual, vmax=vmax_actual,
     #                         interpolation=interpolation)
                 
-    #             # ✅ SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
+    #             # SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
     #             original_xlim = ax_ion.get_xlim()
     #             original_ylim = ax_ion.get_ylim()
                 
     #             add_clay_atom_overlays(ax_ion, z_center, is_positive_slice)
                 
-    #             # ✅ RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
+    #             # RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
     #             ax_ion.set_xlim(original_xlim)
     #             ax_ion.set_ylim(original_ylim)
                 
@@ -3463,13 +3463,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             aspect=aspect, vmin=0, vmax=clay_spatial_vmax,
     #                             interpolation=interpolation)
                     
-    #                 # ✅ SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
+    #                 # SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
     #                 original_xlim = ax_clay.get_xlim()
     #                 original_ylim = ax_clay.get_ylim()
                     
     #                 add_clay_atom_overlays(ax_clay, z_center, is_positive_slice)
                     
-    #                 # ✅ RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
+    #                 # RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
     #                 ax_clay.set_xlim(original_xlim)
     #                 ax_clay.set_ylim(original_ylim)
                     
@@ -3491,10 +3491,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     for i in range(plot_idx, len(axes)):
     #         axes[i].axis('off')
         
-    #     # ✅ APPLY CUSTOM SPACING
+    #     # APPLY CUSTOM SPACING
     #     plt.subplots_adjust(wspace=subplot_wspace, hspace=subplot_hspace)
         
-    #     # ✅ SAVE WITH DESCRIPTIVE FILENAME
+    #     # SAVE WITH DESCRIPTIVE FILENAME
     #     if save_plots:
     #         filename_parts = [f'ion_xy_heatmaps_{ion_type}']
             
@@ -3525,63 +3525,63 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         filename = '_'.join(filename_parts) + '.png'
             
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-    #         print(f"\n✅ Saved: {filename} (dpi={dpi})")
+    #         print(f"\nSaved: {filename} (dpi={dpi})")
         
     #     plt.show()
         
     #     # Get grid dimensions from actual data
     #     if 'xy_grids' in data and ion_type in data['xy_grids'] and len(data['xy_grids'][ion_type]) > 0:
     #         grid_shape = data['xy_grids'][ion_type][0].shape
-    #         print(f"✓ Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
+    #         print(f"Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
     #     else:
-    #         print(f"✓ Grid dimensions: Available from xy_grids")
+    #         print(f"Grid dimensions: Available from xy_grids")
 
     #     if show_clay_spatial:
-    #         print(f"\n🧮 Clay Spatial Distribution:")
-    #         print(f"  ✓ Mode: {clay_plot_mode}")
-    #         print(f"  ✓ Mg VdW scaling: {mg_vdw_scaling}x")
-    #         print(f"  ✓ Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
+    #         print(f"\nClay Spatial Distribution:")
+    #         print(f"  Mode: {clay_plot_mode}")
+    #         print(f"  Mg VdW scaling: {mg_vdw_scaling}x")
+    #         print(f"  Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
     #         if apply_mg_smoothing:
     #             effective_sigma = mg_smoothing_sigma if mg_smoothing_sigma else (0.72 * mg_vdw_scaling / 2.0)
     #             print(f"    → Mg smoothing σ: {effective_sigma:.2f} Å")
-    #         print(f"  ✓ Clay density range: 0 to {clay_spatial_vmax:.4f}")
-    #         print(f"  ✓ Overlay transparency: {clay_spatial_alpha}")
-    #         print(f"  ✓ Clay colormap: {clay_spatial_cmap}")
+    #         print(f"  Clay density range: 0 to {clay_spatial_vmax:.4f}")
+    #         print(f"  Overlay transparency: {clay_spatial_alpha}")
+    #         print(f"  Clay colormap: {clay_spatial_cmap}")
         
     #     # 🆕 Enhanced reporting
     #     if overlay_clay_contours:
-    #         print(f"\n🎨 Clay Contour Overlay:")
-    #         print(f"  ✓ Contour levels: {mg_contour_levels}")
-    #         print(f"  ✓ Contour color: {mg_contour_color}")
-    #         print(f"  ✓ Contour alpha: {mg_contour_alpha}")
+    #         print(f"\nClay Contour Overlay:")
+    #         print(f"  Contour levels: {mg_contour_levels}")
+    #         print(f"  Contour color: {mg_contour_color}")
+    #         print(f"  Contour alpha: {mg_contour_alpha}")
         
     #     if show_clay_atoms or show_mgo:
-    #         print(f"\n🔸 Enhanced Clay Atom Overlays:")
+    #         print(f"\nEnhanced Clay Atom Overlays:")
     #         if show_clay_atoms:
-    #             print(f"  ✓ Si atoms: {si_connection_style} style, α={si_connection_alpha}, color={si_color}")
+    #             print(f"  Si atoms: {si_connection_style} style, α={si_connection_alpha}, color={si_color}")
     #             if show_hexagonal_pattern:
     #                 print(f"    → Si centers visible")
     #         if show_mgo:
     #             if mgo_radial_fade and mg_glow_effect:
-    #                 print(f"  ✓ Mg atoms: Enhanced with radial fade & glow (color={mgo_color}, texture={mg_texture_intensity})")
+    #                 print(f"  Mg atoms: Enhanced with radial fade & glow (color={mgo_color}, texture={mg_texture_intensity})")
     #             else:
-    #                 print(f"  ✓ Mg atoms: Standard markers (size={mgo_marker_size}, α={mgo_atom_alpha}, color={mgo_color})")
+    #                 print(f"  Mg atoms: Standard markers (size={mgo_marker_size}, α={mgo_atom_alpha}, color={mgo_color})")
         
     #     if vmin_negative is not None or vmax_positive is not None:
-    #         print(f"\n🎯 Region-Specific Color Scaling:")
+    #         print(f"\nRegion-Specific Color Scaling:")
     #         if vmin_negative is not None:
-    #             print(f"  ✓ Negative regions: vmin = {vmin_negative}")
+    #             print(f"  Negative regions: vmin = {vmin_negative}")
     #         if vmax_positive is not None:
-    #             print(f"  ✓ Positive regions: vmax = {vmax_positive}")
+    #             print(f"  Positive regions: vmax = {vmax_positive}")
         
     #     if sigma is not None and sigma > 0:
-    #         print(f"\n📊 Ion Smoothing: σ={sigma:.2f} applied")
+    #         print(f"\nIon Smoothing: σ={sigma:.2f} applied")
         
-    #     print(f"\n🎨 Visual Settings:")
-    #     print(f"  ✓ Ion colormap: {cmap}")
-    #     print(f"  ✓ Figure size: {figsize}")
-    #     print(f"  ✓ DPI: {dpi}")
-    #     print(f"  ✓ Colorbar width: {colorbar_width}")
+    #     print(f"\nVisual Settings:")
+    #     print(f"  Ion colormap: {cmap}")
+    #     print(f"  Figure size: {figsize}")
+    #     print(f"  DPI: {dpi}")
+    #     print(f"  Colorbar width: {colorbar_width}")
         
     #     return fig, clay_results if show_clay_spatial else None
 
@@ -3643,21 +3643,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             zero_line_style='--',
                             zero_line_alpha=0.5,
                             zero_line_width=1.0,
-                            # ✅ NEW CLAY SPATIAL DISTRIBUTION PARAMETERS
-                            show_clay_spatial=False,           # NEW: Whether to plot clay spatial distribution
-                            clay_plot_mode='overlay',          # NEW: 'overlay', 'separate', or 'both'
-                            mg_vdw_scaling=2.0,               # NEW: Scale Mg VdW radius
-                            apply_mg_smoothing=True,          # NEW: Apply Gaussian smoothing to Mg
-                            mg_smoothing_sigma=None,          # NEW: Custom smoothing parameter for Mg
-                            clay_spatial_alpha=0.7,           # NEW: Transparency for clay spatial overlay
-                            clay_spatial_cmap='Reds',         # NEW: Colormap for clay spatial distribution
-                            clay_spatial_vmax=None,           # NEW: Max value for clay spatial colorbar
-                            show_clay_colorbar=True,          # NEW: Whether to show clay spatial colorbar
-                            clay_colorbar_label='Clay Density', # NEW: Label for clay colorbar
-                            step=1,                           # NEW: Frame sampling interval for clay calculation
-                            use_cache=True,                   # NEW: Whether to use cached clay data
-                            cache_filename='clay_spatial_xy_cache.npz', # NEW: Cache filename
-                            max_frames=None,                 # NEW: Maximum frames for clay calculation
+                            # CLAY SPATIAL DISTRIBUTION PARAMETERS
+                            show_clay_spatial=False,           # Whether to plot clay spatial distribution
+                            clay_plot_mode='overlay',          # 'overlay', 'separate', or 'both'
+                            mg_vdw_scaling=2.0,               # Scale Mg VdW radius
+                            apply_mg_smoothing=True,          # Apply Gaussian smoothing to Mg
+                            mg_smoothing_sigma=None,          # Custom smoothing parameter for Mg
+                            clay_spatial_alpha=0.7,           # Transparency for clay spatial overlay
+                            clay_spatial_cmap='Reds',         # Colormap for clay spatial distribution
+                            clay_spatial_vmax=None,           # Max value for clay spatial colorbar
+                            show_clay_colorbar=True,          # Whether to show clay spatial colorbar
+                            clay_colorbar_label='Clay Density', # Label for clay colorbar
+                            step=1,                           # Frame sampling interval for clay calculation
+                            use_cache=True,                   # Whether to use cached clay data
+                            cache_filename='clay_spatial_xy_cache.npz', # Cache filename
+                            max_frames=None,                 # Maximum frames for clay calculation
                             
                             # 🆕 CLAY CONTOUR OVERLAY SYSTEM (Suggestion 1)
                             overlay_clay_contours=False,
@@ -3734,7 +3734,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         dpi : int
             Resolution for saved figure (default: 300)
         
-        ✅ NEW CLAY SPATIAL DISTRIBUTION PARAMETERS:
+        NEW CLAY SPATIAL DISTRIBUTION PARAMETERS:
         ----------------------------------------
         show_clay_spatial : bool, default=False
             Whether to calculate and plot clay spatial distribution
@@ -3841,7 +3841,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         [... all other existing parameters ...]
         '''
         
-        # ✅ Import required modules
+        # Import required modules
         from scipy.ndimage import gaussian_filter
         from matplotlib.colors import LinearSegmentedColormap
         import numpy as np
@@ -3882,21 +3882,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 alpha=contour_params.get('mg_contour_alpha', 0.6),
                                 linewidths=contour_params.get('mg_contour_linewidth', 1.0))
         
-        # ✅ CALCULATE CLAY SPATIAL DISTRIBUTION IF REQUESTED (Enhanced with Suggestion 2)
+        # CALCULATE CLAY SPATIAL DISTRIBUTION IF REQUESTED (Enhanced with Suggestion 2)
         clay_results = None
         if show_clay_spatial:
-            print(f"\n🧮 Calculating clay spatial distribution...")
+            print(f"\nCalculating clay spatial distribution...")
             
             # Check if clay analysis method exists
             if not hasattr(self.analysis, 'calculate_clay_spatial_distribution_xy'):
-                print("❌ Error: Clay spatial distribution method not available!")
+                print("Error: Clay spatial distribution method not available!")
                 print("   Please add the method to your ZDirectionalAnalysis class.")
                 show_clay_spatial = False
             else:
                 try:
                     # Get z-slice centers from ion data for consistency
                     if not hasattr(self.analysis.results, 'ion_spatial_xy'):
-                        print("❌ Error: Run calculate_ion_spatial_distribution_xy() first")
+                        print("Error: Run calculate_ion_spatial_distribution_xy() first")
                         return
                     
                     ion_data = self.analysis.results.ion_spatial_xy
@@ -3923,16 +3923,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             max_frames=max_frames
                         )
                     
-                    print(f"✅ Clay spatial distribution calculated successfully!")
+                    print(f"Clay spatial distribution calculated successfully!")
                     
                 except Exception as e:
-                    print(f"❌ Error calculating clay spatial distribution: {e}")
+                    print(f"Error calculating clay spatial distribution: {e}")
                     show_clay_spatial = False
                     clay_results = None
         
-        # ✅ PROCEED WITH ORIGINAL ION PLOTTING LOGIC (enhanced)
+        # PROCEED WITH ORIGINAL ION PLOTTING LOGIC (enhanced)
         if not hasattr(self.analysis.results, 'ion_spatial_xy'):
-            print("❌ Run calculate_ion_spatial_distribution_xy() first")
+            print("Run calculate_ion_spatial_distribution_xy() first")
             return
         
         data = self.analysis.results.ion_spatial_xy
@@ -3944,7 +3944,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         _all_z_indices = list(z_indices)
         n_plots = len(_all_z_indices)
         
-        # ✅ PROCESS ION DATA WITH NORMALIZATION + SMOOTHING
+        # PROCESS ION DATA WITH NORMALIZATION + SMOOTHING
         xy_grid_size = data['x_edges'][1] - data['x_edges'][0]
         z_slice_width = data.get('z_slice_width', 1.0)
         # Format ion name for display (NA→Na, MG→Mg, CA→Ca, CL→Cl, K→K, etc.)
@@ -3978,7 +3978,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 heatmap = gaussian_filter(heatmap, sigma=sigma)
             all_ion_heatmaps.append(heatmap)
         
-        # ✅ PROCESS CLAY DATA IF AVAILABLE
+        # PROCESS CLAY DATA IF AVAILABLE
         all_clay_heatmaps = []
         if show_clay_spatial and clay_results:
             for z_idx in z_indices:
@@ -4003,7 +4003,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 vmax_default = vmax if vmax is not None else max(heatmap.max() for heatmap in all_ion_heatmaps)
                 return (vmin_default, vmax_default)
         
-        # ✅ DETERMINE COLOR SCALES
+        # DETERMINE COLOR SCALES
         if vmin is None:
             vmin = min(heatmap.min() for heatmap in all_ion_heatmaps)
         if vmax is None:
@@ -4012,12 +4012,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if show_clay_spatial and clay_spatial_vmax is None and all_clay_heatmaps:
             clay_spatial_vmax = max(heatmap.max() for heatmap in all_clay_heatmaps)
         
-        print(f"\n📊 Color scales:")
+        print(f"\nColor scales:")
         print(f"  Ion density: {vmin:.4f} to {vmax:.4f}")
         if show_clay_spatial:
             print(f"  Clay density: 0 to {clay_spatial_vmax:.4f}")
         
-        # ✅ GET CLAY ATOM POSITIONS (existing logic with enhanced parameters)
+        # GET CLAY ATOM POSITIONS (existing logic with enhanced parameters)
         si_positions = None
         mgo_positions = None
 
@@ -4085,7 +4085,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 else:
                                     linestyle = '-'
                                 
-                                # ✅ CREATE LINE WITH VISUAL CLIPPING
+                                # CREATE LINE WITH VISUAL CLIPPING
                                 line = ax.plot([si_xy[j,0], si_xy[k,0]], 
                                     [si_xy[j,1], si_xy[k,1]], 
                                     color=si_color, alpha=si_connection_alpha, 
@@ -4093,7 +4093,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     linestyle=linestyle,
                                     zorder=si_connection_zorder)[0]
                                 
-                                # ✅ APPLY VISUAL CLIPPING TO LINE
+                                # APPLY VISUAL CLIPPING TO LINE
                                 line.set_clip_box(ax.bbox)
                     
                     # Show Si atom centers if requested with clipping
@@ -4103,7 +4103,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 marker='o', edgecolors='black', linewidth=0.5 * _lw_scale,
                                 zorder=si_connection_zorder + 1)
                         
-                        # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+                        # APPLY VISUAL CLIPPING TO SCATTER POINTS
                         scatter.set_clip_box(ax.bbox)
             
             # 🆕 Enhanced Mgo atoms with advanced styling and clipping (Suggestion 3)
@@ -4137,12 +4137,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 # Add texture intensity variation
                                 actual_alpha = alpha * mg_texture_intensity
                                 
-                                # ✅ CREATE CIRCLE WITH VISUAL CLIPPING
+                                # CREATE CIRCLE WITH VISUAL CLIPPING
                                 circle = plt.Circle(mg_pos, radius, 
                                                 color=mgo_color, alpha=actual_alpha,
                                                 zorder=10 + i)
                                 
-                                # ✅ APPLY VISUAL CLIPPING
+                                # APPLY VISUAL CLIPPING
                                 circle.set_clip_box(ax.bbox)
                                 ax.add_patch(circle)
                     else:
@@ -4153,14 +4153,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 linewidths=0.8, alpha=mgo_atom_alpha,
                                 zorder=10)
                         
-                        # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+                        # APPLY VISUAL CLIPPING TO SCATTER POINTS
                         scatter.set_clip_box(ax.bbox)
             
-            # ✅ RESTORE ORIGINAL AXIS LIMITS AFTER CLAY OVERLAY
+            # RESTORE ORIGINAL AXIS LIMITS AFTER CLAY OVERLAY
             ax.set_xlim(original_xlim)
             ax.set_ylim(original_ylim)
         
-        # ✅ HELPER FUNCTION TO CREATE SINGLE PLOT
+        # HELPER FUNCTION TO CREATE SINGLE PLOT
         def create_single_plot(ax, ion_heatmap, clay_heatmap, z_center, is_positive_slice, vmin_actual, vmax_actual, _lw_scale=1.0):
             """Helper function to create a single plot with all overlays"""
             
@@ -4170,7 +4170,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         aspect=aspect, vmin=vmin_actual, vmax=vmax_actual,
                         interpolation=interpolation)
             
-            # ✅ SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
+            # SAVE ORIGINAL LIMITS BEFORE CLAY OVERLAY
             original_xlim = ax.get_xlim()
             original_ylim = ax.get_ylim()
             
@@ -4198,7 +4198,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Add enhanced clay atom overlays with clipping
             add_clay_atom_overlays(ax, z_center, is_positive_slice, _lw_scale=_lw_scale)
             
-            # ✅ RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
+            # RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
             ax.set_xlim(original_xlim)
             ax.set_ylim(original_ylim)
             
@@ -4206,7 +4206,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # 🆕 SAVE INDIVIDUAL FIGURES IF REQUESTED
         if save_individual_figures or show_individual_figures:
-            print(f"\n📄 Processing individual figures...")
+            print(f"\nProcessing individual figures...")
             
             for i, z_idx in enumerate(z_indices):
                 z_center = z_centers[z_idx]
@@ -4266,7 +4266,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     clay_suffix = '_with_clay' if show_clay_spatial else ''
                     individual_filename = f'ion_xy_heatmaps_{ion_type}_z{z_center:.1f}A{clay_suffix}_individual.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved individual: {individual_filename}")
+                    print(f"    Saved individual: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -4274,10 +4274,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 else:
                     plt.close(fig_single)  # Close to save memory
         
-        # ✅ CREATE COMBINED FIGURE (paginated, weaved-aware)
+        # CREATE COMBINED FIGURE (paginated, weaved-aware)
         fig = None
         if show_combined_figure or save_combined_figure or save_plots:
-            print(f"\n📊 Creating combined figure...")
+            print(f"\nCreating combined figure...")
             _cdpi = combined_dpi if combined_dpi is not None else dpi
 
             # Paginate into chunks of panels_per_figure
@@ -4341,7 +4341,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     clay_heatmap = all_clay_heatmaps[_hm_idx] if all_clay_heatmaps else None
                     vmin_actual, vmax_actual = get_colorbar_limits_for_z(z_center)
 
-                    print(f"\n🔍 Processing z-slice {z_idx}: z = {z_center:.2f} Å "
+                    print(f"\nProcessing z-slice {z_idx}: z = {z_center:.2f} Å "
                           f"({'positive' if is_positive_slice else 'negative'} region)")
 
                     if combined_weaved:
@@ -4497,7 +4497,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         _fn_parts.append(f'page{page_idx + 1}of{n_pages}')
                     _save_fn = '_'.join(_fn_parts) + '.png'
                     plt.savefig(_save_fn, dpi=_cdpi, bbox_inches='tight')
-                    print(f"\n✅ Saved: {_save_fn}")
+                    print(f"\nSaved: {_save_fn}")
 
                 if show_combined_figure:
                     plt.show()
@@ -4510,63 +4510,63 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Get grid dimensions from actual data
         if 'xy_grids' in data and ion_type in data['xy_grids'] and len(data['xy_grids'][ion_type]) > 0:
             grid_shape = data['xy_grids'][ion_type][0].shape
-            print(f"✓ Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
+            print(f"Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
         else:
-            print(f"✓ Grid dimensions: Available from xy_grids")
+            print(f"Grid dimensions: Available from xy_grids")
 
         if show_clay_spatial:
-            print(f"\n🧮 Clay Spatial Distribution:")
-            print(f"  ✓ Mode: {clay_plot_mode}")
-            print(f"  ✓ Mg VdW scaling: {mg_vdw_scaling}x")
-            print(f"  ✓ Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
+            print(f"\nClay Spatial Distribution:")
+            print(f"  Mode: {clay_plot_mode}")
+            print(f"  Mg VdW scaling: {mg_vdw_scaling}x")
+            print(f"  Mg smoothing: {'ENABLED' if apply_mg_smoothing else 'DISABLED'}")
             if apply_mg_smoothing:
                 effective_sigma = mg_smoothing_sigma if mg_smoothing_sigma else (0.72 * mg_vdw_scaling / 2.0)
                 print(f"    → Mg smoothing σ: {effective_sigma:.2f} Å")
-            print(f"  ✓ Clay density range: 0 to {clay_spatial_vmax:.4f}")
-            print(f"  ✓ Overlay transparency: {clay_spatial_alpha}")
-            print(f"  ✓ Clay colormap: {clay_spatial_cmap}")
+            print(f"  Clay density range: 0 to {clay_spatial_vmax:.4f}")
+            print(f"  Overlay transparency: {clay_spatial_alpha}")
+            print(f"  Clay colormap: {clay_spatial_cmap}")
         
         # 🆕 Enhanced reporting
         if overlay_clay_contours:
-            print(f"\n🎨 Clay Contour Overlay:")
-            print(f"  ✓ Contour levels: {mg_contour_levels}")
-            print(f"  ✓ Contour color: {mg_contour_color}")
-            print(f"  ✓ Contour alpha: {mg_contour_alpha}")
+            print(f"\nClay Contour Overlay:")
+            print(f"  Contour levels: {mg_contour_levels}")
+            print(f"  Contour color: {mg_contour_color}")
+            print(f"  Contour alpha: {mg_contour_alpha}")
         
         if show_clay_atoms or show_mgo:
-            print(f"\n🔸 Enhanced Clay Atom Overlays:")
+            print(f"\nEnhanced Clay Atom Overlays:")
             if show_clay_atoms:
-                print(f"  ✓ Si atoms: {si_connection_style} style, α={si_connection_alpha}, color={si_color}")
+                print(f"  Si atoms: {si_connection_style} style, α={si_connection_alpha}, color={si_color}")
                 if show_hexagonal_pattern:
                     print(f"    → Si centers visible")
             if show_mgo:
                 if mgo_radial_fade and mg_glow_effect:
-                    print(f"  ✓ Mg atoms: Enhanced with radial fade & glow (color={mgo_color}, texture={mg_texture_intensity})")
+                    print(f"  Mg atoms: Enhanced with radial fade & glow (color={mgo_color}, texture={mg_texture_intensity})")
                 else:
-                    print(f"  ✓ Mg atoms: Standard markers (size={mgo_marker_size}, α={mgo_atom_alpha}, color={mgo_color})")
+                    print(f"  Mg atoms: Standard markers (size={mgo_marker_size}, α={mgo_atom_alpha}, color={mgo_color})")
         
         if vmin_negative is not None or vmax_positive is not None:
-            print(f"\n🎯 Region-Specific Color Scaling:")
+            print(f"\nRegion-Specific Color Scaling:")
             if vmin_negative is not None:
-                print(f"  ✓ Negative regions: vmin = {vmin_negative}")
+                print(f"  Negative regions: vmin = {vmin_negative}")
             if vmax_positive is not None:
-                print(f"  ✓ Positive regions: vmax = {vmax_positive}")
+                print(f"  Positive regions: vmax = {vmax_positive}")
         
         if sigma is not None and sigma > 0:
-            print(f"\n📊 Ion Smoothing: σ={sigma:.2f} applied")
+            print(f"\nIon Smoothing: σ={sigma:.2f} applied")
         
         # 🆕 Report individual figure processing
         if save_individual_figures or show_individual_figures:
-            print(f"\n📄 Individual Figure Processing:")
-            print(f"  ✓ Individual figures saved: {save_individual_figures}")
-            print(f"  ✓ Individual figures shown: {show_individual_figures}")
-            print(f"  ✓ Individual figure size: {individual_figsize}")
+            print(f"\nIndividual Figure Processing:")
+            print(f"  Individual figures saved: {save_individual_figures}")
+            print(f"  Individual figures shown: {show_individual_figures}")
+            print(f"  Individual figure size: {individual_figsize}")
         
-        print(f"\n🎨 Visual Settings:")
-        print(f"  ✓ Ion colormap: {cmap}")
-        print(f"  ✓ Figure size: {figsize}")
-        print(f"  ✓ DPI: {dpi}")
-        print(f"  ✓ Colorbar width: {colorbar_width}")
+        print(f"\nVisual Settings:")
+        print(f"  Ion colormap: {cmap}")
+        print(f"  Figure size: {figsize}")
+        print(f"  DPI: {dpi}")
+        print(f"  Colorbar width: {colorbar_width}")
         
         return fig, clay_results if show_clay_spatial else None
 
@@ -5729,18 +5729,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Handle line_weight parameter (overrides linewidth if provided)
     #     actual_linewidth = line_weight if line_weight is not None else linewidth
         
-    #     print(f"\n🎨 Creating enhanced PMF plots with:")
-    #     print(f"  ✓ Line plots (no dots)")
-    #     print(f"  ✓ Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
-    #     print(f"  ✓ Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
-    #     print(f"  ✓ Markers: barriers={barrier_marker}, binding={binding_marker}")
-    #     print(f"  ✓ Individual figures: {'ON' if save_individual_figures else 'OFF'}")
-    #     print(f"  ✓ Line weight: {actual_linewidth}")
-    #     print(f"  ✓ PMF + Ion Density Overlay: Clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
+    #     print(f"\nCreating enhanced PMF plots with:")
+    #     print(f"  Line plots (no dots)")
+    #     print(f"  Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
+    #     print(f"  Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
+    #     print(f"  Markers: barriers={barrier_marker}, binding={binding_marker}")
+    #     print(f"  Individual figures: {'ON' if save_individual_figures else 'OFF'}")
+    #     print(f"  Line weight: {actual_linewidth}")
+    #     print(f"  PMF + Ion Density Overlay: Clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
     #     if ion_colors:
-    #         print(f"  ✓ Ion colors: {ion_colors}")
+    #         print(f"  Ion colors: {ion_colors}")
     #     if any(param is not None for param in [y_min, y_max, x_min, x_max]):
-    #         print(f"  ✓ Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
+    #         print(f"  Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
         
     #     # 🆕 MODIFIED: Create 4 subplots (2x2 grid)
     #     fig, axes = plt.subplots(2, 2, figsize=figsize)
@@ -6031,11 +6031,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # SAVE MAIN COMBINED FIGURE
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
-    #         print(f"✅ Main PMF plot saved as: {filename} (dpi={dpi})")
+    #         print(f"Main PMF plot saved as: {filename} (dpi={dpi})")
         
     #     # SAVE INDIVIDUAL FIGURES IF REQUESTED
     #     if save_individual_figures:
-    #         print(f"\n📄 Saving individual PMF figures...")
+    #         print(f"\nSaving individual PMF figures...")
             
     #         # Individual Figure 1: PMF Profiles Only
     #         fig1, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -6106,7 +6106,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         individual_filename1 = filename.replace('.png', '_PMF_profiles_only.png')
     #         plt.savefig(individual_filename1, dpi=dpi, bbox_inches='tight', facecolor='white')
     #         plt.close(fig1)
-    #         print(f"  ✅ PMF profiles: {individual_filename1}")
+    #         print(f"  PMF profiles: {individual_filename1}")
             
     #         # Individual Figure 2: PMF + Ion Density Overlay Only
     #         fig2, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -6190,34 +6190,34 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         individual_filename2 = filename.replace('.png', '_PMF_overlay_only.png')
     #         plt.savefig(individual_filename2, dpi=dpi, bbox_inches='tight', facecolor='white')
     #         plt.close(fig2)
-    #         print(f"  ✅ PMF overlay: {individual_filename2}")
+    #         print(f"  PMF overlay: {individual_filename2}")
             
-    #         print(f"  📁 Individual figures saved with dpi={dpi}")
+    #         print(f"  Individual figures saved with dpi={dpi}")
         
     #     plt.show()
         
-    #     # ENHANCED SUMMARY with detailed statistics
+    #     # SUMMARY with detailed statistics
     #     print(f"\n=== Enhanced PMF Analysis Summary ===")
     #     if units:
     #         print(f"Units: {units}")
         
-    #     print(f"\n📊 Plotting Settings Applied:")
-    #     print(f"  ✓ Line style: Solid lines only (no dots)")
-    #     print(f"  ✓ Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
-    #     print(f"  ✓ Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
-    #     print(f"  ✓ Titles: {'ON' if show_title else 'OFF'}")
-    #     print(f"  ✓ Font sizes: title={title_fontsize}, label={label_fontsize}, tick={tick_fontsize}")
-    #     print(f"  ✓ Line weight: {actual_linewidth}")
-    #     print(f"  ✓ Marker size: {marker_size} (binding={binding_marker}, barriers={barrier_marker})")
-    #     print(f"  ✓ DPI: {dpi}")
-    #     print(f"  ✓ Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
-    #     print(f"  ✓ PMF + Ion Density Overlay: Added with clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
+    #     print(f"\nPlotting Settings Applied:")
+    #     print(f"  Line style: Solid lines only (no dots)")
+    #     print(f"  Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
+    #     print(f"  Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
+    #     print(f"  Titles: {'ON' if show_title else 'OFF'}")
+    #     print(f"  Font sizes: title={title_fontsize}, label={label_fontsize}, tick={tick_fontsize}")
+    #     print(f"  Line weight: {actual_linewidth}")
+    #     print(f"  Marker size: {marker_size} (binding={binding_marker}, barriers={barrier_marker})")
+    #     print(f"  DPI: {dpi}")
+    #     print(f"  Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
+    #     print(f"  PMF + Ion Density Overlay: Added with clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
         
     #     # Report new parameters
     #     if ion_colors:
-    #         print(f"  ✓ Ion colors: {ion_colors}")
+    #         print(f"  Ion colors: {ion_colors}")
     #     if any(param is not None for param in [y_min, y_max, x_min, x_max]):
-    #         print(f"  ✓ Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
+    #         print(f"  Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
         
     #     for ion_type in ion_types:
     #         if ion_type not in pmf_data:
@@ -6226,7 +6226,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         data = pmf_data[ion_type]
     #         stats = data['statistics']
             
-    #         print(f"\n🔹 {ion_type}:")
+    #         print(f"\n{ion_type}:")
     #         print(f"    PMF range: {stats['min_pmf']:.3f} to {stats['max_pmf']:.3f} {units}")
             
     #         if data['binding_sites']['positions']:
@@ -6433,21 +6433,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Handle line_weight parameter (overrides linewidth if provided)
     #     actual_linewidth = line_weight if line_weight is not None else linewidth
         
-    #     print(f"\n🎨 Creating enhanced PMF plots with:")
-    #     print(f"  ✓ Line plots (no dots)")
-    #     print(f"  ✓ Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
-    #     print(f"  ✓ Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
-    #     print(f"  ✓ Markers: barriers={barrier_marker}, binding={binding_marker}")
-    #     print(f"  ✓ Individual figures: {'ON' if save_individual_figures else 'OFF'}")
-    #     print(f"  ✓ Line weight: {actual_linewidth}")
-    #     print(f"  ✓ PMF + Ion Density Overlay: Clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
+    #     print(f"\nCreating enhanced PMF plots with:")
+    #     print(f"  Line plots (no dots)")
+    #     print(f"  Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
+    #     print(f"  Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
+    #     print(f"  Markers: barriers={barrier_marker}, binding={binding_marker}")
+    #     print(f"  Individual figures: {'ON' if save_individual_figures else 'OFF'}")
+    #     print(f"  Line weight: {actual_linewidth}")
+    #     print(f"  PMF + Ion Density Overlay: Clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
     #     if ion_colors:
-    #         print(f"  ✓ Ion colors: {ion_colors}")
+    #         print(f"  Ion colors: {ion_colors}")
     #     if any(param is not None for param in [y_min, y_max, x_min, x_max]):
-    #         print(f"  ✓ Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
+    #         print(f"  Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
     #     if show_clay_boundaries_on_overlay:
-    #         print(f"  ✓ Clay boundary styling: Custom colors and linestyles applied")
-    #         print(f"  ✓ Clay fill: {'ON' if clay_fill_color else 'OFF'} (color={clay_fill_color}, α={clay_fill_alpha})")
+    #         print(f"  Clay boundary styling: Custom colors and linestyles applied")
+    #         print(f"  Clay fill: {'ON' if clay_fill_color else 'OFF'} (color={clay_fill_color}, α={clay_fill_alpha})")
         
     #     # Create 4 subplots (2x2 grid)
     #     fig, axes = plt.subplots(2, 2, figsize=figsize)
@@ -6796,11 +6796,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # SAVE MAIN COMBINED FIGURE
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
-    #         print(f"✅ Main PMF plot saved as: {filename} (dpi={dpi})")
+    #         print(f"Main PMF plot saved as: {filename} (dpi={dpi})")
         
     #     # SAVE INDIVIDUAL FIGURES IF REQUESTED
     #     if save_individual_figures:
-    #         print(f"\n📄 Saving individual PMF figures...")
+    #         print(f"\nSaving individual PMF figures...")
             
     #         # Individual Figure 1: PMF Profiles Only
     #         fig1, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -6877,7 +6877,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         individual_filename1 = filename.replace('.png', '_PMF_profiles_only.png')
     #         plt.savefig(individual_filename1, dpi=dpi, bbox_inches='tight', facecolor='white')
     #         plt.close(fig1)
-    #         print(f"  ✅ PMF profiles: {individual_filename1}")
+    #         print(f"  PMF profiles: {individual_filename1}")
             
     #         # Individual Figure 2: PMF + Ion Density Overlay Only
     #         fig2, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -6988,40 +6988,40 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         individual_filename2 = filename.replace('.png', '_PMF_overlay_only.png')
     #         plt.savefig(individual_filename2, dpi=dpi, bbox_inches='tight', facecolor='white')
     #         plt.close(fig2)
-    #         print(f"  ✅ PMF overlay: {individual_filename2}")
+    #         print(f"  PMF overlay: {individual_filename2}")
             
-    #         print(f"  📁 Individual figures saved with dpi={dpi}")
+    #         print(f"  Individual figures saved with dpi={dpi}")
         
     #     plt.show()
         
-    #     # ENHANCED SUMMARY with detailed statistics
+    #     # SUMMARY with detailed statistics
     #     print(f"\n=== Enhanced PMF Analysis Summary ===")
     #     if units:
     #         print(f"Units: {units}")
         
-    #     print(f"\n📊 Plotting Settings Applied:")
-    #     print(f"  ✓ Line style: Solid lines only (no dots)")
-    #     print(f"  ✓ Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
-    #     print(f"  ✓ Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
-    #     print(f"  ✓ Titles: {'ON' if show_title else 'OFF'}")
-    #     print(f"  ✓ Font sizes: title={title_fontsize}, label={label_fontsize}, tick={tick_fontsize}")
-    #     print(f"  ✓ Line weight: {actual_linewidth}")
-    #     print(f"  ✓ Marker size: {marker_size} (binding={binding_marker}, barriers={barrier_marker})")
-    #     print(f"  ✓ DPI: {dpi}")
-    #     print(f"  ✓ Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
-    #     print(f"  ✓ PMF + Ion Density Overlay: Added with clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
+    #     print(f"\nPlotting Settings Applied:")
+    #     print(f"  Line style: Solid lines only (no dots)")
+    #     print(f"  Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
+    #     print(f"  Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
+    #     print(f"  Titles: {'ON' if show_title else 'OFF'}")
+    #     print(f"  Font sizes: title={title_fontsize}, label={label_fontsize}, tick={tick_fontsize}")
+    #     print(f"  Line weight: {actual_linewidth}")
+    #     print(f"  Marker size: {marker_size} (binding={binding_marker}, barriers={barrier_marker})")
+    #     print(f"  DPI: {dpi}")
+    #     print(f"  Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
+    #     print(f"  PMF + Ion Density Overlay: Added with clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
         
     #     # Report new parameters
     #     if ion_colors:
-    #         print(f"  ✓ Ion colors: {ion_colors}")
+    #         print(f"  Ion colors: {ion_colors}")
     #     if any(param is not None for param in [y_min, y_max, x_min, x_max]):
-    #         print(f"  ✓ Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
+    #         print(f"  Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
     #     if show_clay_boundaries_on_overlay:
-    #         print(f"  ✓ Clay boundary styling: Individual colors and linestyles applied")
+    #         print(f"  Clay boundary styling: Individual colors and linestyles applied")
     #         if clay_fill_color:
-    #             print(f"  ✓ Clay fill: {clay_fill_color} (α={clay_fill_alpha})")
+    #             print(f"  Clay fill: {clay_fill_color} (α={clay_fill_alpha})")
     #         if fill_PMF_curves or fill_ion_density_curves:
-    #             print(f"  ✓ Curve fills: PMF={'ON' if fill_PMF_curves else 'OFF'}, "
+    #             print(f"  Curve fills: PMF={'ON' if fill_PMF_curves else 'OFF'}, "
     #                 f"Ion density={'ON' if fill_ion_density_curves else 'OFF'} (α={ion_fill_alpha})")
         
     #     for ion_type in ion_types:
@@ -7031,7 +7031,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         data = pmf_data[ion_type]
     #         stats = data['statistics']
             
-    #         print(f"\n🔹 {ion_type}:")
+    #         print(f"\n{ion_type}:")
     #         print(f"    PMF range: {stats['min_pmf']:.3f} to {stats['max_pmf']:.3f} {units}")
             
     #         if data['binding_sites']['positions']:
@@ -7089,7 +7089,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 lower_clay_avg_linestyle='-',
     #                 lower_si_linestyle='--',
     #                 lower_mgo_linestyle=':',
-    #                 # 🔧 FIXED: Clay fill styling parameters
+    #                 # Clay fill styling parameters
     #                 clay_fill_color='yellow',
     #                 clay_fill_alpha=0.15,
     #                 fill_PMF_curves=False,
@@ -7103,7 +7103,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     -----------
     #     [Previous parameters documentation remains the same...]
             
-    #     🔧 FIXED: Clay fill styling parameters:
+    #     Clay fill styling parameters:
     #     clay_fill_color : str, default='yellow'
     #         Color for filled clay regions (now fills actual Si-MgO boundaries)
     #     clay_fill_alpha : float, default=0.15
@@ -7134,12 +7134,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Handle line_weight parameter
     #     actual_linewidth = line_weight if line_weight is not None else linewidth
         
-    #     print(f"\n🎨 Creating enhanced PMF plots with:")
-    #     print(f"  ✓ Clay fill: {'FIXED Si-MgO boundaries' if show_clay_boundaries_on_overlay and clay_fill_color else 'OFF'}")
+    #     print(f"\nCreating enhanced PMF plots with:")
+    #     print(f"  Clay fill: {'FIXED Si-MgO boundaries' if show_clay_boundaries_on_overlay and clay_fill_color else 'OFF'}")
     #     if show_clay_boundaries_on_overlay:
-    #         print(f"  ✓ Clay boundary styling: Individual colors and linestyles applied")
+    #         print(f"  Clay boundary styling: Individual colors and linestyles applied")
     #         if clay_fill_color:
-    #             print(f"  ✓ Clay fill: {clay_fill_color} (α={clay_fill_alpha}) - Now uses actual layer extents!")
+    #             print(f"  Clay fill: {clay_fill_color} (α={clay_fill_alpha}) - Now uses actual layer extents!")
         
     #     # Create 4 subplots (2x2 grid)
     #     fig, axes = plt.subplots(2, 2, figsize=figsize)
@@ -7334,7 +7334,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         f'{height:.2f}', ha='center', va='bottom', 
     #                         fontweight='bold', fontsize=tick_fontsize-2)
         
-    #     # 🔧 FIXED: Plot 4: PMF with Ion Density Overlay + CORRECTED Clay Boundaries
+    #     # Plot 4: PMF with Ion Density Overlay + CORRECTED Clay Boundaries
     #     ax4 = axes[3]
     #     ax4_twin = ax4.twinx()
         
@@ -7373,7 +7373,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax4_twin.fill_between(z_centers, 0, density, 
     #                                 color=fill_color, alpha=ion_fill_alpha)
 
-    # # 🔧 NEW: Add symmetrization logic (same as plot_clay_interface_boundaries)
+    # # Add symmetrization logic (same as plot_clay_interface_boundaries)
     #     if show_clay_boundaries_on_overlay and hasattr(self.analysis.results, 'clay_interface_boundaries'):
     #         clay_boundaries = self.analysis.results.clay_interface_boundaries
             
@@ -7388,11 +7388,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if upper_mgo_orig is None and lower_mgo_orig is not None:
     #             plot_boundaries_for_lines['mgo_average_z_positive'] = -lower_mgo_orig
     #             plot_boundaries_for_fill['mgo_average_z_positive'] = -lower_mgo_orig
-    #             print(f"  🔧 Applied periodic correction for PMF plot: upper_mgo = -{lower_mgo_orig:.2f} = {-lower_mgo_orig:.2f}")
+    #             print(f"  Applied periodic correction for PMF plot: upper_mgo = -{lower_mgo_orig:.2f} = {-lower_mgo_orig:.2f}")
     #         elif lower_mgo_orig is None and upper_mgo_orig is not None:
     #             plot_boundaries_for_lines['mgo_average_z_negative'] = -upper_mgo_orig
     #             plot_boundaries_for_fill['mgo_average_z_negative'] = -upper_mgo_orig
-    #             print(f"  🔧 Applied periodic correction for PMF plot: lower_mgo = -{upper_mgo_orig:.2f} = {-upper_mgo_orig:.2f}")
+    #             print(f"  Applied periodic correction for PMF plot: lower_mgo = -{upper_mgo_orig:.2f} = {-upper_mgo_orig:.2f}")
 
     #         # Enhanced boundary styles with individual control
     #         boundary_styles = {
@@ -7405,14 +7405,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         }
             
     #         for boundary_key, (linestyle, color, alpha, label) in boundary_styles.items():
-    #             # 🔧 FIXED: Use corrected boundaries for line plotting
+    #             # Use corrected boundaries for line plotting
     #             if boundary_key in plot_boundaries_for_lines and plot_boundaries_for_lines[boundary_key] is not None:
     #                 boundary_z = plot_boundaries_for_lines[boundary_key]
     #                 ax4.axvline(boundary_z, color=color, linestyle=linestyle, 
     #                         alpha=alpha, linewidth=1.5, label=label)
-    #                 print(f"  ✅ Added boundary line: {label} at z={boundary_z:.2f}Å")
+    #                 print(f"  Added boundary line: {label} at z={boundary_z:.2f}Å")
 
-    #         # 🔧 FIXED: Add clay region fill using ACTUAL Si-MgO boundaries with periodic boundary correction
+    #         # Add clay region fill using ACTUAL Si-MgO boundaries with periodic boundary correction
     #         if clay_fill_color:
     #             # Get boundary positions using CORRECT key names
     #             upper_si = clay_boundaries.get('si_average_z_positive')
@@ -7423,22 +7423,22 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # 🆕 NEW: Apply periodic boundary correction for missing Mg boundaries (SAME AS plot_clay_interface_boundaries)
     #             if upper_mgo is None and lower_mgo is not None:
     #                 upper_mgo = -lower_mgo  # Use opposite sign
-    #                 print(f"  🔧 Applied periodic correction for PMF plot: upper_mgo = -{lower_mgo:.2f} = {upper_mgo:.2f}")
+    #                 print(f"  Applied periodic correction for PMF plot: upper_mgo = -{lower_mgo:.2f} = {upper_mgo:.2f}")
     #             elif lower_mgo is None and upper_mgo is not None:
     #                 lower_mgo = -upper_mgo  # Use opposite sign
-    #                 print(f"  🔧 Applied periodic correction for PMF plot: lower_mgo = -{upper_mgo:.2f} = {lower_mgo:.2f}")
+    #                 print(f"  Applied periodic correction for PMF plot: lower_mgo = -{upper_mgo:.2f} = {lower_mgo:.2f}")
 
     #             # Fill upper clay region: from Si to MgO
     #             if upper_si is not None and upper_mgo is not None:
     #                 ax4.axvspan(upper_si, upper_mgo, 
     #                         color=clay_fill_color, alpha=clay_fill_alpha, zorder=0)
-    #                 print(f"  ✅ Upper clay fill: {upper_si:.2f} to {upper_mgo:.2f} Å (span: {abs(upper_mgo-upper_si):.2f} Å)")
+    #                 print(f"  Upper clay fill: {upper_si:.2f} to {upper_mgo:.2f} Å (span: {abs(upper_mgo-upper_si):.2f} Å)")
                 
     #             # Fill lower clay region: from MgO to Si  
     #             if lower_si is not None and lower_mgo is not None:
     #                 ax4.axvspan(lower_mgo, lower_si,
     #                         color=clay_fill_color, alpha=clay_fill_alpha, zorder=0)
-    #                 print(f"  ✅ Lower clay fill: {lower_mgo:.2f} to {lower_si:.2f} Å (span: {abs(lower_si-lower_mgo):.2f} Å)")
+    #                 print(f"  Lower clay fill: {lower_mgo:.2f} to {lower_si:.2f} Å (span: {abs(lower_si-lower_mgo):.2f} Å)")
               
 
     #     # Formatting for overlay plot (existing code remains the same)
@@ -7487,11 +7487,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # SAVE MAIN COMBINED FIGURE
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
-    #         print(f"✅ Main PMF plot saved as: {filename} (dpi={dpi})")
+    #         print(f"Main PMF plot saved as: {filename} (dpi={dpi})")
         
     #     # SAVE INDIVIDUAL FIGURES IF REQUESTED (with same fixes applied)
     #     if save_individual_figures:
-    #         print(f"\n📄 Saving individual PMF figures with FIXED clay boundaries...")
+    #         print(f"\nSaving individual PMF figures with FIXED clay boundaries...")
             
     #         # Individual Figure 1: PMF Profiles Only (existing code - no changes needed)
     #         fig1, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -7566,9 +7566,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         individual_filename1 = filename.replace('.png', '_PMF_profiles_only.png')
     #         plt.savefig(individual_filename1, dpi=dpi, bbox_inches='tight', facecolor='white')
     #         plt.close(fig1)
-    #         print(f"  ✅ PMF profiles: {individual_filename1}")
+    #         print(f"  PMF profiles: {individual_filename1}")
             
-    #         # 🔧 FIXED: Individual Figure 2: PMF + Ion Density Overlay Only (with corrected clay fill)
+    #         # Individual Figure 2: PMF + Ion Density Overlay Only (with corrected clay fill)
     #         fig2, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
     #         ax_twin = ax.twinx()
             
@@ -7616,16 +7616,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # Apply periodic boundary correction for Mg atoms only
     #             if upper_mgo is None and lower_mgo is not None:
     #                 upper_mgo = -lower_mgo  # Use opposite sign
-    #                 print(f"  🔧 Applied periodic correction: upper_mgo = -{lower_mgo:.2f} = {upper_mgo:.2f}")
+    #                 print(f"  Applied periodic correction: upper_mgo = -{lower_mgo:.2f} = {upper_mgo:.2f}")
     #             elif lower_mgo is None and upper_mgo is not None:
     #                 lower_mgo = -upper_mgo  # Use opposite sign  
-    #                 print(f"  🔧 Applied periodic correction: lower_mgo = -{upper_mgo:.2f} = {lower_mgo:.2f}")
+    #                 print(f"  Applied periodic correction: lower_mgo = -{upper_mgo:.2f} = {lower_mgo:.2f}")
                 
     #             # 🆕 NEW: NOW apply symmetrization (same as plot_clay_interface_boundaries)
     #             if upper_mgo is not None and lower_mgo is not None:
     #                 mgo_avg = (abs(upper_mgo) + abs(lower_mgo)) / 2
     #                 mgo_std = abs(abs(upper_mgo) - abs(lower_mgo)) / 2
-    #                 print(f"  🔄 Symmetrized MgO: {upper_mgo:.2f} & {lower_mgo:.2f} → ±{mgo_avg:.2f}")
+    #                 print(f"  Symmetrized MgO: {upper_mgo:.2f} & {lower_mgo:.2f} → ±{mgo_avg:.2f}")
                     
     #                 # Use symmetrized positions for consistent clay fill thickness
     #                 upper_mgo_sym = mgo_avg
@@ -7641,7 +7641,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if upper_si is not None and lower_si is not None:
     #                 si_avg = (abs(upper_si) + abs(lower_si)) / 2
     #                 si_std = abs(abs(upper_si) - abs(lower_si)) / 2
-    #                 print(f"  🔄 Symmetrized Si: {upper_si:.2f} & {lower_si:.2f} → ±{si_avg:.2f}")
+    #                 print(f"  Symmetrized Si: {upper_si:.2f} & {lower_si:.2f} → ±{si_avg:.2f}")
                     
     #                 # Use symmetrized positions
     #                 upper_si_sym = si_avg
@@ -7650,19 +7650,19 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 upper_si_sym = upper_si
     #                 lower_si_sym = lower_si
                 
-    #             # 🔧 FIXED: Clay region fill using SYMMETRIZED boundaries
+    #             # Clay region fill using SYMMETRIZED boundaries
     #             if clay_fill_color:
     #                 # Fill upper clay region: from Si to MgO (using symmetrized values)
     #                 if upper_si_sym is not None and upper_mgo_sym is not None:
     #                     ax4.axvspan(upper_si_sym, upper_mgo_sym, 
     #                             color=clay_fill_color, alpha=clay_fill_alpha, zorder=0)
-    #                     print(f"  ✅ Upper clay fill (symmetrized): {upper_si_sym:.2f} to {upper_mgo_sym:.2f} Å")
+    #                     print(f"  Upper clay fill (symmetrized): {upper_si_sym:.2f} to {upper_mgo_sym:.2f} Å")
                     
     #                 # Fill lower clay region: from MgO to Si (using symmetrized values)  
     #                 if lower_si_sym is not None and lower_mgo_sym is not None:
     #                     ax4.axvspan(lower_mgo_sym, lower_si_sym,
     #                             color=clay_fill_color, alpha=clay_fill_alpha, zorder=0)
-    #                     print(f"  ✅ Lower clay fill (symmetrized): {lower_mgo_sym:.2f} to {lower_si_sym:.2f} Å")
+    #                     print(f"  Lower clay fill (symmetrized): {lower_mgo_sym:.2f} to {lower_si_sym:.2f} Å")
 
 
     #         ax.axhline(0, color='k', linestyle=bulk_ref_style, alpha=bulk_ref_alpha)
@@ -7702,24 +7702,24 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         individual_filename2 = filename.replace('.png', '_PMF_overlay_only.png')
     #         plt.savefig(individual_filename2, dpi=dpi, bbox_inches='tight', facecolor='white')
     #         plt.close(fig2)
-    #         print(f"  ✅ PMF overlay: {individual_filename2}")
+    #         print(f"  PMF overlay: {individual_filename2}")
             
-    #         print(f"  📁 Individual figures saved with FIXED clay boundaries (dpi={dpi})")
+    #         print(f"  Individual figures saved with FIXED clay boundaries (dpi={dpi})")
         
     #     plt.show()
         
-    #     # ENHANCED SUMMARY (existing code remains the same)
+    #     # SUMMARY (existing code remains the same)
     #     print(f"\n=== Enhanced PMF Analysis Summary ===")
     #     if units:
     #         print(f"Units: {units}")
         
-    #     print(f"\n📊 Clay Fill Fix Applied:")
-    #     print(f"  ❌ OLD: Fixed 5 Å thickness around clay average")
-    #     print(f"  ✅ NEW: Actual Si-to-MgO boundary spans")
-    #     print(f"  ✓ Upper clay: Si → MgO boundaries")
-    #     print(f"  ✓ Lower clay: MgO → Si boundaries")
-    #     print(f"  ✓ Matches plot_clay_interface_boundaries() method")
-    #     print(f"  🔧 FIXED: Using correct boundary key names!")
+    #     print(f"\nClay Fill Fix Applied:")
+    #     print(f"  OLD: Fixed 5 Å thickness around clay average")
+    #     print(f"  NEW: Actual Si-to-MgO boundary spans")
+    #     print(f"  Upper clay: Si → MgO boundaries")
+    #     print(f"  Lower clay: MgO → Si boundaries")
+    #     print(f"  Matches plot_clay_interface_boundaries() method")
+    #     print(f"  FIXED: Using correct boundary key names!")
         
     #     # Rest of existing summary code remains the same...
     #     for ion_type in ion_types:
@@ -7729,7 +7729,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         data = pmf_data[ion_type]
     #         stats = data['statistics']
             
-    #         print(f"\n🔹 {ion_type}:")
+    #         print(f"\n{ion_type}:")
     #         print(f"    PMF range: {stats['min_pmf']:.3f} to {stats['max_pmf']:.3f} {units}")
             
     #         if data['binding_sites']['positions']:
@@ -7878,23 +7878,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Handle line_weight parameter
         actual_linewidth = line_weight if line_weight is not None else linewidth
         
-        print(f"\n🎨 Creating enhanced PMF plots with:")
-        print(f"  ✓ Line plots (no dots)")
-        print(f"  ✓ Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
-        print(f"  ✓ Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
-        print(f"  ✓ Markers: barriers={barrier_marker}, binding={binding_marker}")
-        print(f"  ✓ Individual figures: {'ON' if save_individual_figures else 'OFF'}")
-        print(f"  ✓ Line weight: {actual_linewidth}")
-        print(f"  ✓ PMF + Ion Density Overlay: Clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
+        print(f"\nCreating enhanced PMF plots with:")
+        print(f"  Line plots (no dots)")
+        print(f"  Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
+        print(f"  Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
+        print(f"  Markers: barriers={barrier_marker}, binding={binding_marker}")
+        print(f"  Individual figures: {'ON' if save_individual_figures else 'OFF'}")
+        print(f"  Line weight: {actual_linewidth}")
+        print(f"  PMF + Ion Density Overlay: Clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
         if ion_colors:
-            print(f"  ✓ Ion colors: {ion_colors}")
+            print(f"  Ion colors: {ion_colors}")
         if any(param is not None for param in [y_min, y_max, x_min, x_max]):
-            print(f"  ✓ Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
+            print(f"  Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
         if show_clay_boundaries_on_overlay:
-            print(f"  ✓ Clay boundary styling: Custom colors and linestyles applied")
-            print(f"  ✓ Clay fill: {'ON' if clay_fill_color else 'OFF'} (color={clay_fill_color}, α={clay_fill_alpha})")
+            print(f"  Clay boundary styling: Custom colors and linestyles applied")
+            print(f"  Clay fill: {'ON' if clay_fill_color else 'OFF'} (color={clay_fill_color}, α={clay_fill_alpha})")
             if symmetrize_boundaries:
-                print(f"  ✓ Boundary symmetrization: {symmetrize_method} method")
+                print(f"  Boundary symmetrization: {symmetrize_method} method")
         
         # Create 4 subplots (2x2 grid)
         fig, axes = plt.subplots(2, 2, figsize=figsize)
@@ -8369,11 +8369,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # SAVE MAIN COMBINED FIGURE
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
-            print(f"✅ Main PMF plot saved as: {filename} (dpi={dpi})")
+            print(f"Main PMF plot saved as: {filename} (dpi={dpi})")
         
         # SAVE INDIVIDUAL FIGURES IF REQUESTED (with same enhanced clay boundaries)
         if save_individual_figures:
-            print(f"\n📄 Saving individual PMF figures with enhanced clay boundaries...")
+            print(f"\nSaving individual PMF figures with enhanced clay boundaries...")
             
             # Individual Figure 1: PMF Profiles Only
             fig1, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -8450,7 +8450,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             individual_filename1 = filename.replace('.png', '_PMF_profiles_only.png')
             plt.savefig(individual_filename1, dpi=dpi, bbox_inches='tight', facecolor='white')
             plt.close(fig1)
-            print(f"  ✅ PMF profiles: {individual_filename1}")
+            print(f"  PMF profiles: {individual_filename1}")
             
             # Individual Figure 2: PMF + Ion Density Overlay Only (with enhanced clay boundaries)
             fig2, ax = plt.subplots(figsize=(figsize[0]/2, figsize[1]/2))
@@ -8606,44 +8606,44 @@ class ZDirectionalPlotter(PublicationExportMixin):
             individual_filename2 = filename.replace('.png', '_PMF_overlay_only.png')
             plt.savefig(individual_filename2, dpi=dpi, bbox_inches='tight', facecolor='white')
             plt.close(fig2)
-            print(f"  ✅ PMF overlay: {individual_filename2}")
+            print(f"  PMF overlay: {individual_filename2}")
             
-            print(f"  📁 Individual figures saved with enhanced clay boundaries (dpi={dpi})")
+            print(f"  Individual figures saved with enhanced clay boundaries (dpi={dpi})")
         
         plt.show()
         
-        # ENHANCED SUMMARY with clay boundary details
+        # SUMMARY with clay boundary details
         print(f"\n=== Enhanced PMF Analysis Summary ===")
         if units:
             print(f"Units: {units}")
         
-        print(f"\n📊 Plotting Settings Applied:")
-        print(f"  ✓ Line style: Solid lines only (no dots)")
-        print(f"  ✓ Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
-        print(f"  ✓ Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
-        print(f"  ✓ Titles: {'ON' if show_title else 'OFF'}")
-        print(f"  ✓ Font sizes: title={title_fontsize}, label={label_fontsize}, tick={tick_fontsize}")
-        print(f"  ✓ Line weight: {actual_linewidth}")
-        print(f"  ✓ Marker size: {marker_size} (binding={binding_marker}, barriers={barrier_marker})")
-        print(f"  ✓ DPI: {dpi}")
-        print(f"  ✓ Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
-        print(f"  ✓ PMF + Ion Density Overlay: Added with clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
+        print(f"\nPlotting Settings Applied:")
+        print(f"  Line style: Solid lines only (no dots)")
+        print(f"  Grid: {'ON' if show_grid else 'OFF'} (α={grid_alpha})")
+        print(f"  Legend: {'ON' if show_legend else 'OFF'} (frameon={legend_frameon})")
+        print(f"  Titles: {'ON' if show_title else 'OFF'}")
+        print(f"  Font sizes: title={title_fontsize}, label={label_fontsize}, tick={tick_fontsize}")
+        print(f"  Line weight: {actual_linewidth}")
+        print(f"  Marker size: {marker_size} (binding={binding_marker}, barriers={barrier_marker})")
+        print(f"  DPI: {dpi}")
+        print(f"  Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
+        print(f"  PMF + Ion Density Overlay: Added with clay boundaries {'ON' if show_clay_boundaries_on_overlay else 'OFF'}")
         
         # Report new parameters
         if ion_colors:
-            print(f"  ✓ Ion colors: {ion_colors}")
+            print(f"  Ion colors: {ion_colors}")
         if any(param is not None for param in [y_min, y_max, x_min, x_max]):
-            print(f"  ✓ Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
+            print(f"  Axis limits: x=[{x_min}, {x_max}], y=[{y_min}, {y_max}]")
         if show_clay_boundaries_on_overlay:
-            print(f"  ✓ Clay boundary styling: Individual colors and linestyles applied")
+            print(f"  Clay boundary styling: Individual colors and linestyles applied")
             if clay_fill_color:
-                print(f"  ✓ Clay fill: {clay_fill_color} (α={clay_fill_alpha}) - Uses actual Si-MgO boundaries")
+                print(f"  Clay fill: {clay_fill_color} (α={clay_fill_alpha}) - Uses actual Si-MgO boundaries")
             if symmetrize_boundaries:
-                print(f"  ✓ Boundary symmetrization: {symmetrize_method} method")
+                print(f"  Boundary symmetrization: {symmetrize_method} method")
                 if show_asymmetry_std:
                     print(f"    → Asymmetry shading enabled")
             if fill_PMF_curves or fill_ion_density_curves:
-                print(f"  ✓ Curve fills: PMF={'ON' if fill_PMF_curves else 'OFF'}, "
+                print(f"  Curve fills: PMF={'ON' if fill_PMF_curves else 'OFF'}, "
                     f"Ion density={'ON' if fill_ion_density_curves else 'OFF'} (α={ion_fill_alpha})")
         
         for ion_type in ion_types:
@@ -8653,7 +8653,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             data = pmf_data[ion_type]
             stats = data['statistics']
             
-            print(f"\n🔹 {ion_type}:")
+            print(f"\n{ion_type}:")
             print(f"    PMF range: {stats['min_pmf']:.3f} to {stats['max_pmf']:.3f} {units}")
             
             if data['binding_sites']['positions']:
@@ -8702,13 +8702,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Handle both single ion type and list of ion types
         if isinstance(ion_types, str):
             ion_types_list = [ion_types]
-            print(f"🎯 Complete PMF uncertainty analysis for {ion_types}")
+            print(f"Complete PMF uncertainty analysis for {ion_types}")
         else:
             ion_types_list = ion_types
-            print(f"🎯 Complete PMF uncertainty analysis for {ion_types_list}")
+            print(f"Complete PMF uncertainty analysis for {ion_types_list}")
         
         # Step 1: Calculate PMF using the analysis object
-        print("\n1️⃣ Calculating PMF...")
+        print("\n1⃣ Calculating PMF...")
         pmf_results = self.analysis.calculate_pmf_vs_z(
             ion_types=ion_types_list,
             temperature=temperature,
@@ -8716,7 +8716,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         )
         
         # Step 2: Bootstrap uncertainty analysis for each ion type
-        print("\n2️⃣ Running bootstrap uncertainty analysis...")
+        print("\n2⃣ Running bootstrap uncertainty analysis...")
         bootstrap_results = {}
         
         for ion_type in ion_types_list:
@@ -8730,7 +8730,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             )
         
         # Step 3: Create comprehensive uncertainty plots
-        print("\n3️⃣ Creating comprehensive uncertainty visualization...")
+        print("\n3⃣ Creating comprehensive uncertainty visualization...")
         fig = self.integrate_bootstrap_uncertainty_with_pmf_plotting(
             pmf_results=pmf_results,
             bootstrap_results=bootstrap_results,
@@ -8740,7 +8740,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         )
         
         # Step 4: Create comparison plot
-        print("\n4️⃣ Creating comparison analysis...")
+        print("\n4⃣ Creating comparison analysis...")
         comp_fig = self.plot_pmf_with_bootstrap_comparison(
             pmf_results=pmf_results,
             bootstrap_results=bootstrap_results,
@@ -8749,9 +8749,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
         )
         
         if isinstance(ion_types, str):
-            print(f"\n✅ Complete PMF uncertainty analysis finished for {ion_types}")
+            print(f"\nComplete PMF uncertainty analysis finished for {ion_types}")
         else:
-            print(f"\n✅ Complete PMF uncertainty analysis finished for {ion_types_list}")
+            print(f"\nComplete PMF uncertainty analysis finished for {ion_types_list}")
         
         return pmf_results, bootstrap_results, fig
 
@@ -8773,7 +8773,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             Fixed bootstrap structure or None if data is invalid
         """
         
-        print(f"   🔧 Ensuring bootstrap structure...")
+        print(f"   Ensuring bootstrap structure...")
         print(f"   Available keys: {list(bootstrap_result.keys()) if bootstrap_result else 'None'}")
         
         # Try different possible keys for individual PMFs
@@ -8783,24 +8783,24 @@ class ZDirectionalPlotter(PublicationExportMixin):
         for key in possible_keys:
             if key in bootstrap_result and bootstrap_result[key] is not None:
                 individual_pmfs = bootstrap_result[key]
-                print(f"   ✓ Found individual PMFs under key: '{key}'")
+                print(f"   Found individual PMFs under key: '{key}'")
                 break
         
-        # ✅ FIX: Check if individual_pmfs is None before checking .size
+        # Check if individual_pmfs is None before checking .size
         if individual_pmfs is None:
-            print("   ❌ No individual PMFs found in bootstrap result")
+            print("   No individual PMFs found in bootstrap result")
             return None
             
         # Convert to numpy array
         if isinstance(individual_pmfs, list):
             individual_pmfs = np.array(individual_pmfs)
         
-        # ✅ FIX: Now we can safely check .size since we know it's not None
+        # Now we can safely check .size since we know it's not None
         if individual_pmfs.size == 0:
-            print("   ❌ Empty individual_pmfs array")
+            print("   Empty individual_pmfs array")
             return None
         
-        print(f"   ✓ Individual PMFs shape: {individual_pmfs.shape}")
+        print(f"   Individual PMFs shape: {individual_pmfs.shape}")
         
         # Create the required structure
         result = {
@@ -8828,7 +8828,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 'upper': upper
             }
         
-        print(f"   ✅ Bootstrap structure ensured with {len(confidence_levels)} confidence levels")
+        print(f"   Bootstrap structure ensured with {len(confidence_levels)} confidence levels")
         return result
 
 
@@ -8877,7 +8877,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         """
         
         print(f"\n{'='*70}")
-        print(f"🎯 INTEGRATING BOOTSTRAP UNCERTAINTY WITH PMF PLOTTING")
+        print(f"INTEGRATING BOOTSTRAP UNCERTAINTY WITH PMF PLOTTING")
         print(f"{'='*70}")
         print(f"Plot style: {plot_style}")
         print(f"Confidence levels: {confidence_levels}")
@@ -8933,7 +8933,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             # Check if we have corresponding bootstrap data
             if ion_type not in bootstrap_results:
-                print(f"⚠ No bootstrap data for {ion_type}, showing PMF only")
+                print(f"Warning: No bootstrap data for {ion_type}, showing PMF only")
                 # Plot PMF without uncertainty
                 z_centers = pmf_data['z_centers']
                 pmf = pmf_data['pmf']
@@ -8959,7 +8959,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Get base color for this ion
             base_color = ion_colors.get(ion_type, '#1f77b4')
             
-            print(f"\n📊 Processing {ion_type}:")
+            print(f"\nProcessing {ion_type}:")
             print(f"   Mean PMF range: {np.nanmin(mean_pmf):.3f} to {np.nanmax(mean_pmf):.3f} {units}")
             print(f"   Uncertainty range: {np.nanmin(pmf_std):.3f} to {np.nanmax(pmf_std):.3f} {units}")
             
@@ -9175,16 +9175,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
         filename = f'pmf_bootstrap_uncertainty_{plot_style}_{len(confidence_levels)}CI.png'
         plt.savefig(filename, dpi=300, bbox_inches='tight', facecolor='white')
         
-        print(f"\n✅ COMPREHENSIVE PMF UNCERTAINTY PLOT CREATED")
+        print(f"\nCOMPREHENSIVE PMF UNCERTAINTY PLOT CREATED")
         print(f"{'='*70}")
-        print(f"📁 Saved as: {filename}")
-        print(f"🎨 Features included:")
-        print(f"   ✓ Multiple confidence levels ({confidence_levels})")
-        print(f"   ✓ Color-coded uncertainty regions")
-        print(f"   ✓ Key feature highlighting with error bars") 
-        print(f"   ✓ Quality indicators for high uncertainty")
-        print(f"   ✓ Uncertainty statistics display")
-        print(f"   ✓ Professional styling with enhanced legends")
+        print(f"Saved as: {filename}")
+        print(f"Features included:")
+        print(f"   Multiple confidence levels ({confidence_levels})")
+        print(f"   Color-coded uncertainty regions")
+        print(f"   Key feature highlighting with error bars") 
+        print(f"   Quality indicators for high uncertainty")
+        print(f"   Uncertainty statistics display")
+        print(f"   Professional styling with enhanced legends")
         
         plt.show()
         
@@ -9257,12 +9257,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Check if isosurface data exists
         if isosurface_results is None:
-            print("❌ No isosurface results provided!")
+            print("No isosurface results provided!")
             print("   Please run create_adaptive_stacked_isosurfaces() first")
             return None
         
         if 'ion_isosurfaces' not in isosurface_results:
-            print("❌ Invalid isosurface results structure!")
+            print("Invalid isosurface results structure!")
             return None
         
         ion_data = isosurface_results['ion_isosurfaces']
@@ -9270,7 +9270,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if ion_types is None:
             ion_types = list(ion_data.keys())
         
-        print(f"\n🎨 Creating PMF surfaces from isosurface data")
+        print(f"\nCreating PMF surfaces from isosurface data")
         print(f"Available ion types: {list(ion_data.keys())}")
         print(f"Plotting ion types: {ion_types}")
         
@@ -9287,7 +9287,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -9296,7 +9296,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
                 show_clay_overlay = False
@@ -9385,7 +9385,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             ax = axes[idx]
             
             if ion_type not in ion_data:
-                print(f"⚠️ No isosurface data for {ion_type}")
+                print(f"Warning: No isosurface data for {ion_type}")
                 ax.text(0.5, 0.5, f'No data for {ion_type}',
                     ha='center', va='center', transform=ax.transAxes)
                 continue
@@ -9395,7 +9395,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             isosurfaces = ion_surfaces['isosurfaces']
             
             if not energy_levels or not isosurfaces:
-                print(f"⚠️ No energy levels or isosurfaces for {ion_type}")
+                print(f"Warning: No energy levels or isosurfaces for {ion_type}")
                 continue
             
             print(f"Processing {ion_type}: {len(energy_levels)} energy levels")
@@ -9420,14 +9420,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             # Get the selected isosurface data
             if selected_energy not in isosurfaces:
-                print(f"⚠️ Selected energy level {selected_energy} not found in isosurfaces")
+                print(f"Warning: Selected energy level {selected_energy} not found in isosurfaces")
                 continue
             
             iso_data = isosurfaces[selected_energy]
             surfaces = iso_data.get('surfaces', [])
             
             if not surfaces:
-                print(f"⚠️ No surface data for energy level {selected_energy}")
+                print(f"Warning: No surface data for energy level {selected_energy}")
                 continue
             
             print(f"  Plotting {len(surfaces)} surfaces for energy {selected_energy:.3f}")
@@ -9448,7 +9448,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     all_z_coords.extend(z_coords)
             
             if len(all_x_coords) == 0:
-                print(f"⚠️ No coordinate data found for {ion_type}")
+                print(f"Warning: No coordinate data found for {ion_type}")
                 continue
             
             # Convert to numpy arrays
@@ -9540,7 +9540,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         cbar.ax.tick_params(labelsize=tick_fontsize)
                     
                 except Exception as e:
-                    print(f"  ❌ Error creating surface for {ion_type}: {e}")
+                    print(f"  Error creating surface for {ion_type}: {e}")
                     ax.text(0.5, 0.5, f'Error creating surface for {ion_type}',
                         ha='center', va='center', transform=ax.transAxes)
             
@@ -9593,7 +9593,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         cbar.ax.tick_params(labelsize=tick_fontsize)
                     
                 except Exception as e:
-                    print(f"  ❌ Error creating heatmap for {ion_type}: {e}")
+                    print(f"  Error creating heatmap for {ion_type}: {e}")
                     ax.text(0.5, 0.5, f'Error creating heatmap for {ion_type}',
                         ha='center', va='center', transform=ax.transAxes)
             
@@ -9610,7 +9610,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             energy_str = f"energy{selected_energy:.2f}" if selected_energy is not None else "default"
             filename = f'pmf_surface_isosurface_{plot_mode}_{energy_str}.png'
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Saved: {filename}")
+            print(f"Saved: {filename}")
         
         plt.show()
         
@@ -9718,7 +9718,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Check if PMF data exists
         if not hasattr(self.analysis.results, 'pmf_vs_z'):
-            print("❌ No PMF vs Z data found!")
+            print("No PMF vs Z data found!")
             print("   Please run calculate_pmf_vs_z_from_ion_density() first")
             return None
         
@@ -9727,7 +9727,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if ion_types is None:
             ion_types = list(pmf_data.keys())
         
-        print(f"\n🎨 Creating PMF surfaces from ion density data")
+        print(f"\nCreating PMF surfaces from ion density data")
         print(f"Available ion types: {list(pmf_data.keys())}")
         print(f"Plotting ion types: {ion_types}")
         
@@ -9761,7 +9761,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -9770,7 +9770,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
                 show_clay_overlay = False
@@ -9867,7 +9867,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             ax = axes[idx]
             
             if ion_type not in pmf_data:
-                print(f"⚠️ No PMF data for {ion_type}")
+                print(f"Warning: No PMF data for {ion_type}")
                 ax.text(0.5, 0.5, f'No PMF data for {ion_type}',
                     ha='center', va='center', transform=ax.transAxes)
                 continue
@@ -9876,7 +9876,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             z_centers = data['z_centers']
             
             if selected_z_idx >= len(z_centers):
-                print(f"⚠️ Z-slice index {selected_z_idx} out of range for {ion_type}")
+                print(f"Warning: Z-slice index {selected_z_idx} out of range for {ion_type}")
                 continue
             
             z_value = z_centers[selected_z_idx]
@@ -9887,7 +9887,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 x_coords = data.get('x_coords', np.arange(pmf_grid.shape[1]))
                 y_coords = data.get('y_coords', np.arange(pmf_grid.shape[0]))
             else:
-                print(f"⚠️ No 2D PMF data found for {ion_type}")
+                print(f"Warning: No 2D PMF data found for {ion_type}")
                 print("   This method requires 2D PMF grids from spatial analysis")
                 continue
             
@@ -9995,7 +9995,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             z_str = f"z{z_value:.1f}A" if 'z_value' in locals() else f"zidx{selected_z_idx}"
             filename = f'pmf_surface_ion_density_{plot_mode}_{z_str}.png'
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Saved: {filename}")
+            print(f"Saved: {filename}")
         
         plt.show()
         
@@ -10097,7 +10097,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             Dictionary containing plot objects and metadata
         """
         
-        print(f"\n🎨 PLOTTING ADAPTIVE STACKED ISOSURFACES")
+        print(f"\nPLOTTING ADAPTIVE STACKED ISOSURFACES")
         print(f"{'='*60}")
         print(f"Visualization mode: {visualization_mode}")
         print(f"Surface style: {surface_style}")
@@ -10124,7 +10124,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -10186,7 +10186,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             self._save_isosurface_plots(plot_results, filename_prefix, export_format)
         
         # Print summary
-        print(f"\n📊 Isosurface Plotting Summary:")
+        print(f"\nIsosurface Plotting Summary:")
         print(f"  Ion types: {len(ion_types)}")
         total_levels = sum(len(data['isosurfaces']) for data in isosurface_results['ion_isosurfaces'].values())
         print(f"  Total energy levels: {total_levels}")
@@ -10289,7 +10289,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             # Set viewing angle
             ax.view_init(elev=view_angle[0], azim=view_angle[1])
-            # CRITICAL FIX: Set the axes to start from bottom-left
+            # Set the axes to start from bottom-left
             ax.invert_xaxis()
             ax.invert_yaxis()
 
@@ -10403,7 +10403,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             import plotly.graph_objects as go
             from plotly.subplots import make_subplots
         except ImportError:
-            print("⚠ Plotly not available. Skipping interactive plots.")
+            print("Warning: Plotly not available. Skipping interactive plots.")
             return {}
         
         figures = {}
@@ -10495,7 +10495,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     def _save_isosurface_plots(self, plot_results, filename_prefix, export_format):
         """Save all generated plots"""
         
-        print(f"\n💾 Saving isosurface plots...")
+        print(f"\nSaving isosurface plots...")
         
         saved_files = []
         
@@ -10507,7 +10507,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         filename = f'{filename_prefix}_{plot_type}_{name}.{export_format}'
                         fig.savefig(filename, dpi=300, bbox_inches='tight')
                         saved_files.append(filename)
-                        print(f"  ✓ Saved: {filename}")
+                        print(f"  Saved: {filename}")
         
         # Save interactive figures (plotly)
         if 'interactive_figures' in plot_results:
@@ -10516,7 +10516,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     filename = f'{filename_prefix}_interactive_{name}.html'
                     fig.write_html(filename)
                     saved_files.append(filename)
-                    print(f"  ✓ Saved interactive: {filename}")
+                    print(f"  Saved interactive: {filename}")
         
         print(f"  Total files saved: {len(saved_files)}")
         
@@ -10711,7 +10711,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         from scipy.ndimage import gaussian_filter, median_filter
         from scipy.interpolate import interp2d
         
-        print(f"\n🏔️ PLOTTING PMF HEIGHT SURFACES")
+        print(f"\nPLOTTING PMF HEIGHT SURFACES")
         print(f"{'='*60}")
         print(f"Visualization mode: {visualization_mode}")
         print(f"Surface style: {surface_style}")
@@ -10743,7 +10743,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -10802,7 +10802,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             total_cells = pmf_grid.size
             missing_percentage = (missing_count / total_cells) * 100
             
-            print(f"      🔧 Filling {missing_count}/{total_cells} missing cells ({missing_percentage:.1f}%)")
+            print(f"      Filling {missing_count}/{total_cells} missing cells ({missing_percentage:.1f}%)")
             
             # Get grid dimensions
             ny, nx = pmf_grid.shape
@@ -10880,7 +10880,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 filled_count += 1
             
             fill_percentage = (filled_count / missing_count) * 100 if missing_count > 0 else 0
-            print(f"         ✓ Filled {filled_count}/{missing_count} cells ({fill_percentage:.1f}%)")
+            print(f"         Filled {filled_count}/{missing_count} cells ({fill_percentage:.1f}%)")
             
             return filled_grid
         
@@ -10917,34 +10917,34 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     X_new, Y_new = np.meshgrid(x_new, y_new)
                     X, Y, Z = X_new, Y_new, Z_upsampled
                     
-                    print(f"      🔍 Upsampled grid from {nx}x{ny} to {new_nx}x{new_ny}")
+                    print(f"      Upsampled grid from {nx}x{ny} to {new_nx}x{new_ny}")
                 except Exception as e:
-                    print(f"      ⚠️ Upsampling failed: {e}, using original grid")
+                    print(f"      Warning: Upsampling failed: {e}, using original grid")
             
             # Apply smoothing
             try:
                 if method == 'gaussian':
                     Z_smoothed = gaussian_filter(Z, sigma=sigma)
-                    print(f"      🎯 Applied Gaussian smoothing (σ={sigma})")
+                    print(f"      Applied Gaussian smoothing (σ={sigma})")
                     
                 elif method == 'median':
                     kernel_size = max(3, int(sigma * 2) + 1)
                     if kernel_size % 2 == 0:
                         kernel_size += 1
                     Z_smoothed = median_filter(Z, size=kernel_size)
-                    print(f"      🎯 Applied median filtering (kernel={kernel_size})")
+                    print(f"      Applied median filtering (kernel={kernel_size})")
                     
                 elif method == 'bilateral':
                     # Simple bilateral-like filtering using Gaussian on both spatial and intensity
                     Z_smoothed = gaussian_filter(Z, sigma=sigma)
-                    print(f"      🎯 Applied bilateral-style smoothing (σ={sigma})")
+                    print(f"      Applied bilateral-style smoothing (σ={sigma})")
                     
                 else:
                     Z_smoothed = gaussian_filter(Z, sigma=sigma)
-                    print(f"      🎯 Applied default Gaussian smoothing (σ={sigma})")
+                    print(f"      Applied default Gaussian smoothing (σ={sigma})")
                     
             except Exception as e:
-                print(f"      ⚠️ Smoothing failed: {e}, using original data")
+                print(f"      Warning: Smoothing failed: {e}, using original data")
                 Z_smoothed = Z
             
             return {'X': X, 'Y': Y, 'Z': Z_smoothed}
@@ -10980,7 +10980,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Plot each ion type
         for idx, ion_type in enumerate(ion_types):
-            print(f"\n🔹 Plotting {ion_type}:")
+            print(f"\nPlotting {ion_type}:")
             
             # Create 3D subplot
             ax = fig.add_subplot(nrows, ncols, idx + 1, projection='3d')
@@ -11066,23 +11066,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # DEBUG: Check initial shapes
                 z_label = f"{surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                print(f"    📐 {z_label} Initial shapes: X {X.shape}, Y {Y.shape}, Z_original {Z_original.shape}")
+                print(f"    {z_label} Initial shapes: X {X.shape}, Y {Y.shape}, Z_original {Z_original.shape}")
                 
                 # Apply spatial interpolation to fill missing data
                 if fill_missing_data:
                     z_label = f"{surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                    print(f"    🔧 Processing surface {z_label} for spatial interpolation")
+                    print(f"    Processing surface {z_label} for spatial interpolation")
                     
                     # Use stored original PMF grid (not recovered from height)
                     base_z = surface_info['base_z']
                     z_scale = height_surface_results.get('z_scale_factor', 1.0)
                     original_pmf_grid = surface_info['pmf_grid']
                     
-                    print(f"      📐 Original PMF shape: {original_pmf_grid.shape}, Z_original shape: {Z_original.shape}")
+                    print(f"      Original PMF shape: {original_pmf_grid.shape}, Z_original shape: {Z_original.shape}")
                     
-                    # CRITICAL FIX: If PMF and Z have different resolutions, interpolate PMF to match
+                    # If PMF and Z have different resolutions, interpolate PMF to match
                     if original_pmf_grid.shape != Z_original.shape:
-                        print(f"      🔄 Interpolating PMF from {original_pmf_grid.shape} to {Z_original.shape}")
+                        print(f"      Interpolating PMF from {original_pmf_grid.shape} to {Z_original.shape}")
                         from scipy.interpolate import RegularGridInterpolator
                         
                         # Create coordinate arrays for original PMF grid
@@ -11103,12 +11103,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         # Interpolate PMF to match surface resolution
                         coords = np.column_stack([Y_new.ravel(), X_new.ravel()])
                         original_pmf_grid = interpolator(coords).reshape(Z_original.shape)
-                        print(f"      ✓ PMF interpolated to shape: {original_pmf_grid.shape}")
+                        print(f"      PMF interpolated to shape: {original_pmf_grid.shape}")
                     
                     # Fill missing PMF data using (now resolution-matched) PMF
                     filled_pmf_grid = _fill_missing_pmf_data(original_pmf_grid)
                     
-                    print(f"      📐 Filled PMF shape: {filled_pmf_grid.shape}")
+                    print(f"      Filled PMF shape: {filled_pmf_grid.shape}")
                     
                     # Center the filled PMF (to match how height surface was created)
                     filled_pmf_mean = np.nanmean(filled_pmf_grid)
@@ -11117,7 +11117,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Recreate height surface from filled centered PMF data
                     Z = base_z + filled_pmf_centered * z_scale
                     
-                    print(f"      📐 Reconstructed Z shape: {Z.shape}")
+                    print(f"      Reconstructed Z shape: {Z.shape}")
                     
                     # Store filled original PMF for coloring (CRITICAL: use original, not centered)
                     pmf_for_coloring = filled_pmf_grid
@@ -11126,9 +11126,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Use original PMF for coloring when no filling is done
                     original_pmf_grid = surface_info['pmf_grid']
                     
-                    # CRITICAL FIX: Interpolate PMF to match surface resolution if needed
+                    # Interpolate PMF to match surface resolution if needed
                     if original_pmf_grid.shape != Z_original.shape:
-                        print(f"      🔄 Interpolating PMF from {original_pmf_grid.shape} to {Z_original.shape}")
+                        print(f"      Interpolating PMF from {original_pmf_grid.shape} to {Z_original.shape}")
                         from scipy.interpolate import RegularGridInterpolator
                         
                         y_orig = np.arange(original_pmf_grid.shape[0])
@@ -11145,17 +11145,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         
                         coords = np.column_stack([Y_new.ravel(), X_new.ravel()])
                         pmf_for_coloring = interpolator(coords).reshape(Z_original.shape)
-                        print(f"      ✓ PMF interpolated to shape: {pmf_for_coloring.shape}")
+                        print(f"      PMF interpolated to shape: {pmf_for_coloring.shape}")
                     else:
                         pmf_for_coloring = original_pmf_grid
                     
-                    print(f"      📐 No filling: Z shape {Z.shape}, PMF shape {pmf_for_coloring.shape}")
+                    print(f"      No filling: Z shape {Z.shape}, PMF shape {pmf_for_coloring.shape}")
                 
                 # Apply surface smoothing AFTER spatial interpolation for complete coverage
                 if surface_smoothing:
                     z_label = f"{surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                    print(f"    🎨 Applying surface smoothing to complete {z_label} surface")
-                    print(f"      📐 Before smoothing: X {X.shape}, Y {Y.shape}, Z {Z.shape}, PMF {pmf_for_coloring.shape}")
+                    print(f"    Applying surface smoothing to complete {z_label} surface")
+                    print(f"      Before smoothing: X {X.shape}, Y {Y.shape}, Z {Z.shape}, PMF {pmf_for_coloring.shape}")
                     
                     # If upsampling is requested, we need to upsample BOTH Z and PMF before smoothing
                     if grid_upsampling_factor > 1:
@@ -11184,15 +11184,15 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             Z = Z_upsampled
                             pmf_for_coloring = pmf_upsampled
                             
-                            print(f"      🔍 Upsampled both Z and PMF from {nx}x{ny} to {new_nx}x{new_ny}")
+                            print(f"      Upsampled both Z and PMF from {nx}x{ny} to {new_nx}x{new_ny}")
                         except Exception as e:
-                            print(f"      ⚠️ Upsampling failed: {e}, using original grids")
+                            print(f"      Warning: Upsampling failed: {e}, using original grids")
                     
                     # Now apply smoothing to both (they have same dimensions now)
                     Z = gaussian_filter(Z, sigma=surface_smoothing_sigma)
                     pmf_for_coloring = gaussian_filter(pmf_for_coloring, sigma=surface_smoothing_sigma)
-                    print(f"      🎯 Applied Gaussian smoothing to both Z and PMF (σ={surface_smoothing_sigma})")
-                    print(f"      📐 After smoothing: X {X.shape}, Y {Y.shape}, Z {Z.shape}, PMF {pmf_for_coloring.shape}")
+                    print(f"      Applied Gaussian smoothing to both Z and PMF (σ={surface_smoothing_sigma})")
+                    print(f"      After smoothing: X {X.shape}, Y {Y.shape}, Z {Z.shape}, PMF {pmf_for_coloring.shape}")
                 
                 # Handle color scheme - COPY THE WORKING PATTERN FROM plot_pmf_3d_spatial_distribution_vs_z()
                 if color_scheme == 'coordination_gradient':
@@ -11221,11 +11221,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         # Use coordination-appropriate colormap (viridis good for continuous coordination values)
                         facecolors = plt.cm.get_cmap(surface_cmap)(coord_normalized)
                         color = None
-                        print(f"      ✓ Applied coordination gradient coloring (range: {coord_min:.3f} to {coord_max:.3f})")
+                        print(f"      Applied coordination gradient coloring (range: {coord_min:.3f} to {coord_max:.3f})")
                     else:
                         facecolors = None
                         color = ion_color
-                        print(f"      ⚠️ Coordination range too small, using solid color")
+                        print(f"      Warning: Coordination range too small, using solid color")
                         
                 elif color_scheme == 'pmf_gradient':
                     # Use the PMF data prepared above (already set during fill_missing_data or as fallback)
@@ -11241,22 +11241,22 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                         pmf_normalized = norm(pmf_for_coloring)
                         
-                        # CRITICAL: Verify dimensions match before creating facecolors
+                        # Verify dimensions match before creating facecolors
                         if pmf_for_coloring.shape != Z.shape:
-                            print(f"      ⚠️ Shape mismatch: PMF {pmf_for_coloring.shape} vs Z {Z.shape}")
-                            print(f"      ⚠️ X shape: {X.shape}, Y shape: {Y.shape}")
+                            print(f"      Warning: Shape mismatch: PMF {pmf_for_coloring.shape} vs Z {Z.shape}")
+                            print(f"      Warning: X shape: {X.shape}, Y shape: {Y.shape}")
                             # Fallback to solid color
                             facecolors = None
                             color = ion_color
                         else:
-                            # CRITICAL: Use the EXACT same facecolors pattern as the working method
+                            # Use the EXACT same facecolors pattern as the working method
                             facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
                             color = None
-                            print(f"      ✓ Applied PMF gradient coloring (range: {surf_colorbar_vmin:.3f} to {surf_colorbar_vmax:.3f})")
+                            print(f"      Applied PMF gradient coloring (range: {surf_colorbar_vmin:.3f} to {surf_colorbar_vmax:.3f})")
                     else:
                         facecolors = None
                         color = ion_color
-                        print(f"      ⚠️ PMF range too small, using solid color")
+                        print(f"      Warning: PMF range too small, using solid color")
                         
                 elif color_scheme == 'height_gradient':
                     # Color based on height values
@@ -11266,7 +11266,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         height_normalized = norm(Z)
                         facecolors = plt.cm.get_cmap(surface_cmap)(height_normalized)
                         color = None
-                        print(f"      ✓ Applied height gradient coloring")
+                        print(f"      Applied height gradient coloring")
                     else:
                         facecolors = None
                         color = ion_color
@@ -11275,7 +11275,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Use solid color from results
                     facecolors = None
                     color = ion_color
-                    print(f"      ✓ Applied solid color: {color}")
+                    print(f"      Applied solid color: {color}")
                     
                 else:
                     # Default to solid color
@@ -11283,9 +11283,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     color = ion_color
                 
                 # FINAL DEBUG: Check shapes right before plotting
-                print(f"      📐 FINAL before plot_surface: X {X.shape}, Y {Y.shape}, Z {Z.shape}")
+                print(f"      FINAL before plot_surface: X {X.shape}, Y {Y.shape}, Z {Z.shape}")
                 if facecolors is not None:
-                    print(f"      📐 facecolors shape: {facecolors.shape}")
+                    print(f"      facecolors shape: {facecolors.shape}")
                 
                 # Create the surface plot - USE EXACT PATTERN FROM WORKING METHOD
                 if surface_style == 'smooth':
@@ -11298,7 +11298,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                              antialiased=surface_antialiased,
                                              label=f'z = {surf_z:.1f} Å' if isinstance(surf_z, (int, float)) else str(surf_z))
                         z_label = f"z = {surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                        print(f"      ✓ Applied facecolors (PMF-based) to surface at {z_label}")
+                        print(f"      Applied facecolors (PMF-based) to surface at {z_label}")
                     else:
                         # Use solid color (fallback when facecolors fails)
                         surf = ax.plot_surface(X, Y, Z,
@@ -11308,7 +11308,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                              antialiased=surface_antialiased,
                                              label=f'z = {surf_z:.1f} Å' if isinstance(surf_z, (int, float)) else str(surf_z))
                         z_label = f"z = {surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                        print(f"      ✓ Applied solid color to surface at {z_label}")
+                        print(f"      Applied solid color to surface at {z_label}")
                 
                 elif surface_style == 'wireframe':
                     surf = ax.plot_wireframe(X, Y, Z,
@@ -11327,7 +11327,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ion_plot_surfaces.append(surf)
                 
                 z_label = f"z = {surf_z:.1f} Å" if isinstance(surf_z, (int, float)) else str(surf_z)
-                print(f"    ✓ {z_label}: height range = {np.nanmin(Z):.2f} to {np.nanmax(Z):.2f} Å")
+                print(f"    {z_label}: height range = {np.nanmin(Z):.2f} to {np.nanmax(Z):.2f} Å")
             
             # Add reference planes if requested
             if show_reference_planes:
@@ -11355,11 +11355,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         clay_y = clay_data['y'] - y_centers.min()
                         clay_z = clay_data['z']
                         ax.scatter(clay_x, clay_y, clay_z, c='brown', alpha=0.3, s=20, label='Clay atoms')
-                        print(f"      ✓ Added clay overlay with {len(clay_x)} atoms")
+                        print(f"      Added clay overlay with {len(clay_x)} atoms")
                     else:
-                        print(f"      ⚠️ Clay overlay requested but clay position data format not recognized")
+                        print(f"      Warning: Clay overlay requested but clay position data format not recognized")
                 else:
-                    print(f"      ⚠️ Clay overlay requested but no clay position data available")
+                    print(f"      Warning: Clay overlay requested but no clay position data available")
             
             # Store surface objects
             plot_results['surfaces'][ion_type] = ion_plot_surfaces
@@ -11458,11 +11458,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if legend_elements:
                     ax.legend(handles=legend_elements, loc='upper right', fontsize=legend_fontsize, 
                              framealpha=0.8, fancybox=True, shadow=True)
-                    print(f"      ✓ Added legend with {len(legend_elements)} surface entries")
+                    print(f"      Added legend with {len(legend_elements)} surface entries")
         
         # Individual colorbars are now added per ion subplot above
         
-        # CRITICAL FIX: Apply generous padding to prevent cropping (copy from working method)
+        # Apply generous padding to prevent cropping (copy from working method)
         plt.tight_layout(pad=3.0)  # Increased padding
         
         # Handle individual and combined figure display and saving
@@ -11474,11 +11474,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             # Save/show individual figures if requested
             if save_individual_figures or show_individual_figures:
-                print(f"\n🎯 Processing individual figures for {len(ion_types)} ions...")
+                print(f"\nProcessing individual figures for {len(ion_types)} ions...")
                 
                 individual_results = []
                 for idx, ion_type in enumerate(ion_types):
-                    print(f"    🔄 Creating individual figure for {ion_type}...")
+                    print(f"    Creating individual figure for {ion_type}...")
                     
                     # Create individual figure for this ion
                     individual_fig = plt.figure(figsize=individual_figsize)
@@ -11519,7 +11519,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             z_scale = height_surface_results.get('z_scale_factor', 1.0)
                             original_pmf_grid = surface_info['pmf_grid']
                             
-                            # CRITICAL FIX: If PMF and Z have different resolutions, interpolate PMF to match
+                            # If PMF and Z have different resolutions, interpolate PMF to match
                             if original_pmf_grid.shape != Z_original.shape:
                                 from scipy.interpolate import RegularGridInterpolator
                                 y_orig = np.arange(original_pmf_grid.shape[0])
@@ -11551,7 +11551,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             # Use original PMF for coloring when no filling is done
                             original_pmf_grid = surface_info['pmf_grid']
                             
-                            # CRITICAL FIX: Interpolate PMF to match surface resolution if needed
+                            # Interpolate PMF to match surface resolution if needed
                             if original_pmf_grid.shape != Z_original.shape:
                                 from scipy.interpolate import RegularGridInterpolator
                                 y_orig = np.arange(original_pmf_grid.shape[0])
@@ -11638,7 +11638,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                                 pmf_normalized = norm(pmf_for_coloring)
                                 
-                                # CRITICAL: Use the EXACT same facecolors pattern as the working method
+                                # Use the EXACT same facecolors pattern as the working method
                                 facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
                                 color = None
                             else:
@@ -11700,7 +11700,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             surf = individual_ax.contour3D(X, Y, Z, levels=levels,
                                                   cmap=surface_cmap, alpha=ion_alpha)
                     
-                    # FIXED FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
+                    # FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
                     # Use the same pattern as plot_pmf_3d_spatial_distribution_vs_z() method
                     
                     # Set individual axis properties with INDIVIDUAL FIGURE font sizes
@@ -11775,13 +11775,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         
                         cbar = individual_fig.colorbar(sm, ax=individual_ax, shrink=0.6, aspect=20)
                         cbar.set_label(colorbar_label_text, fontsize=label_fontsize)
-                        # CRITICAL FIX: Set colorbar tick font size (copy from working method)
+                        # Set colorbar tick font size (copy from working method)
                         cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                     
                     # INDIVIDUAL FIGURE TICK FONT SIZE (copy from working method)
                     individual_ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
                     
-                    # CRITICAL FIX: Use generous padding (copy from working method pattern)
+                    # Use generous padding (copy from working method pattern)
                     plt.tight_layout(pad=3.0)  # Increased padding to prevent label cropping
                     
                     # Save individual figure if requested
@@ -11791,7 +11791,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                              facecolor='white', pad_inches=0.3)  # Increased padding
                         figures_saved.append(individual_filename)
-                        print(f"    💾 Saved individual: {individual_filename}")
+                        print(f"    Saved individual: {individual_filename}")
                     
                     # Store individual figure info
                     individual_results.append({
@@ -11805,9 +11805,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if show_individual_figures:
                         # Individual figure will remain open for viewing
                         figures_displayed.append(f"{ion_type}_individual")
-                        print(f"    🖼️ Displayed individual: {ion_type}")
+                        print(f"    Displayed individual: {ion_type}")
                     else:
-                        # CRITICAL FIX: Close individual figures if not showing them (copy from working method)
+                        # Close individual figures if not showing them (copy from working method)
                         plt.close(individual_fig)
                 
                 plot_results['individual_figures'] = individual_results
@@ -11817,23 +11817,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 combined_filename = f"{filename_prefix}_{visualization_mode}_combined.png"
                 fig.savefig(combined_filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                 figures_saved.append(combined_filename)
-                print(f"\n💾 Saved combined: {combined_filename}")
+                print(f"\nSaved combined: {combined_filename}")
             
             if show_combined_figure:
                 fig.show()
                 figures_displayed.append("combined")
-                print(f"\n🖼️ Displayed combined figure")
+                print(f"\nDisplayed combined figure")
         
         else:
             # Single ion: handle individual figures AND standard behavior
             
             # Save/show individual figures if requested (SAME LOGIC AS MULTI-ION)
             if save_individual_figures or show_individual_figures:
-                print(f"\n🎯 Processing individual figures for single ion...")
+                print(f"\nProcessing individual figures for single ion...")
                 
                 individual_results = []
                 for idx, ion_type in enumerate(ion_types):
-                    print(f"    🔄 Creating individual figure for {ion_type}...")
+                    print(f"    Creating individual figure for {ion_type}...")
                     
                     # Create individual figure for this ion
                     individual_fig = plt.figure(figsize=individual_figsize)
@@ -11848,7 +11848,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     ion_color = ion_data['color']
                     ion_alpha = ion_data['alpha']
                     
-                    # CRITICAL FIX: Calculate colorbar range for single ion (same as main loop)
+                    # Calculate colorbar range for single ion (same as main loop)
                     if colorbar_scaling == 'unified':
                         # Use unified range for all ions and surfaces
                         ion_colorbar_vmin = colorbar_vmin if colorbar_vmin is not None else unified_pmf_min
@@ -11900,7 +11900,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             z_scale = height_surface_results.get('z_scale_factor', 1.0)
                             original_pmf_grid = surface_info['pmf_grid']
                             
-                            # CRITICAL FIX: If PMF and Z have different resolutions, interpolate PMF to match
+                            # If PMF and Z have different resolutions, interpolate PMF to match
                             if original_pmf_grid.shape != Z_original.shape:
                                 from scipy.interpolate import RegularGridInterpolator
                                 y_orig = np.arange(original_pmf_grid.shape[0])
@@ -11932,7 +11932,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             # Use original PMF for coloring when no filling is done
                             original_pmf_grid = surface_info['pmf_grid']
                             
-                            # CRITICAL FIX: Interpolate PMF to match surface resolution if needed
+                            # Interpolate PMF to match surface resolution if needed
                             if original_pmf_grid.shape != Z_original.shape:
                                 from scipy.interpolate import RegularGridInterpolator
                                 y_orig = np.arange(original_pmf_grid.shape[0])
@@ -12019,7 +12019,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 norm = Normalize(vmin=surf_colorbar_vmin, vmax=surf_colorbar_vmax)
                                 pmf_normalized = norm(pmf_for_coloring)
                                 
-                                # CRITICAL: Use the EXACT same facecolors pattern as the working method
+                                # Use the EXACT same facecolors pattern as the working method
                                 facecolors = plt.cm.get_cmap(surface_cmap)(pmf_normalized)
                                 color = None
                             else:
@@ -12081,7 +12081,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             surf = individual_ax.contour3D(X, Y, Z, levels=levels,
                                                   cmap=surface_cmap, alpha=ion_alpha)
                     
-                    # FIXED FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
+                    # FONT SIZES FOR INDIVIDUAL FIGURES (copying working pattern)
                     # Use the same pattern as plot_pmf_3d_spatial_distribution_vs_z() method
                     
                     # Set individual axis properties with INDIVIDUAL FIGURE font sizes
@@ -12156,13 +12156,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         
                         cbar = individual_fig.colorbar(sm, ax=individual_ax, shrink=0.6, aspect=20)
                         cbar.set_label(colorbar_label_text, fontsize=label_fontsize)
-                        # CRITICAL FIX: Set colorbar tick font size (copy from working method)
+                        # Set colorbar tick font size (copy from working method)
                         cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                     
                     # INDIVIDUAL FIGURE TICK FONT SIZE (copy from working method)
                     individual_ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
                     
-                    # CRITICAL FIX: Use generous padding (copy from working method pattern)
+                    # Use generous padding (copy from working method pattern)
                     plt.tight_layout(pad=3.0)  # Increased padding to prevent label cropping
                     
                     # Save individual figure if requested
@@ -12172,7 +12172,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                              facecolor='white', pad_inches=0.3)  # Increased padding
                         figures_saved.append(individual_filename)
-                        print(f"    💾 Saved individual: {individual_filename}")
+                        print(f"    Saved individual: {individual_filename}")
                     
                     # Store individual figure info
                     individual_results.append({
@@ -12186,9 +12186,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if show_individual_figures:
                         # Individual figure will remain open for viewing
                         figures_displayed.append(f"{ion_type}_individual")
-                        print(f"    🖼️ Displayed individual: {ion_type}")
+                        print(f"    Displayed individual: {ion_type}")
                     else:
-                        # CRITICAL FIX: Close individual figures if not showing them (copy from working method)
+                        # Close individual figures if not showing them (copy from working method)
                         plt.close(individual_fig)
                 
                 plot_results['individual_figures'] = individual_results
@@ -12200,7 +12200,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 filename = f"{filename_prefix}_{visualization_mode}.png"
                 fig.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                 figures_saved.append(filename)
-                print(f"\n💾 Saved plot: {filename} (dpi={dpi})")
+                print(f"\nSaved plot: {filename} (dpi={dpi})")
             
             # Show figure (avoid duplicate display)
             if not (save_individual_figures or show_individual_figures):
@@ -12212,7 +12212,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         plot_results['figures_displayed'] = figures_displayed
         
         # Print summary
-        print(f"\n📊 PMF Height Surface Plotting Summary:")
+        print(f"\nPMF Height Surface Plotting Summary:")
         print(f"  Ion types: {len(ion_types)}")
         total_surfaces = sum(len(surfaces) for surfaces in plot_results['surfaces'].values())
         print(f"  Total surfaces plotted: {total_surfaces}")
@@ -12222,17 +12222,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
         print(f"  Colorbar scaling: {colorbar_scaling}")
         
         if colorbar_scaling == 'individual':
-            print(f"  💡 Individual scaling: Each surface uses its own PMF range for optimal contrast")
+            print(f"  Individual scaling: Each surface uses its own PMF range for optimal contrast")
         elif colorbar_scaling == 'global':
-            print(f"  💡 Global scaling: All surfaces per ion use the same PMF range")
+            print(f"  Global scaling: All surfaces per ion use the same PMF range")
         elif colorbar_scaling == 'unified':
-            print(f"  💡 Unified scaling: All ions and surfaces use the same global PMF range")
+            print(f"  Unified scaling: All ions and surfaces use the same global PMF range")
         
         # Report saved figures
         if figures_saved:
             print(f"  Plots saved: {len(figures_saved)} files")
             for saved_file in figures_saved:
-                print(f"    📁 {saved_file}")
+                print(f"    {saved_file}")
         
         if figures_displayed:
             print(f"  Plots displayed: {len(figures_displayed)} figures")
@@ -12385,32 +12385,32 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     from scipy.interpolate import interp2d
     #     from scipy.signal import savgol_filter
         
-    #     print(f"\n🎨 3D PMF PLOTTING FROM DEBUG CUBE ANALYSIS")
+    #     print(f"\n3D PMF PLOTTING FROM DEBUG CUBE ANALYSIS")
     #     print(f"{'='*50}")
         
     #     # Validate debug results
     #     if debug_results is None:
-    #         print("❌ No debug results provided. Please run debug_cube_counting_with_ion_density_and_pmf() first.")
+    #         print("No debug results provided. Please run debug_cube_counting_with_ion_density_and_pmf() first.")
     #         return None
         
     #     # Check if we have the required data structure
     #     if 'slab_results' not in debug_results:
-    #         print("❌ Missing 'slab_results' in debug_results. Invalid data structure.")
+    #         print("Missing 'slab_results' in debug_results. Invalid data structure.")
     #         return None
         
     #     slab_results = debug_results['slab_results']
     #     if not slab_results:
-    #         print("❌ No slab results found in debug data.")
+    #         print("No slab results found in debug data.")
     #         return None
         
-    #     print(f"✓ Found debug results with {len(slab_results)} z-slabs")
+    #     print(f"Found debug results with {len(slab_results)} z-slabs")
         
     #     # Get coordinate arrays from debug results
     #     x_centers = debug_results.get('x_centers')
     #     y_centers = debug_results.get('y_centers')
         
     #     if x_centers is None or y_centers is None:
-    #         print("❌ Missing coordinate data in debug results")
+    #         print("Missing coordinate data in debug results")
     #         return None
         
     #     # Get available ion types from debug results
@@ -12426,7 +12426,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_values = sorted(set(z_values))
         
     #     if not available_ions:
-    #         print("❌ No ion types found in debug results")
+    #         print("No ion types found in debug results")
     #         return None
         
     #     if ion_types is None:
@@ -12437,12 +12437,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Validate requested ion types
     #     for ion_type in ion_types:
     #         if ion_type not in available_ions:
-    #             print(f"⚠️ Ion type '{ion_type}' not found. Available: {available_ions}")
+    #             print(f"Warning: Ion type '{ion_type}' not found. Available: {available_ions}")
         
     #     ion_types = [ion for ion in ion_types if ion in available_ions]
         
     #     if not ion_types:
-    #         print("❌ No valid ion types to plot")
+    #         print("No valid ion types to plot")
     #         return None
         
     #     print(f"Plotting ion types: {ion_types}")
@@ -12453,7 +12453,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 NEW: Print smoothing settings
     #     if surface_smoothing:
-    #         print(f"🎯 Surface smoothing: {smoothing_method} method")
+    #         print(f"Surface smoothing: {smoothing_method} method")
     #         if smoothing_method == 'gaussian':
     #             print(f"   Gaussian sigma: {surface_smoothing_sigma}")
     #         elif smoothing_method == 'median':
@@ -12471,7 +12471,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 NEW: Print NaN handling settings
     #     if handling_nan != 'default':
-    #         print(f"🎯 NaN handling: {handling_nan} mode")
+    #         print(f"NaN handling: {handling_nan} mode")
     #         if handling_nan == 'mask':
     #             print(f"   NaN mask color: {nan_color} (α={nan_alpha})")
     #         elif handling_nan == 'hatched':
@@ -12554,14 +12554,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         nan_mask = np.isnan(pmf_surface_processed)
             
     #         if not np.any(nan_mask):
-    #             print(f"      ✓ No NaN values found, no special handling needed")
+    #             print(f"      No NaN values found, no special handling needed")
     #             return pmf_surface_processed
             
     #         nan_count = np.sum(nan_mask)
     #         total_points = pmf_surface_processed.size
     #         nan_percentage = (nan_count / total_points) * 100
             
-    #         print(f"      🎯 Applying {method} NaN handling")
+    #         print(f"      Applying {method} NaN handling")
     #         print(f"         Found {nan_count}/{total_points} NaN values ({nan_percentage:.1f}%)")
             
     #         # Create copy for modification
@@ -12569,7 +12569,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         if method == 'transparent':
     #             # NaN regions remain NaN (matplotlib will not render them)
-    #             print(f"         ✓ NaN regions will be fully transparent")
+    #             print(f"         NaN regions will be fully transparent")
                 
     #         elif method == 'mask':
     #             # Replace NaN with a specific value for distinct coloring
@@ -12580,14 +12580,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 data_range = np.max(finite_vals) - np.min(finite_vals)
     #                 mask_value = np.min(finite_vals) - data_range * 0.5
     #                 processed_surface[nan_mask] = mask_value
-    #                 print(f"         ✓ NaN regions marked with value {mask_value:.3f} for distinct coloring")
+    #                 print(f"         NaN regions marked with value {mask_value:.3f} for distinct coloring")
     #             else:
-    #                 print(f"         ⚠️ All values are NaN, cannot apply mask mode")
+    #                 print(f"         Warning: All values are NaN, cannot apply mask mode")
                     
     #         elif method == 'hatched':
     #             # For hatched patterns, we'll handle this in the plotting section
     #             # by creating additional overlays
-    #             print(f"         ✓ NaN regions will be filled with hatch pattern {hatch_pattern}")
+    #             print(f"         NaN regions will be filled with hatch pattern {hatch_pattern}")
             
     #         return processed_surface
         
@@ -12598,7 +12598,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if not surface_smoothing:
     #             return pmf_surface.copy()
             
-    #         print(f"      🎯 Applying {method} smoothing...")
+    #         print(f"      Applying {method} smoothing...")
             
     #         # Start with original surface
     #         smoothed_surface = pmf_surface.copy()
@@ -12606,7 +12606,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Handle NaN values
     #         nan_mask = np.isnan(smoothed_surface)
     #         if np.all(nan_mask):
-    #             print(f"         ⚠️ All values are NaN, skipping smoothing")
+    #             print(f"         Warning: All values are NaN, skipping smoothing")
     #             return smoothed_surface
             
     #         # Adaptive smoothing based on data quality
@@ -12622,11 +12622,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     # More aggressive smoothing for sparse data
     #                     adaptive_sigma = surface_smoothing_sigma * 2.0
     #                     adaptive_window = min(savgol_window_length + 2, smoothed_surface.shape[0]//2)
-    #                     print(f"         📈 Low data quality detected ({finite_count} points), using stronger smoothing")
+    #                     print(f"         Low data quality detected ({finite_count} points), using stronger smoothing")
     #                 else:
     #                     adaptive_sigma = surface_smoothing_sigma
     #                     adaptive_window = savgol_window_length
-    #                     print(f"         📊 Good data quality ({finite_count} points), using standard smoothing")
+    #                     print(f"         Good data quality ({finite_count} points), using standard smoothing")
     #             else:
     #                 adaptive_sigma = surface_smoothing_sigma
     #                 adaptive_window = savgol_window_length
@@ -12658,7 +12658,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         # Restore NaN values where original data was missing
     #                         smoothed_surface[nan_mask] = np.nan
     #                     except Exception as e:
-    #                         print(f"         ⚠️ Gaussian smoothing failed: {e}, using original data")
+    #                         print(f"         Warning: Gaussian smoothing failed: {e}, using original data")
     #                         smoothed_surface = pmf_surface.copy()
     #             else:
     #                 smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
@@ -12690,7 +12690,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                                     sigma_spatial=bilateral_sigma_spatial,
     #                                                     sigma_color=bilateral_sigma_intensity)
     #             except ImportError:
-    #                 print(f"         ⚠️ skimage not available, falling back to Gaussian smoothing")
+    #                 print(f"         Warning: skimage not available, falling back to Gaussian smoothing")
     #                 smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
             
     #         elif method == 'savgol':
@@ -12726,18 +12726,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     # Restore NaN values
     #                     smoothed_surface[nan_mask] = np.nan
     #                 else:
-    #                     print(f"         ⚠️ Window size too small for Savitzky-Golay, using Gaussian")
+    #                     print(f"         Warning: Window size too small for Savitzky-Golay, using Gaussian")
     #                     smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
                 
     #             except Exception as e:
-    #                 print(f"         ⚠️ Savitzky-Golay smoothing failed: {e}, using Gaussian")
+    #                 print(f"         Warning: Savitzky-Golay smoothing failed: {e}, using Gaussian")
     #                 smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
             
     #         else:
-    #             print(f"         ⚠️ Unknown smoothing method '{method}', using Gaussian")
+    #             print(f"         Warning: Unknown smoothing method '{method}', using Gaussian")
     #             smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
             
-    #         print(f"         ✅ Smoothing complete")
+    #         print(f"         Smoothing complete")
     #         return smoothed_surface
         
     #     # 🆕 NEW: Define upsampling function
@@ -12747,7 +12747,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if factor <= 1:
     #             return pmf_surface, x_display, y_display
             
-    #         print(f"      📈 Upsampling grid by factor {factor} using {interpolation_method} interpolation...")
+    #         print(f"      Upsampling grid by factor {factor} using {interpolation_method} interpolation...")
             
     #         # Create higher resolution coordinate arrays
     #         old_shape = pmf_surface.shape
@@ -12758,7 +12758,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # Handle NaN values
     #             valid_mask = ~np.isnan(pmf_surface)
     #             if not np.any(valid_mask):
-    #                 print(f"         ⚠️ No valid data for upsampling")
+    #                 print(f"         Warning: No valid data for upsampling")
     #                 return pmf_surface, x_display, y_display
                 
     #             # Use scipy's interp2d for upsampling
@@ -12776,16 +12776,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             x_display_new = np.linspace(x_display[0], x_display[-1], new_shape[1])
     #             y_display_new = np.linspace(y_display[0], y_display[-1], new_shape[0])
                 
-    #             print(f"         ✅ Upsampling complete: {old_shape} → {new_shape}")
+    #             print(f"         Upsampling complete: {old_shape} → {new_shape}")
     #             return upsampled_surface, x_display_new, y_display_new
             
     #         except Exception as e:
-    #             print(f"         ⚠️ Upsampling failed: {e}, using original grid")
+    #             print(f"         Warning: Upsampling failed: {e}, using original grid")
     #             return pmf_surface, x_display, y_display
         
     #     # Process each ion type
     #     for idx, ion_type in enumerate(ion_types):
-    #         print(f"\n📊 Plotting {ion_type}...")
+    #         print(f"\nPlotting {ion_type}...")
             
     #         # Create 3D subplot
     #         ax = fig.add_subplot(nrows, ncols, idx + 1, projection='3d')
@@ -12822,10 +12822,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         break
                 
     #             if not slab_found:
-    #                 print(f"  ⚠ No data found for {ion_type} at z={z_value:.1f} Å")
+    #                 print(f"  Warning: No data found for {ion_type} at z={z_value:.1f} Å")
             
     #         if not surfaces_to_plot:
-    #             print(f"  ⚠ No surface data found for {ion_type}")
+    #             print(f"  Warning: No surface data found for {ion_type}")
     #             continue
             
     #         print(f"  Found {len(surfaces_to_plot)} surfaces for {ion_type}")
@@ -13019,7 +13019,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         # Add clay overlay if requested
     #         if clay_overlay:
-    #             print(f"  🧱 Adding clay overlay...")
+    #             print(f"  Adding clay overlay...")
     #             self._add_clay_overlay_to_pmf_plot(ax, None, plot_type, {})
         
     #     # Adjust layout
@@ -13038,25 +13038,25 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         filename = '_'.join(filename_parts) + '.png'
     #         plt.savefig(filename, dpi=300, bbox_inches='tight')
-    #         print(f"\n💾 Plot saved as: {filename}")
+    #         print(f"\nPlot saved as: {filename}")
     #         plot_info['saved_filename'] = filename
         
     #     plt.show()
         
     #     # Enhanced summary with smoothing and NaN handling details
-    #     print(f"\n✅ 3D PMF DEBUG PLOTTING COMPLETE")
+    #     print(f"\n3D PMF DEBUG PLOTTING COMPLETE")
     #     print(f"{'='*50}")
-    #     print(f"📊 Plotted {len(ion_types)} ion types")
-    #     print(f"🎨 Plot type: {plot_type}")
-    #     print(f"📐 View angle: elev={elev}°, azim={azim}°")
-    #     print(f"🔬 Debug data: {len(slab_results)} z-slabs analyzed")
-    #     print(f"📏 Grid resolution: {debug_results.get('xy_grid_size', 'unknown')} Å")
-    #     print(f"📏 Coordinate transformation: X=[0, {x_display[-1]:.1f}], Y=[0, {y_display[-1]:.1f}]")
-    #     print(f"🎨 PMF normalization method: {normalization}")
+    #     print(f"Plotted {len(ion_types)} ion types")
+    #     print(f"Plot type: {plot_type}")
+    #     print(f"View angle: elev={elev}°, azim={azim}°")
+    #     print(f"Debug data: {len(slab_results)} z-slabs analyzed")
+    #     print(f"Grid resolution: {debug_results.get('xy_grid_size', 'unknown')} Å")
+    #     print(f"Coordinate transformation: X=[0, {x_display[-1]:.1f}], Y=[0, {y_display[-1]:.1f}]")
+    #     print(f"PMF normalization method: {normalization}")
         
     #     # 🆕 NEW: Smoothing summary
     #     if surface_smoothing:
-    #         print(f"\n🎯 Surface Smoothing Applied:")
+    #         print(f"\nSurface Smoothing Applied:")
     #         print(f"   Method: {smoothing_method}")
     #         if smoothing_method == 'gaussian':
     #             print(f"   Gaussian sigma: {surface_smoothing_sigma}")
@@ -13073,11 +13073,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if adaptive_smoothing:
     #             print(f"   Adaptive smoothing: enabled")
     #     else:
-    #         print(f"\n🎯 Surface Smoothing: DISABLED (raw pixelated surfaces)")
+    #         print(f"\nSurface Smoothing: DISABLED (raw pixelated surfaces)")
         
     #     # 🆕 NEW: NaN handling summary
     #     if handling_nan != 'default':
-    #         print(f"\n🎯 NaN Handling Applied:")
+    #         print(f"\nNaN Handling Applied:")
     #         print(f"   Method: {handling_nan}")
     #         if handling_nan == 'mask':
     #             print(f"   NaN color: {nan_color} (α={nan_alpha})")
@@ -13086,13 +13086,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         elif handling_nan == 'transparent':
     #             print(f"   NaN regions: fully transparent")
     #     else:
-    #         print(f"\n🎯 NaN Handling: DEFAULT (no special visualization)")
+    #         print(f"\nNaN Handling: DEFAULT (no special visualization)")
         
     #     if surface_threshold is not None:
-    #         print(f"🎯 Surface threshold: {surface_threshold} {units}")
+    #         print(f"Surface threshold: {surface_threshold} {units}")
         
     #     if show_uncertainty:
-    #         print(f"🎲 Uncertainty visualization: enabled (threshold={uncertainty_threshold})")
+    #         print(f"Uncertainty visualization: enabled (threshold={uncertainty_threshold})")
         
     #     return plot_info
 
@@ -13146,7 +13146,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                         label_fontsize=14,
                                         tick_fontsize=12,
                                         legend_fontsize=12,
-                                        colorbar_tick_fontsize=10,  # NEW: Colorbar tick font size
+                                        colorbar_tick_fontsize=10,  # Colorbar tick font size
                                         dpi=600,
                                         save_individual_figures=True,
                                         individual_figsize=(8, 6),
@@ -13286,32 +13286,32 @@ class ZDirectionalPlotter(PublicationExportMixin):
         from scipy.interpolate import interp2d
         from scipy.signal import savgol_filter
         
-        print(f"\n🎨 3D PMF PLOTTING FROM DEBUG CUBE ANALYSIS")
+        print(f"\n3D PMF PLOTTING FROM DEBUG CUBE ANALYSIS")
         print(f"{'='*50}")
         
         # Validate debug results
         if debug_results is None:
-            print("❌ No debug results provided. Please run debug_cube_counting_with_ion_density_and_pmf() first.")
+            print("No debug results provided. Please run debug_cube_counting_with_ion_density_and_pmf() first.")
             return None
         
         # Check if we have the required data structure
         if 'slab_results' not in debug_results:
-            print("❌ Missing 'slab_results' in debug_results. Invalid data structure.")
+            print("Missing 'slab_results' in debug_results. Invalid data structure.")
             return None
         
         slab_results = debug_results['slab_results']
         if not slab_results:
-            print("❌ No slab results found in debug data.")
+            print("No slab results found in debug data.")
             return None
         
-        print(f"✓ Found debug results with {len(slab_results)} z-slabs")
+        print(f"Found debug results with {len(slab_results)} z-slabs")
         
         # Get coordinate arrays from debug results
         x_centers = debug_results.get('x_centers')
         y_centers = debug_results.get('y_centers')
         
         if x_centers is None or y_centers is None:
-            print("❌ Missing coordinate data in debug results")
+            print("Missing coordinate data in debug results")
             return None
         
         # Get available ion types from debug results
@@ -13327,7 +13327,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_values = sorted(set(z_values))
         
         if not available_ions:
-            print("❌ No ion types found in debug results")
+            print("No ion types found in debug results")
             return None
         
         if ion_types is None:
@@ -13338,12 +13338,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Validate requested ion types
         for ion_type in ion_types:
             if ion_type not in available_ions:
-                print(f"⚠️ Ion type '{ion_type}' not found. Available: {available_ions}")
+                print(f"Warning: Ion type '{ion_type}' not found. Available: {available_ions}")
         
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
-            print("❌ No valid ion types to plot")
+            print("No valid ion types to plot")
             return None
         
         print(f"Plotting ion types: {ion_types}")
@@ -13354,7 +13354,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Print smoothing settings
         if surface_smoothing:
-            print(f"🎯 Surface smoothing: {smoothing_method} method")
+            print(f"Surface smoothing: {smoothing_method} method")
             if smoothing_method == 'gaussian':
                 print(f"   Gaussian sigma: {surface_smoothing_sigma}")
             elif smoothing_method == 'median':
@@ -13372,7 +13372,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Print NaN handling settings
         if handling_nan != 'default':
-            print(f"🎯 NaN handling: {handling_nan} mode")
+            print(f"NaN handling: {handling_nan} mode")
             if handling_nan == 'mask':
                 print(f"   NaN mask color: {nan_color} (α={nan_alpha})")
             elif handling_nan == 'hatched':
@@ -13380,7 +13380,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # 🆕 NEW: Print outlier detection settings
         if outlier_detection:
-            print(f"🎯 Outlier detection: {outlier_method} method")
+            print(f"Outlier detection: {outlier_method} method")
             print(f"   Threshold: {outlier_threshold}")
             print(f"   Correction: {outlier_correction}")
             if outlier_method == 'statistical':
@@ -13389,7 +13389,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 print(f"   Iterative refinement: enabled (decay={iterative_threshold_decay}, max_iter={iterative_max_iterations})")
         
         # Print publication settings
-        print(f"🎯 Publication settings:")
+        print(f"Publication settings:")
         print(f"   DPI: {dpi}")
         print(f"   Individual figures: {'ON' if save_individual_figures else 'OFF'}")
         print(f"   Combined figure: {'ON' if save_combined_figure else 'OFF'}")
@@ -13485,7 +13485,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             outliers = np.zeros_like(pmf_surface, dtype=bool)
             outlier_count = 0
             
-            print(f"      🎯 Applying local deviation outlier detection (threshold={threshold})")
+            print(f"      Applying local deviation outlier detection (threshold={threshold})")
             
             for i in range(1, pmf_surface.shape[0]-1):
                 for j in range(1, pmf_surface.shape[1]-1):
@@ -13531,7 +13531,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 print(f"         No finite values for statistical outlier detection")
                 return outliers
             
-            print(f"      🎯 Applying {method} statistical outlier detection (threshold={threshold})")
+            print(f"      Applying {method} statistical outlier detection (threshold={threshold})")
             
             if method == 'iqr':
                 # Interquartile range method
@@ -13560,7 +13560,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         def detect_outliers_gaussian_smooth(pmf_surface, sigma=surface_smoothing_sigma, threshold=outlier_threshold):
             """Detect outliers by comparing with Gaussian smoothed version"""
             
-            print(f"      🎯 Applying Gaussian smooth outlier detection (sigma={sigma}, threshold={threshold})")
+            print(f"      Applying Gaussian smooth outlier detection (sigma={sigma}, threshold={threshold})")
             
             # Create smoothed version
             smoothed = gaussian_filter(pmf_surface, sigma=sigma)
@@ -13592,7 +13592,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             outlier_positions = np.where(outliers)
             corrections_made = []
             
-            print(f"      🔧 Correcting {np.sum(outliers)} outliers using {method} method")
+            print(f"      Correcting {np.sum(outliers)} outliers using {method} method")
             
             for i, j in zip(outlier_positions[0], outlier_positions[1]):
                 original_val = pmf_surface[i, j]
@@ -13628,7 +13628,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             'neighbors_used': len(neighbors)
                         })
             
-            print(f"         ✅ Corrected {len(corrections_made)} outlier points")
+            print(f"         Corrected {len(corrections_made)} outlier points")
             return corrected_surface, corrections_made
         
         def apply_outlier_detection_and_correction(pmf_surface_original, surface_info):
@@ -13637,7 +13637,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if not outlier_detection:
                 return pmf_surface_original.copy(), []
             
-            print(f"      🎯 Applying outlier detection and correction...")
+            print(f"      Applying outlier detection and correction...")
             
             corrected_surface = pmf_surface_original.copy()
             all_corrections = []
@@ -13687,7 +13687,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     corrected_surface, corrections = correct_outliers(corrected_surface, outliers, outlier_correction)
                     all_corrections.extend(corrections)
             
-            print(f"         ✅ Outlier processing complete: {len(all_corrections)} total corrections")
+            print(f"         Outlier processing complete: {len(all_corrections)} total corrections")
             return corrected_surface, all_corrections
         
         # Define NaN handling function
@@ -13701,14 +13701,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
             nan_mask = np.isnan(pmf_surface_processed)
             
             if not np.any(nan_mask):
-                print(f"      ✓ No NaN values found, no special handling needed")
+                print(f"      No NaN values found, no special handling needed")
                 return pmf_surface_processed
             
             nan_count = np.sum(nan_mask)
             total_points = pmf_surface_processed.size
             nan_percentage = (nan_count / total_points) * 100
             
-            print(f"      🎯 Applying {method} NaN handling")
+            print(f"      Applying {method} NaN handling")
             print(f"         Found {nan_count}/{total_points} NaN values ({nan_percentage:.1f}%)")
             
             # Create copy for modification
@@ -13716,7 +13716,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             if method == 'transparent':
                 # NaN regions remain NaN (matplotlib will not render them)
-                print(f"         ✓ NaN regions will be fully transparent")
+                print(f"         NaN regions will be fully transparent")
                 
             elif method == 'mask':
                 # Replace NaN with a specific value for distinct coloring
@@ -13727,14 +13727,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     data_range = np.max(finite_vals) - np.min(finite_vals)
                     mask_value = np.min(finite_vals) - data_range * 0.5
                     processed_surface[nan_mask] = mask_value
-                    print(f"         ✓ NaN regions marked with value {mask_value:.3f} for distinct coloring")
+                    print(f"         NaN regions marked with value {mask_value:.3f} for distinct coloring")
                 else:
-                    print(f"         ⚠️ All values are NaN, cannot apply mask mode")
+                    print(f"         Warning: All values are NaN, cannot apply mask mode")
                     
             elif method == 'hatched':
                 # For hatched patterns, we'll handle this in the plotting section
                 # by creating additional overlays
-                print(f"         ✓ NaN regions will be filled with hatch pattern {hatch_pattern}")
+                print(f"         NaN regions will be filled with hatch pattern {hatch_pattern}")
             
             return processed_surface
         
@@ -13745,7 +13745,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if not surface_smoothing:
                 return pmf_surface.copy()
             
-            print(f"      🎯 Applying {method} smoothing...")
+            print(f"      Applying {method} smoothing...")
             
             # Start with original surface
             smoothed_surface = pmf_surface.copy()
@@ -13753,7 +13753,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Handle NaN values
             nan_mask = np.isnan(smoothed_surface)
             if np.all(nan_mask):
-                print(f"         ⚠️ All values are NaN, skipping smoothing")
+                print(f"         Warning: All values are NaN, skipping smoothing")
                 return smoothed_surface
             
             # Adaptive smoothing based on data quality
@@ -13769,11 +13769,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         # More aggressive smoothing for sparse data
                         adaptive_sigma = surface_smoothing_sigma * 2.0
                         adaptive_window = min(savgol_window_length + 2, smoothed_surface.shape[0]//2)
-                        print(f"         📈 Low data quality detected ({finite_count} points), using stronger smoothing")
+                        print(f"         Low data quality detected ({finite_count} points), using stronger smoothing")
                     else:
                         adaptive_sigma = surface_smoothing_sigma
                         adaptive_window = savgol_window_length
-                        print(f"         📊 Good data quality ({finite_count} points), using standard smoothing")
+                        print(f"         Good data quality ({finite_count} points), using standard smoothing")
                 else:
                     adaptive_sigma = surface_smoothing_sigma
                     adaptive_window = savgol_window_length
@@ -13805,7 +13805,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             # Restore NaN values where original data was missing
                             smoothed_surface[nan_mask] = np.nan
                         except Exception as e:
-                            print(f"         ⚠️ Gaussian smoothing failed: {e}, using original data")
+                            print(f"         Warning: Gaussian smoothing failed: {e}, using original data")
                             smoothed_surface = pmf_surface.copy()
                 else:
                     smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
@@ -13837,7 +13837,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                         sigma_spatial=bilateral_sigma_spatial,
                                                         sigma_color=bilateral_sigma_intensity)
                 except ImportError:
-                    print(f"         ⚠️ skimage not available, falling back to Gaussian smoothing")
+                    print(f"         Warning: skimage not available, falling back to Gaussian smoothing")
                     smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
             
             elif method == 'savgol':
@@ -13873,18 +13873,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         # Restore NaN values
                         smoothed_surface[nan_mask] = np.nan
                     else:
-                        print(f"         ⚠️ Window size too small for Savitzky-Golay, using Gaussian")
+                        print(f"         Warning: Window size too small for Savitzky-Golay, using Gaussian")
                         smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
                 
                 except Exception as e:
-                    print(f"         ⚠️ Savitzky-Golay smoothing failed: {e}, using Gaussian")
+                    print(f"         Warning: Savitzky-Golay smoothing failed: {e}, using Gaussian")
                     smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
             
             else:
-                print(f"         ⚠️ Unknown smoothing method '{method}', using Gaussian")
+                print(f"         Warning: Unknown smoothing method '{method}', using Gaussian")
                 smoothed_surface = gaussian_filter(smoothed_surface, sigma=adaptive_sigma)
             
-            print(f"         ✅ Smoothing complete")
+            print(f"         Smoothing complete")
             return smoothed_surface
         
         # Define upsampling function
@@ -13894,7 +13894,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if factor <= 1:
                 return pmf_surface, x_display, y_display
             
-            print(f"      📈 Upsampling grid by factor {factor} using {interpolation_method} interpolation...")
+            print(f"      Upsampling grid by factor {factor} using {interpolation_method} interpolation...")
             
             # Create higher resolution coordinate arrays
             old_shape = pmf_surface.shape
@@ -13905,7 +13905,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Handle NaN values
                 valid_mask = ~np.isnan(pmf_surface)
                 if not np.any(valid_mask):
-                    print(f"         ⚠️ No valid data for upsampling")
+                    print(f"         Warning: No valid data for upsampling")
                     return pmf_surface, x_display, y_display
                 
                 # Use scipy's interp2d for upsampling
@@ -13923,16 +13923,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 x_display_new = np.linspace(x_display[0], x_display[-1], new_shape[1])
                 y_display_new = np.linspace(y_display[0], y_display[-1], new_shape[0])
                 
-                print(f"         ✅ Upsampling complete: {old_shape} → {new_shape}")
+                print(f"         Upsampling complete: {old_shape} → {new_shape}")
                 return upsampled_surface, x_display_new, y_display_new
             
             except Exception as e:
-                print(f"         ⚠️ Upsampling failed: {e}, using original grid")
+                print(f"         Warning: Upsampling failed: {e}, using original grid")
                 return pmf_surface, x_display, y_display
         
         # CREATE INDIVIDUAL FIGURES if requested
         if save_individual_figures or show_individual_figures:
-            print(f"\n🎨 Creating individual figures...")
+            print(f"\nCreating individual figures...")
             
             for idx, ion_type in enumerate(ion_types):
                 print(f"  Creating individual figure for {ion_type}...")
@@ -13979,10 +13979,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 break
                     
                     if not slab_found:
-                        print(f"    ⚠ No data found for {ion_type} at z={z_value:.1f} Å")
+                        print(f"    Warning: No data found for {ion_type} at z={z_value:.1f} Å")
                 
                 if not surfaces_to_plot:
-                    print(f"    ⚠ No surface data found for {ion_type}")
+                    print(f"    Warning: No surface data found for {ion_type}")
                     continue
                 
                 # Calculate PMF range from all surfaces for this ion
@@ -14078,7 +14078,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     cbar = individual_fig.colorbar(sm, ax=individual_ax, shrink=0.6, aspect=20)
                     cbar.set_label(f'PMF ({units})', fontsize=label_fontsize)
-                    # CRITICAL FIX: Set colorbar tick font size
+                    # Set colorbar tick font size
                     cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                 
                 # Add legend if requested
@@ -14092,7 +14092,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # INDIVIDUAL FIGURE TICK FONT SIZE
                 individual_ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
                 
-                # CRITICAL FIX: Use tight_layout with generous padding and proper bbox_inches
+                # Use tight_layout with generous padding and proper bbox_inches
                 plt.tight_layout(pad=3.0)  # Increased padding to prevent label cropping
                 
                 # Save individual figure if requested
@@ -14100,7 +14100,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     individual_filename = f'{filename_prefix}_{ion_type}_{plot_type}.png'
                     individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                         facecolor='white', pad_inches=0.3)  # Increased padding
-                    print(f"    💾 Individual figure saved: {individual_filename}")
+                    print(f"    Individual figure saved: {individual_filename}")
                 
                 plot_info['individual_figures'].append(individual_fig)
                 
@@ -14115,14 +14115,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Process each ion type for combined figure
         for idx, ion_type in enumerate(ion_types):
-            print(f"\n📊 Plotting {ion_type} in combined figure...")
+            print(f"\nPlotting {ion_type} in combined figure...")
             
             # Create 3D subplot
             ax = fig.add_subplot(nrows, ncols, idx + 1, projection='3d')
             plot_info['axes'].append(ax)
             plot_info['surfaces'][ion_type] = []
             
-            # CRITICAL FIX: Remove gray background fill for combined figure
+            # Remove gray background fill for combined figure
             ax.xaxis.pane.fill = False
             ax.yaxis.pane.fill = False
             ax.zaxis.pane.fill = False
@@ -14160,10 +14160,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             break
                 
                 if not slab_found:
-                    print(f"  ⚠ No data found for {ion_type} at z={z_value:.1f} Å")
+                    print(f"  Warning: No data found for {ion_type} at z={z_value:.1f} Å")
             
             if not surfaces_to_plot:
-                print(f"  ⚠ No surface data found for {ion_type}")
+                print(f"  Warning: No surface data found for {ion_type}")
                 continue
             
             print(f"  Found {len(surfaces_to_plot)} surfaces for {ion_type}")
@@ -14365,7 +14365,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 cbar = fig.colorbar(sm, ax=ax, shrink=0.6, aspect=20)
                 cbar.set_label(f'PMF ({units})', fontsize=combined_label_fontsize)
-                # CRITICAL FIX: Set colorbar tick font size for combined figure
+                # Set colorbar tick font size for combined figure
                 cbar.ax.tick_params(labelsize=combined_colorbar_tick_fontsize)
             
             # Add legend if requested
@@ -14381,10 +14381,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             # Add clay overlay if requested
             if clay_overlay:
-                print(f"  🧱 Adding clay overlay...")
+                print(f"  Adding clay overlay...")
                 self._add_clay_overlay_to_pmf_plot(ax, None, plot_type, {})
         
-        # CRITICAL FIX: Apply tight_layout with generous padding to prevent cropping
+        # Apply tight_layout with generous padding to prevent cropping
         plt.tight_layout(pad=3.0)  # Increased padding
         
         # Save combined figure if requested
@@ -14403,7 +14403,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             filename = '_'.join(filename_parts) + '_combined.png'
             plt.savefig(filename, dpi=dpi, bbox_inches='tight', pad_inches=0.3)  # Use publication DPI and increased padding
-            print(f"\n💾 Combined plot saved as: {filename}")
+            print(f"\nCombined plot saved as: {filename}")
             plot_info['saved_filename'] = filename
         
         # Legacy save_plots support (for backward compatibility)
@@ -14422,7 +14422,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             filename = '_'.join(filename_parts) + '.png'
             plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"\n💾 Plot saved as: {filename}")
+            print(f"\nPlot saved as: {filename}")
             plot_info['saved_filename'] = filename
         
         # Display plots based on parameters
@@ -14437,18 +14437,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 individual_fig.show()
         
         # Enhanced summary with outlier detection details
-        print(f"\n✅ 3D PMF DEBUG PLOTTING COMPLETE")
+        print(f"\n3D PMF DEBUG PLOTTING COMPLETE")
         print(f"{'='*50}")
-        print(f"📊 Plotted {len(ion_types)} ion types")
-        print(f"🎨 Plot type: {plot_type}")
-        print(f"📐 View angle: elev={elev}°, azim={azim}°")
-        print(f"🔬 Debug data: {len(slab_results)} z-slabs analyzed")
-        print(f"📏 Grid resolution: {debug_results.get('xy_grid_size', 'unknown')} Å")
-        print(f"📏 Coordinate transformation: X=[0, {x_display[-1]:.1f}], Y=[0, {y_display[-1]:.1f}]")
-        print(f"🎨 PMF normalization method: {normalization}")
+        print(f"Plotted {len(ion_types)} ion types")
+        print(f"Plot type: {plot_type}")
+        print(f"View angle: elev={elev}°, azim={azim}°")
+        print(f"Debug data: {len(slab_results)} z-slabs analyzed")
+        print(f"Grid resolution: {debug_results.get('xy_grid_size', 'unknown')} Å")
+        print(f"Coordinate transformation: X=[0, {x_display[-1]:.1f}], Y=[0, {y_display[-1]:.1f}]")
+        print(f"PMF normalization method: {normalization}")
         
         # Publication settings summary
-        print(f"\n🎯 Publication Settings:")
+        print(f"\nPublication Settings:")
         print(f"   DPI: {dpi}")
         print(f"   Individual figures: {'SAVED' if save_individual_figures else 'NOT SAVED'}")
         print(f"   Combined figure: {'SAVED' if save_combined_figure else 'NOT SAVED'}")
@@ -14462,7 +14462,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Smoothing summary
         if surface_smoothing:
-            print(f"\n🎯 Surface Smoothing Applied:")
+            print(f"\nSurface Smoothing Applied:")
             print(f"   Method: {smoothing_method}")
             if smoothing_method == 'gaussian':
                 print(f"   Gaussian sigma: {surface_smoothing_sigma}")
@@ -14479,11 +14479,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if adaptive_smoothing:
                 print(f"   Adaptive smoothing: enabled")
         else:
-            print(f"\n🎯 Surface Smoothing: DISABLED (raw pixelated surfaces)")
+            print(f"\nSurface Smoothing: DISABLED (raw pixelated surfaces)")
         
         # NaN handling summary
         if handling_nan != 'default':
-            print(f"\n🎯 NaN Handling Applied:")
+            print(f"\nNaN Handling Applied:")
             print(f"   Method: {handling_nan}")
             if handling_nan == 'mask':
                 print(f"   NaN color: {nan_color} (α={nan_alpha})")
@@ -14492,11 +14492,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
             elif handling_nan == 'transparent':
                 print(f"   NaN regions: fully transparent")
         else:
-            print(f"\n🎯 NaN Handling: DEFAULT (no special visualization)")
+            print(f"\nNaN Handling: DEFAULT (no special visualization)")
         
         # 🆕 NEW: Outlier detection summary
         if outlier_detection:
-            print(f"\n🎯 Outlier Detection Applied:")
+            print(f"\nOutlier Detection Applied:")
             print(f"   Method: {outlier_method}")
             print(f"   Threshold: {outlier_threshold}")
             print(f"   Correction: {outlier_correction}")
@@ -14514,13 +14514,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             else:
                 print(f"   No outliers detected/corrected")
         else:
-            print(f"\n🎯 Outlier Detection: DISABLED (raw data used)")
+            print(f"\nOutlier Detection: DISABLED (raw data used)")
         
         if surface_threshold is not None:
-            print(f"🎯 Surface threshold: {surface_threshold} {units}")
+            print(f"Surface threshold: {surface_threshold} {units}")
         
         if show_uncertainty:
-            print(f"🎲 Uncertainty visualization: enabled (threshold={uncertainty_threshold})")
+            print(f"Uncertainty visualization: enabled (threshold={uncertainty_threshold})")
         
         return plot_info
        
@@ -14582,7 +14582,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             Dictionary containing plot information and matplotlib figure objects
         """
         
-        print(f"\n🎨 3D PMF SPATIAL DISTRIBUTION PLOTTING")
+        print(f"\n3D PMF SPATIAL DISTRIBUTION PLOTTING")
         print(f"{'='*50}")
         
         # Validate that 3D PMF data exists
@@ -14594,7 +14594,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         else:
             pmf_data = self.analysis.results.pmf_3d_spatial_distribution
         
-        print(f"✓ Found 3D PMF data")
+        print(f"Found 3D PMF data")
         print(f"  Return format: {pmf_data.get('return_format', 'unknown')}")
         print(f"  Units: {pmf_data.get('units', 'unknown')}")
         print(f"  Temperature: {pmf_data.get('temperature', 'unknown')} K")
@@ -14673,7 +14673,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Process each ion type
         for idx, ion_type in enumerate(ion_types):
-            print(f"\n📊 Plotting {ion_type}...")
+            print(f"\nPlotting {ion_type}...")
             
             # Get ion PMF data
             ion_data = pmf_data['ion_pmf_data'][ion_type]
@@ -14752,7 +14752,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     })
             
             if not surfaces_to_plot:
-                print(f"  ⚠ No surface data found for {ion_type}")
+                print(f"  Warning: No surface data found for {ion_type}")
                 continue
             
             print(f"  Plotting {len(surfaces_to_plot)} surfaces")
@@ -14844,19 +14844,19 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if save_plots:
             filename = f'{filename_prefix}_{"_".join(ion_types)}_{plot_type}.png'
             plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"\n💾 Plot saved as: {filename}")
+            print(f"\nPlot saved as: {filename}")
             plot_info['saved_filename'] = filename
         
         plt.show()
         
         # Summary
-        print(f"\n✅ 3D PMF PLOTTING COMPLETE")
+        print(f"\n3D PMF PLOTTING COMPLETE")
         print(f"{'='*50}")
-        print(f"📊 Plotted {len(ion_types)} ion types")
-        print(f"🎨 Plot type: {plot_type}")
-        print(f"📐 View angle: elev={elev}°, azim={azim}°")
+        print(f"Plotted {len(ion_types)} ion types")
+        print(f"Plot type: {plot_type}")
+        print(f"View angle: elev={elev}°, azim={azim}°")
         if surface_threshold is not None:
-            print(f"🎯 Surface threshold: {surface_threshold} {pmf_data.get('units', 'kT')}")
+            print(f"Surface threshold: {surface_threshold} {pmf_data.get('units', 'kT')}")
         
         return plot_info
 
@@ -14879,10 +14879,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # This would integrate with clay structure analysis if available
         
         if not hasattr(self.analysis, 'results') or not hasattr(self.analysis.results, 'clay_interface_boundaries'):
-            print("  ⚠️ No clay structure data available for overlay")
+            print("  Warning: No clay structure data available for overlay")
             return
         
-        print("  🧱 Adding clay structure overlay...")
+        print("  Adding clay structure overlay...")
         
         # Basic clay boundary visualization
         clay_boundaries = self.analysis.results.clay_interface_boundaries
@@ -14916,7 +14916,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             ax.plot_wireframe(xx, yy, zz, alpha=0.3, color='gray', linewidth=0.5)
         
-        print("  ✓ Clay overlay added")
+        print("  Clay overlay added")
 
     def plot_pmf_3d_volume(self, volume_results=None, ion_types=None,
                             colormap='viridis', alpha=0.6, isosurface_levels=None,
@@ -14979,12 +14979,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         import numpy as np
         
         print("\n" + "="*80)
-        print("🧊 3D ENERGY LANDSCAPE VISUALIZATION (FULL SIMULATION BOX)")
+        print("3D ENERGY LANDSCAPE VISUALIZATION (FULL SIMULATION BOX)")
         print("="*80)
         
         # Calculate volume results if not provided
         if volume_results is None:
-            print("📊 Volume results not provided, calculating...")
+            print("Volume results not provided, calculating...")
             if not hasattr(self.analysis, 'debug_results'):
                 raise ValueError("No debug_results found. Run analysis first.")
             volume_results = self.analysis.calculate_pmf_volume_from_ion_density(
@@ -15008,9 +15008,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if not ion_types:
             raise ValueError("No valid ion types found in volume data")
             
-        print(f"📋 Ion types to visualize: {ion_types}")
+        print(f"Ion types to visualize: {ion_types}")
         
-        # FIXED: Extract coordinate grids with proper key handling
+        # Extract coordinate grids with proper key handling
         # Handle both x_coords and x_centers naming conventions
         if 'x_coords' in volume_results:
             x_coords = volume_results['x_coords']
@@ -15023,14 +15023,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         else:
             raise ValueError("No coordinate data found in volume_results. Expected 'x_coords'/'y_coords'/'z_coords' or 'x_centers'/'y_centers'/'z_centers'")
         
-        print(f"📐 FULL SIMULATION BOX COORDINATES:")
+        print(f"FULL SIMULATION BOX COORDINATES:")
         print(f"  X range: {x_coords[0]:.2f} to {x_coords[-1]:.2f} Å ({len(x_coords)} points)")
         print(f"  Y range: {y_coords[0]:.2f} to {y_coords[-1]:.2f} Å ({len(y_coords)} points)")
         print(f"  Z range: {z_coords[0]:.2f} to {z_coords[-1]:.2f} Å ({len(z_coords)} points)")
         y_coords = volume_results['y_coords'] 
         z_coords = volume_results['z_coords']
         
-        print(f"🧊 Volume grid: {len(x_coords)} × {len(y_coords)} × {len(z_coords)}")
+        print(f"Volume grid: {len(x_coords)} × {len(y_coords)} × {len(z_coords)}")
         
         # Import required libraries
         try:
@@ -15085,10 +15085,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
         # Process each ion type - FOCUSED ON 3D ENERGY LANDSCAPE ONLY
         for ion_idx, ion_type in enumerate(ion_types):
-            print(f"\n🧊 Processing {ion_type} ({ion_idx+1}/{len(ion_types)})")
+            print(f"\nProcessing {ion_type} ({ion_idx+1}/{len(ion_types)})")
             
             if ion_type not in pmf_volumes:
-                print(f"⚠️  No volume data for {ion_type}, skipping...")
+                print(f"Warning: No volume data for {ion_type}, skipping...")
                 continue
                 
             volume_data = pmf_volumes[ion_type]
@@ -15098,13 +15098,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             finite_mask = np.isfinite(pmf_volume)
             finite_values = pmf_volume[finite_mask]
             
-            print(f"📊 Volume statistics:")
+            print(f"Volume statistics:")
             print(f"   Total points: {pmf_volume.size:,}")
             print(f"   Finite points: {np.sum(finite_mask):,}")
             print(f"   Infinite points: {np.sum(~finite_mask):,}")
             
             if len(finite_values) == 0:
-                print(f"⚠️  No finite PMF values for {ion_type}, skipping...")
+                print(f"Warning: No finite PMF values for {ion_type}, skipping...")
                 continue
             
             # Determine PMF range from finite values only
@@ -15118,22 +15118,22 @@ class ZDirectionalPlotter(PublicationExportMixin):
             else:
                 local_pmf_range = pmf_range
                 
-            print(f"📈 PMF plotting range: {local_pmf_range[0]:.1f} to {local_pmf_range[1]:.1f} kJ/mol")
-            print(f"📈 Actual data range: {np.min(finite_values):.1f} to {np.max(finite_values):.1f} kJ/mol")
+            print(f"PMF plotting range: {local_pmf_range[0]:.1f} to {local_pmf_range[1]:.1f} kJ/mol")
+            print(f"Actual data range: {np.min(finite_values):.1f} to {np.max(finite_values):.1f} kJ/mol")
             
             # Create figure - FOCUSED 3D ENERGY LANDSCAPE
-            print(f"🎨 Creating 3D energy landscape for {ion_type}")
+            print(f"Creating 3D energy landscape for {ion_type}")
             fig = plt.figure(figsize=figsize)
             ax = fig.add_subplot(111, projection='3d')
             
-            print(f"🎭 Rendering 3D energy landscape surfaces...")
+            print(f"Rendering 3D energy landscape surfaces...")
             
             # Create meshgrid for FULL simulation box coordinates
             X, Y, Z = np.meshgrid(x_coords, y_coords, z_coords, indexing='ij')
             
-            print(f"🎯 Meshgrid shapes: X={X.shape}, Y={Y.shape}, Z={Z.shape}")
-            print(f"🎯 PMF volume shape: {pmf_volume.shape}")
-            print(f"🎯 Coordinate ranges used:")
+            print(f"Meshgrid shapes: X={X.shape}, Y={Y.shape}, Z={Z.shape}")
+            print(f"PMF volume shape: {pmf_volume.shape}")
+            print(f"Coordinate ranges used:")
             print(f"   X: {x_coords[0]:.2f} to {x_coords[-1]:.2f} Å")  
             print(f"   Y: {y_coords[0]:.2f} to {y_coords[-1]:.2f} Å")
             print(f"   Z: {z_coords[0]:.2f} to {z_coords[-1]:.2f} Å")
@@ -15173,7 +15173,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                             vmin=0, vmax=1,
                                             linewidth=0, antialiased=True)
                     
-                    print(f"   ✅ Surface {i+1}/{len(z_indices)} at Z={z_val:.1f}Å: {np.sum(mask)} finite points")
+                    print(f"   Surface {i+1}/{len(z_indices)} at Z={z_val:.1f}Å: {np.sum(mask)} finite points")
             
             # Set labels and title with FULL coordinate ranges
             ax.set_xlabel(f'X (Å)', fontsize=14 * font_scale)
@@ -15201,7 +15201,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Save figure
             if save_plots:
                 energy_filename = f"{filename}_{ion_type}_energy_landscape.png"
-                print(f"💾 Saving energy landscape: {energy_filename}")
+                print(f"Saving energy landscape: {energy_filename}")
                 fig.savefig(energy_filename, dpi=300, bbox_inches='tight', pad_inches=0.3)
             
             # Show figure
@@ -15210,9 +15210,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
             else:
                 plt.close(fig)
         
-        print(f"\n✅ 3D energy landscape visualization complete!")
-        print(f"🎨 Generated focused energy landscapes for {len(ion_types)} ion types")
-        print(f"📐 Used FULL simulation box coordinates (not truncated ranges)")
+        print(f"\n3D energy landscape visualization complete!")
+        print(f"Generated focused energy landscapes for {len(ion_types)} ion types")
+        print(f"Used FULL simulation box coordinates (not truncated ranges)")
         print("="*80)
         
         return plot_results
@@ -15585,13 +15585,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         attr_value = getattr(self.analysis.results, attr_name)
                         if attr_value and isinstance(attr_value, dict) and 'layer_data' in attr_value:
                             coordination_surface_results = attr_value
-                            print(f"✓ Found coordination data in: analysis.results.{attr_name}")
+                            print(f"Found coordination data in: analysis.results.{attr_name}")
                             break
             
             if coordination_surface_results is None:
                 # Print available results to help debug
-                print("❌ No coordination surface results found.")
-                print("🔍 DEBUGGING: Available analysis.results attributes:")
+                print("No coordination surface results found.")
+                print("DEBUGGING: Available analysis.results attributes:")
                 
                 found_data = False
                 if hasattr(self.analysis, 'results'):
@@ -15599,43 +15599,43 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     for attr in sorted(results_attrs):
                         value = getattr(self.analysis.results, attr)
                         if value is not None:
-                            print(f"  ✓ {attr}: {type(value)}")
+                            print(f"  {attr}: {type(value)}")
                             # Check if this might be coordination data
                             if isinstance(value, dict):
                                 if 'layer_data' in value:
-                                    print(f"    🎯 Contains 'layer_data' - this IS coordination data!")
+                                    print(f"    Contains 'layer_data' - this IS coordination data!")
                                     coordination_surface_results = value
                                     found_data = True
                                     break
                                 elif any(key in str(value).lower() for key in ['layer', 'coord', 'shell']):
-                                    print(f"    💡 Might contain coordination data - checking keys: {list(value.keys())}")
+                                    print(f"    Might contain coordination data - checking keys: {list(value.keys())}")
                         else:
-                            print(f"  ✗ {attr}: None")
+                            print(f"  {attr}: None")
                     
                     if not found_data:
-                        print(f"\n🔍 MANUAL SEARCH: Looking for any dict with coordination-like data...")
+                        print(f"\nMANUAL SEARCH: Looking for any dict with coordination-like data...")
                         for attr in sorted(results_attrs):
                             value = getattr(self.analysis.results, attr)
                             if isinstance(value, dict) and value:
                                 keys = list(value.keys())
                                 if any('layer' in str(k).lower() or 'coord' in str(k).lower() or 'shell' in str(k).lower() or 'z' in str(k).lower() for k in keys):
-                                    print(f"  🤔 {attr} has interesting keys: {keys}")
+                                    print(f"  {attr} has interesting keys: {keys}")
                                     # Try to access layer-like data
                                     for key in keys:
                                         if 'layer' in str(key).lower() and isinstance(value[key], dict):
-                                            print(f"    🔍 {attr}['{key}'] contains: {list(value[key].keys())}")
+                                            print(f"    {attr}['{key}'] contains: {list(value[key].keys())}")
                                             if 'coordination_grids' in value[key] or any('coord' in str(k).lower() for k in value[key].keys()):
-                                                print(f"    ✅ Found coordination data in {attr}['{key}']!")
+                                                print(f"    Found coordination data in {attr}['{key}']!")
                                                 coordination_surface_results = {'layer_data': value[key]}
                                                 found_data = True
                                                 break
                                     if found_data:
                                         break
                 else:
-                    print("  ✗ No analysis.results found")
+                    print("  No analysis.results found")
                 
                 if coordination_surface_results is None:
-                    print(f"\n💡 SOLUTION OPTIONS:")
+                    print(f"\nSOLUTION OPTIONS:")
                     print(f"1. Run the debug method first: plotter.debug_coordination_data_availability()")
                     print(f"2. Pass data directly: coordination_surface_results=your_coordination_data")
                     print(f"3. Re-run: analysis.calculate_solvation_shells_vs_z_detailed()")
@@ -15686,7 +15686,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Validate ion types
         invalid_ions = [ion for ion in ion_types if ion not in available_ions]
         if invalid_ions:
-            print(f"⚠ Warning: Ion types {invalid_ions} not found in results")
+            print(f"Warning: Ion types {invalid_ions} not found in results")
         ion_types = [ion for ion in ion_types if ion in available_ions]
         
         if not ion_types:
@@ -15862,7 +15862,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             #           f"range={np.min(finite_coords_avg):.2f}-{np.max(finite_coords_avg):.2f}, "
                             #           f"mean={np.mean(finite_coords_avg):.2f}")
                         else:
-                            print(f"      ⚠ No data found for {ion_type} {shell_type}")
+                            print(f"      Warning: No data found for {ion_type} {shell_type}")
                             continue
                             
                     elif plot_mode == 'z_slices':
@@ -15886,10 +15886,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 coord_surface = np.sum(coord_values, axis=0)
                                 surface_label = f"z = {z_layer:.1f} Å"
                             else:
-                                print(f"      ⚠ No data found for {ion_type} at z = {z_layer}")
+                                print(f"      Warning: No data found for {ion_type} at z = {z_layer}")
                                 continue
                         else:
-                            print(f"      ⚠ No coordination_grids found for z = {z_layer}")
+                            print(f"      Warning: No coordination_grids found for z = {z_layer}")
                             continue
                     
                     # Convert coordination values to height surface
@@ -16091,7 +16091,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             finite_count = np.sum(np.isfinite(coord_grid))
             if finite_count < min_data_points_for_smoothing:
                 if adaptive_smoothing:
-                    print(f"      ⚠️ Insufficient data points ({finite_count}) for smoothing, skipping")
+                    print(f"      Warning: Insufficient data points ({finite_count}) for smoothing, skipping")
                     return coord_grid, X, Y
             
             smoothed_grid = coord_grid.copy()
@@ -16311,7 +16311,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             # Enhance contrast using gamma correction (only for continuous colormaps)
                             if enhance_contrast and contrast_gamma != 1.0 and not discrete_colors:
                                 coord_normalized = np.power(coord_normalized, 1.0 / contrast_gamma)
-                                print(f"    🎨 Applied gamma contrast enhancement (γ={contrast_gamma:.1f})")
+                                print(f"    Applied gamma contrast enhancement (γ={contrast_gamma:.1f})")
                             
                             # Handle NaN values based on handling_nan parameter
                             if handling_nan == 'mask':
@@ -16358,7 +16358,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                  alpha=surface_alpha,
                                                  linewidth=surface_linewidth or 0.1,
                                                  antialiased=surface_antialiased)
-                            print(f"    ⚠️ Used solid color (insufficient coord range)")
+                            print(f"    Warning: Used solid color (insufficient coord range)")
                     
                     elif color_scheme == 'height_gradient':
                         # Color based on height values
@@ -16373,7 +16373,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                              antialiased=surface_antialiased,
                                              norm=norm,
                                              shade=surface_lighting)
-                        print(f"    ✅ Applied height gradient: {height_min:.1f}-{height_max:.1f} Å")
+                        print(f"    Applied height gradient: {height_min:.1f}-{height_max:.1f} Å")
                     
                     else:  # 'adaptive' - solid color
                         surf = ax.plot_surface(X_plot, Y_plot, Z_plot,
@@ -16381,7 +16381,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                              alpha=surface_alpha,
                                              linewidth=surface_linewidth,
                                              antialiased=surface_antialiased)
-                        print(f"    ✅ Applied solid color: {ion_color}")
+                        print(f"    Applied solid color: {ion_color}")
                     
                     ion_plot_surfaces.append(surf)
             
@@ -16760,7 +16760,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                               pad_inches=0.3, facecolor='white')
                         figures_saved.append(individual_filename)
-                        print(f"      💾 Saved: {individual_filename}")
+                        print(f"      Saved: {individual_filename}")
                     
                     # Store individual figure info
                     individual_results.append({
@@ -16774,7 +16774,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if show_individual_figures:
                         individual_fig.show()
                         figures_displayed.append(f"{ion_type}_individual")
-                        print(f"      🖼️ Displayed individual figure for {ion_type}")
+                        print(f"      Displayed individual figure for {ion_type}")
                     else:
                         plt.close(individual_fig)
                 
@@ -16799,7 +16799,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if save_individual_figures or show_individual_figures:
                 individual_results = []
                 for idx, ion_type in enumerate(ion_types):
-                    print(f"    🔄 Creating individual figure for {ion_type}...")
+                    print(f"    Creating individual figure for {ion_type}...")
                     
                     # Create individual figure
                     individual_fig = plt.figure(figsize=individual_figsize)
@@ -17011,7 +17011,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         individual_fig.savefig(individual_filename, dpi=dpi, bbox_inches='tight',
                                               pad_inches=0.3, facecolor='white')
                         figures_saved.append(individual_filename)
-                        print(f"      💾 Saved: {individual_filename}")
+                        print(f"      Saved: {individual_filename}")
                     
                     individual_results.append({
                         'ion_type': ion_type,
@@ -17023,7 +17023,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if show_individual_figures:
                         individual_fig.show()
                         figures_displayed.append(f"{ion_type}_individual")
-                        print(f"      🖼️ Displayed individual figure for {ion_type}")
+                        print(f"      Displayed individual figure for {ion_type}")
                     else:
                         plt.close(individual_fig)
                 
@@ -17071,72 +17071,72 @@ class ZDirectionalPlotter(PublicationExportMixin):
         """
         Debug helper to check what coordination data is available in analysis results
         """
-        print("🔍 DEBUGGING COORDINATION DATA AVAILABILITY")
+        print("DEBUGGING COORDINATION DATA AVAILABILITY")
         print("="*60)
         
         if not hasattr(self, 'analysis'):
-            print("❌ No analysis object found in plotter")
+            print("No analysis object found in plotter")
             return None
         
         if not hasattr(self.analysis, 'results'):
-            print("❌ No analysis.results found")
+            print("No analysis.results found")
             return None
         
-        print("✓ Analysis results found")
+        print("Analysis results found")
         
         # List all available results
         results_attrs = dir(self.analysis.results)
         results_attrs = [attr for attr in results_attrs if not attr.startswith('_')]
-        print(f"\n📋 Available results attributes ({len(results_attrs)}):")
+        print(f"\nAvailable results attributes ({len(results_attrs)}):")
         
         coordination_candidates = []
         
         for attr in sorted(results_attrs):
             value = getattr(self.analysis.results, attr)
             if value is not None:
-                print(f"  ✓ {attr}: {type(value)}")
+                print(f"  {attr}: {type(value)}")
                 
                 # Check if this might be coordination data
                 if isinstance(value, dict):
                     if 'layer_data' in value:
-                        print(f"    🎯 Contains 'layer_data' - LIKELY COORDINATION DATA!")
+                        print(f"    Contains 'layer_data' - LIKELY COORDINATION DATA!")
                         coordination_candidates.append(attr)
                         
                         # Examine layer_data structure
                         layer_data = value['layer_data']
-                        print(f"    📊 Layer data keys: {list(layer_data.keys())}")
+                        print(f"    Layer data keys: {list(layer_data.keys())}")
                         
                         # Check first layer
                         if layer_data:
                             first_key = list(layer_data.keys())[0]
                             first_layer = layer_data[first_key]
-                            print(f"    🔍 First layer ({first_key}) keys: {list(first_layer.keys())}")
+                            print(f"    First layer ({first_key}) keys: {list(first_layer.keys())}")
                             
                             # Check coordination_grids
                             if 'coordination_grids' in first_layer:
                                 coord_grids = first_layer['coordination_grids']
-                                print(f"    ✅ Coordination grids found:")
+                                print(f"    Coordination grids found:")
                                 for shell_type in coord_grids:
                                     ions = list(coord_grids[shell_type].keys())
                                     print(f"      {shell_type}: {ions}")
                             else:
-                                print(f"    ⚠️ No 'coordination_grids' in first layer")
+                                print(f"    Warning: No 'coordination_grids' in first layer")
                     
                     elif any(key in str(value).lower() for key in ['coord', 'shell', 'spatial']):
-                        print(f"    🤔 Might contain coordination data - checking...")
+                        print(f"    Might contain coordination data - checking...")
             else:
-                print(f"  ✗ {attr}: None")
+                print(f"  {attr}: None")
         
-        print(f"\n🎯 SUMMARY:")
+        print(f"\nSUMMARY:")
         if coordination_candidates:
-            print(f"✅ Found {len(coordination_candidates)} potential coordination data sources:")
+            print(f"Found {len(coordination_candidates)} potential coordination data sources:")
             for candidate in coordination_candidates:
                 print(f"  - analysis.results.{candidate}")
-            print(f"\n💡 Try using: coordination_surface_results=analysis.results.{coordination_candidates[0]}")
+            print(f"\nTry using: coordination_surface_results=analysis.results.{coordination_candidates[0]}")
             return coordination_candidates[0]
         else:
-            print("❌ No coordination data found")
-            print("\n🔧 Troubleshooting:")
+            print("No coordination data found")
+            print("\nTroubleshooting:")
             print("1. Make sure calculate_solvation_shells_vs_z_detailed() completed successfully")
             print("2. Check that the results were saved to analysis.results")
             print("3. Look for any error messages during calculation")
@@ -17152,7 +17152,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         Create comparison plots showing original PMF vs bootstrap mean with uncertainty.
         """
         
-        print(f"\n📊 Creating PMF Bootstrap Comparison ({comparison_type})")
+        print(f"\nCreating PMF Bootstrap Comparison ({comparison_type})")
         
         ion_types = list(pmf_results.keys())
         n_ions = len(ion_types)
@@ -17186,13 +17186,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             original_z = pmf_data['z_centers']
             original_pmf = pmf_data['pmf']
             
-            print(f"   📈 {ion_type} - Original PMF: z range {original_z.min():.1f} to {original_z.max():.1f}, PMF range {original_pmf.min():.3f} to {original_pmf.max():.3f}")
+            print(f"   {ion_type} - Original PMF: z range {original_z.min():.1f} to {original_z.max():.1f}, PMF range {original_pmf.min():.3f} to {original_pmf.max():.3f}")
             
             # Bootstrap data with key mapping
             if ion_type in bootstrap_results:
                 boot_data = bootstrap_results[ion_type]
                 
-                print(f"   🔧 {ion_type} - Available bootstrap keys: {list(boot_data.keys())}")
+                print(f"   {ion_type} - Available bootstrap keys: {list(boot_data.keys())}")
                 
                 # Get z-coordinates (try both possible keys)
                 boot_z = boot_data.get('z_centers', original_z)  # Fallback to original z if not found
@@ -17218,7 +17218,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     ci_95_upper = boot_mean + 1.96 * boot_std
                 
                 if boot_mean is None or boot_std is None:
-                    print(f"   ❌ Missing bootstrap statistics for {ion_type}")
+                    print(f"   Missing bootstrap statistics for {ion_type}")
                     print(f"      Available keys: {list(boot_data.keys())}")
                     ax1.text(0.5, 0.5, f'Invalid bootstrap data for {ion_type}', 
                             ha='center', va='center', transform=ax1.transAxes)
@@ -17226,17 +17226,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             ha='center', va='center', transform=ax2.transAxes)
                     continue
                 
-                print(f"   📊 {ion_type} - Bootstrap: z shape {boot_z.shape}, mean shape {boot_mean.shape}")
+                print(f"   {ion_type} - Bootstrap: z shape {boot_z.shape}, mean shape {boot_mean.shape}")
                 
-                # FIXED: Plot original PMF first (make sure it's visible)
+                # Plot original PMF first (make sure it's visible)
                 ax1.plot(original_z, original_pmf, 'b-', linewidth=3, 
                         label='Original PMF', alpha=0.8, zorder=3)
                 
-                # FIXED: Plot bootstrap mean with different color and style
+                # Plot bootstrap mean with different color and style
                 ax1.plot(boot_z, boot_mean, 'r-', linewidth=2.5, 
                         label='Bootstrap Mean', alpha=0.9, zorder=2)
                 
-                # FIXED: Plot 95% confidence band
+                # Plot 95% confidence band
                 if ci_95_lower is not None and ci_95_upper is not None:
                     ax1.fill_between(boot_z, ci_95_lower, ci_95_upper, alpha=0.3, 
                                 color='red', label='95% CI', zorder=1)
@@ -17258,16 +17258,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     label='Bootstrap samples' if i == 0 else "")
                 
                 # Debug: Print data ranges to verify they're different
-                print(f"   🔍 {ion_type} - Original PMF range: {original_pmf.min():.3f} to {original_pmf.max():.3f}")
-                print(f"   🔍 {ion_type} - Bootstrap mean range: {boot_mean.min():.3f} to {boot_mean.max():.3f}")
+                print(f"   {ion_type} - Original PMF range: {original_pmf.min():.3f} to {original_pmf.max():.3f}")
+                print(f"   {ion_type} - Bootstrap mean range: {boot_mean.min():.3f} to {boot_mean.max():.3f}")
                 
             else:
                 # Only original PMF available
                 ax1.plot(original_z, original_pmf, 'b-', linewidth=3, 
                         label=f'{ion_type} (No bootstrap)', alpha=0.8)
-                print(f"   ⚠️  {ion_type} - No bootstrap data available")
+                print(f"   Warning: {ion_type} - No bootstrap data available")
             
-            # FIXED: Set axis properties and legend
+            # Set axis properties and legend
             ax1.set_xlabel('z (Å)')
             ax1.set_ylabel(f'PMF ({units})')
             ax1.set_title(f'{ion_type}: Original vs Bootstrap PMF')
@@ -17332,7 +17332,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         filename = f'pmf_bootstrap_comparison_{comparison_type}.png'
         plt.savefig(filename, dpi=300, bbox_inches='tight')
         
-        print(f"✅ Comparison plot saved as: {filename}")
+        print(f"Comparison plot saved as: {filename}")
         
         plt.show()
         return fig
@@ -17414,13 +17414,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         bootstrap_results = getattr(self.analysis.results, 'bootstrap_pmf_uncertainty', {})
         
     #     if not bootstrap_results:
-    #         print("❌ No bootstrap results available")
+    #         print("No bootstrap results available")
     #         return None, None
         
     #     if ion_types is None:
     #         ion_types = list(bootstrap_results.keys())
         
-    #     print(f"\n🎨 Creating PMF plots with bootstrap uncertainty bands")
+    #     print(f"\nCreating PMF plots with bootstrap uncertainty bands")
     #     print(f"Ion types: {ion_types}")
     #     print(f"Using precomputed intervals: {use_precomputed_intervals}")
         
@@ -17465,7 +17465,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         ci_data = result['confidence_intervals']
     #         print(f"Confidence intervals structure for {ion_type}: {list(ci_data.keys())}")
             
-    #         # FIXED: Handle the actual structure of your confidence intervals
+    #         # Handle the actual structure of your confidence intervals
     #         if 'lower' in ci_data and 'upper' in ci_data:
     #             # Your data has direct 'lower' and 'upper' keys
     #             lower_bound = ci_data['lower']
@@ -17480,7 +17480,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             else:
     #                 conf_level = int(conf_level_raw)  # Already in percentage form
                 
-    #             print(f"    ✅ Found confidence intervals for {ion_type}: {conf_level}% CI")
+    #             print(f"    Found confidence intervals for {ion_type}: {conf_level}% CI")
     #             print(f"    Data shapes - z_centers: {len(z_centers)}, mean_pmf: {len(mean_pmf)}, lower: {len(lower_bound)}, upper: {len(upper_bound)}")
     #             print(f"    PMF range: {np.min(mean_pmf):.3f} to {np.max(mean_pmf):.3f}")
     #             print(f"    CI range: lower [{np.min(lower_bound):.3f}, {np.max(lower_bound):.3f}], upper [{np.min(upper_bound):.3f}, {np.max(upper_bound):.3f}]")
@@ -17497,7 +17497,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # Add to legend tracking
     #             legend_entries.extend([f'{ion_type} PMF', f'{ion_type} {conf_level}% CI'])
                 
-    #             print(f"    ✅ Added PMF line and confidence band for {ion_type}")
+    #             print(f"    Added PMF line and confidence band for {ion_type}")
                 
     #         else:
     #             # Try alternative structure (nested by confidence level)
@@ -17517,7 +17517,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 label=f'{ion_type} {key} CI', zorder=1)
                         
     #                     legend_entries.extend([f'{ion_type} PMF', f'{ion_type} {key} CI'])
-    #                     print(f"    ✅ Added PMF line and confidence band for {ion_type} ({key} CI)")
+    #                     print(f"    Added PMF line and confidence band for {ion_type} ({key} CI)")
     #                     ci_found = True
     #                     break
                 
@@ -17555,9 +17555,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Legend - FIXED: Only show if we have legend entries
     #     if legend_entries:
     #         ax.legend(fontsize=legend_fontsize, frameon=False, loc='best')
-    #         print(f"    ✅ Legend created with entries: {legend_entries}")
+    #         print(f"    Legend created with entries: {legend_entries}")
     #     else:
-    #         print(f"    ⚠️ No legend entries found")
+    #         print(f"    Warning: No legend entries found")
         
     #     # Tick formatting
     #     ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
@@ -17571,7 +17571,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Save plot
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-    #         print(f"✅ Plot saved as: {filename}")
+    #         print(f"Plot saved as: {filename}")
         
     #     plt.show()
         
@@ -17654,13 +17654,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         bootstrap_results = getattr(self.analysis.results, 'bootstrap_pmf_uncertainty', {})
         
     #     if not bootstrap_results:
-    #         print("❌ No bootstrap results available")
+    #         print("No bootstrap results available")
     #         return None, None
         
     #     if ion_types is None:
     #         ion_types = list(bootstrap_results.keys())
         
-    #     print(f"\n🎨 Creating PMF plots with bootstrap uncertainty bands")
+    #     print(f"\nCreating PMF plots with bootstrap uncertainty bands")
     #     print(f"Ion types: {ion_types}")
     #     print(f"Using precomputed intervals: {use_precomputed_intervals}")
     #     print(f"Requested confidence levels: {confidence_levels}")
@@ -17706,7 +17706,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         ci_data = result['confidence_intervals']
     #         print(f"Confidence intervals structure for {ion_type}: {list(ci_data.keys())}")
             
-    #         # NEW: Handle multiple confidence intervals with filtering
+    #         # Handle multiple confidence intervals with filtering
     #         confidence_intervals_plotted = []
             
     #         # Check if we have multiple confidence levels in the data structure
@@ -17728,7 +17728,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         except:
     #                             continue
                         
-    #                     # NEW: Check if this confidence level is in the requested list
+    #                     # Check if this confidence level is in the requested list
     #                     requested_decimals = [cl if cl <= 1.0 else cl/100.0 for cl in confidence_levels]
                         
     #                     if any(abs(conf_level_decimal - req_cl) < 0.01 for req_cl in requested_decimals):
@@ -17748,9 +17748,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             
     #                         confidence_intervals_plotted.append(f'{ion_type} {conf_level_pct}% CI')
                             
-    #                         print(f"    ✅ Added confidence band for {ion_type} ({conf_level_pct}% CI)")
+    #                         print(f"    Added confidence band for {ion_type} ({conf_level_pct}% CI)")
     #                     else:
-    #                         print(f"    ⏭️ Skipped {ion_type} ({conf_level_decimal*100:.0f}% CI) - not in requested levels")
+    #                         print(f"    ⏭Skipped {ion_type} ({conf_level_decimal*100:.0f}% CI) - not in requested levels")
                 
     #         else:
     #             # Single confidence interval (backward compatibility)
@@ -17781,9 +17781,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         
     #                     confidence_intervals_plotted.append(f'{ion_type} {conf_level}% CI')
                         
-    #                     print(f"    ✅ Added single confidence band for {ion_type} ({conf_level}% CI)")
+    #                     print(f"    Added single confidence band for {ion_type} ({conf_level}% CI)")
     #                 else:
-    #                     print(f"    ⏭️ Skipped {ion_type} ({conf_level_decimal*100:.0f}% CI) - not in requested levels")
+    #                     print(f"    ⏭Skipped {ion_type} ({conf_level_decimal*100:.0f}% CI) - not in requested levels")
                     
     #             else:
     #                 # Try alternative structure (nested by confidence level)
@@ -17808,10 +17808,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                                 label=f'{ion_type} {key} CI', zorder=1)
                                 
     #                             confidence_intervals_plotted.append(f'{ion_type} {key} CI')
-    #                             print(f"    ✅ Added confidence band for {ion_type} ({key} CI)")
+    #                             print(f"    Added confidence band for {ion_type} ({key} CI)")
     #                             ci_found = True
     #                         else:
-    #                             print(f"    ⏭️ Skipped {ion_type} ({key} CI) - not in requested levels")
+    #                             print(f"    ⏭Skipped {ion_type} ({key} CI) - not in requested levels")
                     
     #                 if not ci_found:
     #                     print(f"Warning: Could not find matching confidence intervals for {ion_type}")
@@ -17825,7 +17825,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         legend_entries.append(f'{ion_type} PMF')
     #         legend_entries.extend(confidence_intervals_plotted)
             
-    #         print(f"    ✅ Added PMF line for {ion_type}")
+    #         print(f"    Added PMF line for {ion_type}")
         
     #     # Formatting
     #     ax.set_xlabel('z (Å)', fontsize=label_fontsize)
@@ -17852,9 +17852,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Legend - Only show if we have legend entries
     #     if legend_entries:
     #         ax.legend(fontsize=legend_fontsize, frameon=False, loc='best')
-    #         print(f"    ✅ Legend created with entries: {legend_entries}")
+    #         print(f"    Legend created with entries: {legend_entries}")
     #     else:
-    #         print(f"    ⚠️ No legend entries found")
+    #         print(f"    Warning: No legend entries found")
         
     #     # Tick formatting
     #     ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
@@ -17868,7 +17868,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Save plot
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-    #         print(f"✅ Plot saved as: {filename}")
+    #         print(f"Plot saved as: {filename}")
         
     #     plt.show()
         
@@ -18021,13 +18021,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         bootstrap_results = getattr(self.analysis.results, 'bootstrap_pmf_uncertainty', {})
         
     #     if not bootstrap_results:
-    #         print("❌ No bootstrap results available")
+    #         print("No bootstrap results available")
     #         return None, None
         
     #     if ion_types is None:
     #         ion_types = list(bootstrap_results.keys())
         
-    #     print(f"\n🎨 Creating PMF plots with bootstrap uncertainty bands")
+    #     print(f"\nCreating PMF plots with bootstrap uncertainty bands")
     #     print(f"Ion types: {ion_types}")
     #     print(f"Using precomputed intervals: {use_precomputed_intervals}")
     #     print(f"Requested confidence levels: {confidence_levels}")
@@ -18077,7 +18077,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         ci_data = result['confidence_intervals']
     #         print(f"Confidence intervals structure for {ion_type}: {list(ci_data.keys())}")
             
-    #         # 🔧 FIXED: Properly filter confidence intervals based on requested levels
+    #         # Properly filter confidence intervals based on requested levels
     #         confidence_intervals_plotted = []
             
     #         # Convert requested confidence levels to both decimal and percentage formats for comparison
@@ -18106,7 +18106,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             conf_level_percentage = int(conf_level_decimal * 100)
                 
-    #             # 🔧 Check if this CI matches any requested confidence level
+    #             # Check if this CI matches any requested confidence level
     #             if (conf_level_decimal in requested_decimals or 
     #                 conf_level_percentage in requested_percentages or
     #                 any(abs(conf_level_decimal - req_cl) < 0.01 for req_cl in requested_decimals)):
@@ -18120,9 +18120,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                     label=f'{ion_type} {conf_level_percentage}% CI', zorder=1)
                     
     #                 confidence_intervals_plotted.append(f'{ion_type} {conf_level_percentage}% CI')
-    #                 print(f"    ✅ Added confidence band for {ion_type} ({conf_level_percentage}% CI)")
+    #                 print(f"    Added confidence band for {ion_type} ({conf_level_percentage}% CI)")
     #             else:
-    #                 print(f"    ⏭️ Skipped {ion_type} ({conf_level_percentage}% CI) - not in requested levels")
+    #                 print(f"    ⏭Skipped {ion_type} ({conf_level_percentage}% CI) - not in requested levels")
             
     #         else:
     #             # Multiple confidence intervals structure - check each one
@@ -18156,10 +18156,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             key_decimal = key_float / 100.0
                 
     #                 except (ValueError, TypeError):
-    #                     print(f"    ⚠️ Could not parse confidence level from key: {ci_key}")
+    #                     print(f"    Warning: Could not parse confidence level from key: {ci_key}")
     #                     continue
                     
-    #                 # 🔧 Check if this CI matches any requested confidence level
+    #                 # Check if this CI matches any requested confidence level
     #                 if (key_decimal in requested_decimals or 
     #                     key_percentage in requested_percentages or
     #                     any(abs(key_decimal - req_cl) < 0.01 for req_cl in requested_decimals)):
@@ -18176,9 +18176,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                         label=f'{ion_type} {key_percentage}% CI', zorder=1)
                         
     #                     confidence_intervals_plotted.append(f'{ion_type} {key_percentage}% CI')
-    #                     print(f"    ✅ Added confidence band for {ion_type} ({key_percentage}% CI)")
+    #                     print(f"    Added confidence band for {ion_type} ({key_percentage}% CI)")
     #                 else:
-    #                     print(f"    ⏭️ Skipped {ion_type} ({key_percentage}% CI) - not in requested levels")
+    #                     print(f"    ⏭Skipped {ion_type} ({key_percentage}% CI) - not in requested levels")
             
     #         # Plot mean PMF line ON TOP (after all confidence bands)
     #         pmf_line = ax.plot(z_centers, mean_pmf, color=color, linewidth=linewidth, 
@@ -18188,11 +18188,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         legend_entries.extend(confidence_intervals_plotted)
     #         legend_entries.append(f'{ion_type} PMF')
             
-    #         print(f"    ✅ Added PMF line for {ion_type}")
+    #         print(f"    Added PMF line for {ion_type}")
     #         if confidence_intervals_plotted:
-    #             print(f"    📊 Plotted {len(confidence_intervals_plotted)} confidence intervals")
+    #             print(f"    Plotted {len(confidence_intervals_plotted)} confidence intervals")
     #         else:
-    #             print(f"    ⚠️ No confidence intervals plotted for {ion_type} (none matched requested levels)")
+    #             print(f"    Warning: No confidence intervals plotted for {ion_type} (none matched requested levels)")
         
     #     # 🆕 NEW: Add enhanced clay boundaries if requested (adapted from plot_pmf_vs_z)
     #     if show_clay_boundaries and hasattr(self.analysis.results, 'clay_interface_boundaries'):
@@ -18398,9 +18398,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Legend - Only show if we have legend entries
     #     if legend_entries:
     #         ax.legend(fontsize=legend_fontsize, frameon=False, loc='best')
-    #         print(f"    ✅ Legend created with entries: {legend_entries}")
+    #         print(f"    Legend created with entries: {legend_entries}")
     #     else:
-    #         print(f"    ⚠️ No legend entries found")
+    #         print(f"    Warning: No legend entries found")
         
     #     # Tick formatting
     #     ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
@@ -18414,7 +18414,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Save plot
     #     if save_plots:
     #         plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-    #         print(f"✅ Plot saved as: {filename}")
+    #         print(f"Plot saved as: {filename}")
         
     #     plt.show()
         
@@ -18574,13 +18574,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             bootstrap_results = getattr(self.analysis.results, 'bootstrap_pmf_uncertainty', {})
         
         if not bootstrap_results:
-            print("❌ No bootstrap results available")
+            print("No bootstrap results available")
             return None, None
         
         if ion_types is None:
             ion_types = list(bootstrap_results.keys())
         
-        print(f"\n🎨 Creating PMF plots with bootstrap uncertainty bands")
+        print(f"\nCreating PMF plots with bootstrap uncertainty bands")
         print(f"Ion types: {ion_types}")
         print(f"Using precomputed intervals: {use_precomputed_intervals}")
         print(f"Requested confidence levels: {confidence_levels}")
@@ -18632,7 +18632,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             ci_data = result['confidence_intervals']
             print(f"Confidence intervals structure for {ion_type}: {list(ci_data.keys())}")
             
-            # 🔧 FIXED: Properly filter confidence intervals based on requested levels
+            # Properly filter confidence intervals based on requested levels
             confidence_intervals_plotted = []
             
             # Convert requested confidence levels to both decimal and percentage formats for comparison
@@ -18661,7 +18661,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 conf_level_percentage = int(conf_level_decimal * 100)
                 
-                # 🔧 Check if this CI matches any requested confidence level
+                # Check if this CI matches any requested confidence level
                 if (conf_level_decimal in requested_decimals or 
                     conf_level_percentage in requested_percentages or
                     any(abs(conf_level_decimal - req_cl) < 0.01 for req_cl in requested_decimals)):
@@ -18675,9 +18675,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                         label=f'{ion_type} {conf_level_percentage}% CI', zorder=1)
                     
                     confidence_intervals_plotted.append(f'{ion_type} {conf_level_percentage}% CI')
-                    print(f"    ✅ Added confidence band for {ion_type} ({conf_level_percentage}% CI)")
+                    print(f"    Added confidence band for {ion_type} ({conf_level_percentage}% CI)")
                 else:
-                    print(f"    ⏭️ Skipped {ion_type} ({conf_level_percentage}% CI) - not in requested levels")
+                    print(f"    ⏭Skipped {ion_type} ({conf_level_percentage}% CI) - not in requested levels")
             
             else:
                 # Multiple confidence intervals structure - check each one
@@ -18711,10 +18711,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 key_decimal = key_float / 100.0
             
                     except (ValueError, TypeError):
-                        print(f"    ⚠️ Could not parse confidence level from key: {ci_key}")
+                        print(f"    Warning: Could not parse confidence level from key: {ci_key}")
                         continue
                     
-                    # 🔧 Check if this CI matches any requested confidence level
+                    # Check if this CI matches any requested confidence level
                     if (key_decimal in requested_decimals or 
                         key_percentage in requested_percentages or
                         any(abs(key_decimal - req_cl) < 0.01 for req_cl in requested_decimals)):
@@ -18731,9 +18731,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                             label=f'{ion_type} {key_percentage}% CI', zorder=1)
                         
                         confidence_intervals_plotted.append(f'{ion_type} {key_percentage}% CI')
-                        print(f"    ✅ Added confidence band for {ion_type} ({key_percentage}% CI)")
+                        print(f"    Added confidence band for {ion_type} ({key_percentage}% CI)")
                     else:
-                        print(f"    ⏭️ Skipped {ion_type} ({key_percentage}% CI) - not in requested levels")
+                        print(f"    ⏭Skipped {ion_type} ({key_percentage}% CI) - not in requested levels")
             
             # Plot mean PMF line ON TOP (after all confidence bands)
             pmf_line = ax.plot(z_centers, mean_pmf, color=color, linewidth=linewidth, 
@@ -18743,11 +18743,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
             legend_entries.extend(confidence_intervals_plotted)
             legend_entries.append(f'{ion_type} PMF')
             
-            print(f"    ✅ Added PMF line for {ion_type}")
+            print(f"    Added PMF line for {ion_type}")
             if confidence_intervals_plotted:
-                print(f"    📊 Plotted {len(confidence_intervals_plotted)} confidence intervals")
+                print(f"    Plotted {len(confidence_intervals_plotted)} confidence intervals")
             else:
-                print(f"    ⚠️ No confidence intervals plotted for {ion_type} (none matched requested levels)")
+                print(f"    Warning: No confidence intervals plotted for {ion_type} (none matched requested levels)")
         
         # Add enhanced clay boundaries if requested (adapted from plot_pmf_vs_z)
         if show_clay_boundaries and hasattr(self.analysis.results, 'clay_interface_boundaries'):
@@ -18956,11 +18956,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Legend - Only show if show_legend is True AND we have legend entries
         if show_legend and legend_entries:
             ax.legend(fontsize=legend_fontsize, frameon=False, loc='best')
-            print(f"    ✅ Legend created with entries: {legend_entries}")
+            print(f"    Legend created with entries: {legend_entries}")
         elif not show_legend:
-            print(f"    ⚠️ Legend disabled by show_legend=False")
+            print(f"    Warning: Legend disabled by show_legend=False")
         else:
-            print(f"    ⚠️ No legend entries found")
+            print(f"    Warning: No legend entries found")
         
         # Tick formatting
         ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
@@ -18974,7 +18974,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Save plot
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Plot saved as: {filename}")
+            print(f"Plot saved as: {filename}")
         
         plt.show()
         
@@ -19026,7 +19026,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         Comparison figure
     #     """
         
-    #     print(f"\n📊 Creating PMF Bootstrap Comparison ({comparison_type})")
+    #     print(f"\nCreating PMF Bootstrap Comparison ({comparison_type})")
         
     #     ion_types = list(pmf_results.keys())
     #     n_ions = len(ion_types)
@@ -19034,13 +19034,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     # Create figure with proper subplot arrangement - FIXED
     #     fig, axes = plt.subplots(n_ions, 2, figsize=(15, 6*n_ions))
         
-    #     # CRITICAL FIX: Handle axes indexing correctly for single ion case
+    #     # Handle axes indexing correctly for single ion case
     #     if n_ions == 1:
     #         # For single ion, axes is a 1D array of length 2, not a 2D array
     #         axes = axes.reshape(1, -1)  # Make it (1, 2) shape
         
     #     for idx, ion_type in enumerate(ion_types):
-    #         # FIXED: Proper indexing for both single and multiple ion cases
+    #         # Proper indexing for both single and multiple ion cases
     #         if n_ions == 1:
     #             ax1 = axes[0, 0]  # First subplot
     #             ax2 = axes[0, 1]  # Second subplot
@@ -19065,7 +19065,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if ion_type in bootstrap_results:
     #             boot_data = bootstrap_results[ion_type]
                 
-    #             # FIXED: Use the mapped keys OR original keys
+    #             # Use the mapped keys OR original keys
     #             boot_z = boot_data.get('z_centers', boot_data.get('z_centers'))
                 
     #             # Try mapped keys first, then original keys
@@ -19076,7 +19076,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     boot_data.get('pmf_std'))
                 
     #             if boot_mean is None or boot_std is None:
-    #                 print(f"   ❌ Missing bootstrap statistics for {ion_type}")
+    #                 print(f"   Missing bootstrap statistics for {ion_type}")
     #                 print(f"      Available keys: {list(boot_data.keys())}")
     #                 ax1.text(0.5, 0.5, f'Invalid bootstrap data for {ion_type}', 
     #                         ha='center', va='center', transform=ax1.transAxes)
@@ -19176,7 +19176,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     filename = f'pmf_bootstrap_comparison_{comparison_type}.png'
     #     plt.savefig(filename, dpi=300, bbox_inches='tight')
         
-    #     print(f"✅ Comparison plot saved as: {filename}")
+    #     print(f"Comparison plot saved as: {filename}")
         
     #     plt.show()
     #     return fig
@@ -19574,20 +19574,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
             potential_data = results
         else:
             if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-                print("❌ No electrostatic potential XY data found!")
+                print("No electrostatic potential XY data found!")
                 print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
                 return None
             potential_data = self.analysis.results.electrostatic_potential_xy
         
         # Check required keys
         if 'z_slices' not in potential_data:
-            print("❌ Missing required key 'z_slices' in potential data!")
+            print("Missing required key 'z_slices' in potential data!")
             return None
         
         z_slices = potential_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in electrostatic_potential_xy")
+            print("No z-slice data available in electrostatic_potential_xy")
             return None
         
         # Get available z-centers from the slices
@@ -19605,10 +19605,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         
         # Determine color scale from all data
         all_grids = []
@@ -19618,7 +19618,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 all_grids.append(slice_data['negative_potential_grid'])
         
         if not all_grids:
-            print("❌ No negative potential grids found!")
+            print("No negative potential grids found!")
             return None
         
         # Calculate color scale
@@ -19627,7 +19627,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if vmax is None:
             vmax = max(np.max(grid) for grid in all_grids)
         
-        print(f"📊 Color scale: {vmin:.4f} to {vmax:.4f}")
+        print(f"Color scale: {vmin:.4f} to {vmax:.4f}")
         
         # Function to create single plot
         def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -19706,7 +19706,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     antialiased=surface_antialiased,
                                     shade=surface_lighting)
                 
-                # 🔧 FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+                # REMOVE GRAY GRID BACKGROUND - make panes transparent
                 # ax.invert_xaxis()
                 ax.xaxis.pane.fill = False
                 ax.yaxis.pane.fill = False
@@ -19756,7 +19756,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Save and/or show individual figures
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 slice_data = z_slices[z_idx]
@@ -19766,7 +19766,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+                    print(f"    Warning: No negative potential grid for z-slice {z_idx}")
                     continue
                 
                 potential_grid = slice_data['negative_potential_grid']
@@ -19812,7 +19812,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if save_individual_figures:
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -19822,7 +19822,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Create combined figure
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
             
             n_plots = len(z_indices_to_plot)
             if n_plots == 1:
@@ -19860,7 +19860,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+                    print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
                     ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
                         ha='center', va='center', transform=ax.transAxes)
                     if show_title:
@@ -19904,7 +19904,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if save_combined_figure:
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                print(f"✅ Saved combined: {combined_filename}")
+                print(f"Saved combined: {combined_filename}")
             
             plt.show()
         else:
@@ -20195,7 +20195,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -20203,13 +20203,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -20227,14 +20227,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
     #     if show_si_network or show_mgo_atoms:
-    #         print(f"🔸 Clay atom overlays: Si network={show_si_network}, Mg atoms={show_mgo_atoms}")
+    #         print(f"Clay atom overlays: Si network={show_si_network}, Mg atoms={show_mgo_atoms}")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -20244,7 +20244,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # 🆕 Calculate separate scales for Z-axis and colorbar
@@ -20261,12 +20261,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # 🆕 GET CLAY ATOM POSITIONS (reuse from ion heatmap method)
     #     si_positions = None
@@ -20281,7 +20281,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         si_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                     print(f"Found {len(si_atoms)} Si atoms")
                 
     #             if show_mgo_atoms:
     #                 mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -20290,7 +20290,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         mgo_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                     print(f"Found {len(mgo_atoms)} Mg atoms")
                             
     #         except Exception as e:
     #             print(f"Warning: Could not load clay atoms: {e}")
@@ -20323,10 +20323,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_mg_radius = 0.72
     #         scaled_radius = base_mg_radius * mg_vdw_scaling
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
-    #             # ✅ GET AXIS LIMITS FOR CLIPPING (2D mode)
+    #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
     #             x_min, x_max = ax.get_xlim()
     #             y_min, y_max = ax.get_ylim()
     #             print(f"      Axis limits: X=[{x_min:.1f}, {x_max:.1f}], Y=[{y_min:.1f}, {y_max:.1f}]")
@@ -20404,12 +20404,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         si_pos = si_positions[final_mask]
             
     #         if not is_3d:
-    #             # ✅ GET AXIS LIMITS FOR CLIPPING (2D mode)
+    #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
     #             x_min, x_max = ax.get_xlim()
     #             y_min, y_max = ax.get_ylim()
     #             print(f"      Axis limits: X=[{x_min:.1f}, {x_max:.1f}], Y=[{y_min:.1f}, {y_max:.1f}]")
             
-    #         print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
     #         si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -20499,14 +20499,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     def _add_clay_contour_overlay(ax, z_center, is_3d=False, clay_offset=None, potential_surface=None):
     #         """Add clay atom contours with intelligent base positioning"""
     #         if not overlay_clay_contours or clay_contour_results is None:
-    #             print(f"    ⚠️ Clay contours disabled or no clay results")
+    #             print(f"    Warning: Clay contours disabled or no clay results")
     #             return
             
     #         if not clay_contour_results.get('z_slices'):
-    #             print(f"    ⚠️ No z_slices in clay_contour_results")
+    #             print(f"    Warning: No z_slices in clay_contour_results")
     #             return
             
-    #         print(f"    🧱 Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
+    #         print(f"    Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
             
     #         # Debug clay results structure
     #         print(f"    Clay results z-slices:")
@@ -20527,10 +20527,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     best_clay_slice = clay_slice
             
     #         if best_clay_slice is None:
-    #             print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+    #             print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
     #             return
             
-    #         print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+    #         print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
     #         # Try different possible grid names
     #         clay_grid = None
@@ -20541,16 +20541,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if name in best_clay_slice and best_clay_slice[name] is not None:
     #                 clay_grid = best_clay_slice[name]
     #                 grid_name = name
-    #                 print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+    #                 print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
     #                 break
             
     #         if clay_grid is None:
-    #             print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+    #             print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
     #             return
             
     #         # Get coordinate arrays
     #         if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-    #             print(f"    ❌ Missing coordinate arrays in clay slice")
+    #             print(f"    Missing coordinate arrays in clay slice")
     #             return
             
     #         x_centers = best_clay_slice['x_centers']
@@ -20561,7 +20561,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         print(f"    Y range: {y_centers.min():.1f} to {y_centers.max():.1f}")
             
     #         if np.max(clay_grid) == 0:
-    #             print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+    #             print(f"    Warning: Clay grid is all zeros - no contours to draw")
     #             return
             
     #         # Transform clay coordinates to match electrostatic coordinates
@@ -20575,7 +20575,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Create meshgrid for contouring with transformed coordinates
     #         X, Y = np.meshgrid(x_clay_transformed, y_clay_transformed)
             
-    #         # 🔧 FIX: Calculate proper base plane for each figure
+    #         # Calculate proper base plane for each figure
     #         # Priority 1: User-specified clay_surface_offset
     #         if clay_offset is not None:
     #             if potential_surface is not None:
@@ -20609,7 +20609,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Calculate contour levels
     #         non_zero_values = clay_grid[clay_grid > 0]
     #         if len(non_zero_values) == 0:
-    #             print(f"    ⚠️ No non-zero values in clay grid")
+    #             print(f"    Warning: No non-zero values in clay grid")
     #             return
             
     #         if mg_contour_levels == 1:
@@ -20645,7 +20645,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 alpha=mg_contour_alpha * 0.7,
     #                                 linewidths=mg_contour_linewidth)
                     
-    #                 print(f"    ✅ Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
+    #                 print(f"    Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
                     
     #             else:
     #                 # For 2D plots, add regular contours with transformed coordinates
@@ -20655,10 +20655,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         alpha=mg_contour_alpha,
     #                         linewidths=mg_contour_linewidth)
                     
-    #                 print(f"    ✅ Added 2D clay contours with {len(levels)} levels")
+    #                 print(f"    Added 2D clay contours with {len(levels)} levels")
                     
     #         except Exception as e:
-    #             print(f"    ❌ Error creating contours: {e}")
+    #             print(f"    Error creating contours: {e}")
     #             import traceback
     #             traceback.print_exc()
                 
@@ -20714,7 +20714,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # Apply colors to bars
     #                 bars.set_facecolors(colors)
                 
-    #             # ✅ CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             # Transform coordinates to match 2D coordinate system
     #             x_display_min = x_centers.min() - x_centers.min()  # Start from 0
     #             x_display_max = x_centers.max() - x_centers.min()
@@ -20725,7 +20725,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax.set_xlim(x_display_min, x_display_max)
     #             ax.set_ylim(y_display_min, y_display_max)
                 
-    #             print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+    #             print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=True)
@@ -20792,17 +20792,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 antialiased=surface_antialiased,
     #                                 shade=surface_lighting)
                 
-    #             # ✅ CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_display.min(), x_display.max())
     #             ax.set_ylim(y_display.min(), y_display.max())
                 
-    #             print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+    #             print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=True)
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-    #             # 🔧 FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -20856,11 +20856,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # ✅ CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_extent[0], x_extent[1])
     #             ax.set_ylim(y_extent[0], y_extent[1])
                 
-    #             print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+    #             print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=False)
@@ -20878,7 +20878,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -20888,7 +20888,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -20940,7 +20940,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     atom_suffix += '_with_atoms'
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -20950,7 +20950,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -20988,7 +20988,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -21038,7 +21038,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 atom_suffix += '_with_atoms'
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -21060,7 +21060,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 Clay overlay summary
     #     if overlay_clay_contours:
-    #         print(f"\n🧱 Clay Overlay Summary:")
+    #         print(f"\nClay Overlay Summary:")
     #         print(f"  Clay contours: ENABLED")
     #         print(f"  Contour color: {mg_contour_color}")
     #         print(f"  Contour levels: {mg_contour_levels}")
@@ -21070,7 +21070,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 Clay atom overlay summary
     #     if show_si_network or show_mgo_atoms:
-    #         print(f"\n🔸 Clay Atom Overlay Summary:")
+    #         print(f"\nClay Atom Overlay Summary:")
     #         if show_si_network:
     #             print(f"  Si network: ENABLED")
     #             print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -21382,7 +21382,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -21390,13 +21390,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -21414,14 +21414,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+    #         print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -21431,7 +21431,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # Calculate separate scales for Z-axis and colorbar
@@ -21448,12 +21448,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # GET CLAY ATOM POSITIONS for overlays
     #     si_positions = None
@@ -21468,7 +21468,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         si_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                     print(f"Found {len(si_atoms)} Si atoms")
                 
     #             if show_mgo_atoms:
     #                 mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -21477,7 +21477,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         mgo_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                     print(f"Found {len(mgo_atoms)} Mg atoms")
                             
     #         except Exception as e:
     #             print(f"Warning: Could not load clay atoms: {e}")
@@ -21511,7 +21511,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_mg_radius = 0.72
     #         scaled_radius = base_mg_radius * mg_vdw_scaling
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -21595,7 +21595,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             x_min, x_max = ax.get_xlim()
     #             y_min, y_max = ax.get_ylim()
             
-    #         print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
     #         si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -21705,7 +21705,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_si_radius = 1.11  # Si VdW radius
     #         scaled_radius = base_si_radius * si_vdw_scaling
             
-    #         print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -21814,7 +21814,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # Apply colors to bars
     #                 bars.set_facecolors(colors)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             # Transform coordinates to match 2D coordinate system
     #             x_display_min = x_centers.min() - x_centers.min()  # Start from 0
     #             x_display_max = x_centers.max() - x_centers.min()
@@ -21825,7 +21825,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax.set_xlim(x_display_min, x_display_max)
     #             ax.set_ylim(y_display_min, y_display_max)
                 
-    #             print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+    #             print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=True)
@@ -21854,7 +21854,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             return None  # No colorbar for 3D mode in this implementation
             
     #         elif plot_mode == 'surface':
-    #             # NEW: 3D smooth surface mode
+    #             # 3D smooth surface mode
     #             from mpl_toolkits.mplot3d import Axes3D
     #             from scipy.ndimage import gaussian_filter
                 
@@ -21893,18 +21893,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 antialiased=surface_antialiased,
     #                                 shade=surface_lighting)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_display.min(), x_display.max())
     #             ax.set_ylim(y_display.min(), y_display.max())
                 
-    #             print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+    #             print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=True)
     #             add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-    #             # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -21958,11 +21958,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_extent[0], x_extent[1])
     #             ax.set_ylim(y_extent[0], y_extent[1])
                 
-    #             print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+    #             print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=False)
@@ -21981,7 +21981,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -21991,7 +21991,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -22042,7 +22042,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     atom_suffix += '_with_atoms'
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{atom_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -22052,7 +22052,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -22090,7 +22090,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -22139,7 +22139,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 atom_suffix += '_with_atoms'
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{atom_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -22161,7 +22161,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Clay atom overlay summary
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"\n🔸 Clay Atom Overlay Summary:")
+    #         print(f"\nClay Atom Overlay Summary:")
     #         if show_si_network:
     #             print(f"  Si network: ENABLED")
     #             print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -22332,7 +22332,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     """
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -22340,13 +22340,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -22364,14 +22364,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+    #         print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -22381,7 +22381,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # Calculate separate scales for Z-axis and colorbar
@@ -22398,12 +22398,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # GET CLAY ATOM POSITIONS for overlays
     #     si_positions = None
@@ -22418,7 +22418,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         si_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                     print(f"Found {len(si_atoms)} Si atoms")
                 
     #             if show_mgo_atoms:
     #                 mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -22427,7 +22427,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         mgo_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                     print(f"Found {len(mgo_atoms)} Mg atoms")
                             
     #         except Exception as e:
     #             print(f"Warning: Could not load clay atoms: {e}")
@@ -22461,7 +22461,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_mg_radius = 0.72
     #         scaled_radius = base_mg_radius * mg_vdw_scaling
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -22545,7 +22545,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             x_min, x_max = ax.get_xlim()
     #             y_min, y_max = ax.get_ylim()
             
-    #         print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
     #         si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -22655,7 +22655,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_si_radius = 1.11  # Si VdW radius
     #         scaled_radius = base_si_radius * si_vdw_scaling
             
-    #         print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -22764,7 +22764,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # Apply colors to bars
     #                 bars.set_facecolors(colors)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             # Transform coordinates to match 2D coordinate system
     #             x_display_min = x_centers.min() - x_centers.min()  # Start from 0
     #             x_display_max = x_centers.max() - x_centers.min()
@@ -22775,7 +22775,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax.set_xlim(x_display_min, x_display_max)
     #             ax.set_ylim(y_display_min, y_display_max)
                 
-    #             print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+    #             print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=True)
@@ -22804,7 +22804,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             return None  # No colorbar for 3D mode in this implementation
             
     #         elif plot_mode == 'surface':
-    #             # NEW: 3D smooth surface mode
+    #             # 3D smooth surface mode
     #             from mpl_toolkits.mplot3d import Axes3D
     #             from scipy.ndimage import gaussian_filter
                 
@@ -22843,18 +22843,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 antialiased=surface_antialiased,
     #                                 shade=surface_lighting)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_display.min(), x_display.max())
     #             ax.set_ylim(y_display.min(), y_display.max())
                 
-    #             print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+    #             print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
     #             # NOW call clay overlay functions with correct axis limits
     #             add_si_network_fixed(ax, z_center, is_3d=True)
     #             add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-    #             # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -22908,11 +22908,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_extent[0], x_extent[1])
     #             ax.set_ylim(y_extent[0], y_extent[1])
                 
-    #             print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+    #             print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
     #             # Add clay contours if requested (FIXED)
     #             if overlay_clay_contours:
@@ -22941,7 +22941,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -22951,7 +22951,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -23003,7 +23003,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     atom_suffix += '_with_atoms'
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{atom_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -23013,7 +23013,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -23051,7 +23051,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -23100,7 +23100,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 atom_suffix += '_with_atoms'
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{atom_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -23122,7 +23122,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Clay atom overlay summary
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"\n🔸 Clay Atom Overlay Summary:")
+    #         print(f"\nClay Atom Overlay Summary:")
     #         if show_si_network:
     #             print(f"  Si network: ENABLED")
     #             print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -23145,7 +23145,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         print(f"  Clay z-tolerance: {clay_z_tolerance}Å")
         
     #     if overlay_clay_contours:
-    #         print(f"\n🧱 Clay Contour Overlay:")
+    #         print(f"\nClay Contour Overlay:")
     #         print(f"  Contour levels: {mg_contour_levels}")
     #         print(f"  Contour color: {mg_contour_color}")
     #         print(f"  Contour alpha: {mg_contour_alpha}")
@@ -23273,7 +23273,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     """
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -23281,13 +23281,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -23305,14 +23305,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+    #         print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -23322,7 +23322,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # Calculate separate scales for Z-axis and colorbar
@@ -23339,12 +23339,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # GET CLAY ATOM POSITIONS for overlays
     #     si_positions = None
@@ -23359,7 +23359,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         si_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                     print(f"Found {len(si_atoms)} Si atoms")
                 
     #             if show_mgo_atoms:
     #                 mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -23368,7 +23368,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         mgo_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                     print(f"Found {len(mgo_atoms)} Mg atoms")
                             
     #         except Exception as e:
     #             print(f"Warning: Could not load clay atoms: {e}")
@@ -23402,10 +23402,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         mg_positions = mgo_positions[final_mask]
             
-    #         # FIXED: Use correct scaling calculation
+    #         # Use correct scaling calculation
     #         scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -23489,7 +23489,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             x_min, x_max = ax.get_xlim()
     #             y_min, y_max = ax.get_ylim()
             
-    #         print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
     #         si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -23595,10 +23595,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         si_atom_positions = si_positions[final_mask]
             
-    #         # FIXED: Use correct scaling calculation
+    #         # Use correct scaling calculation
     #         scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-    #         print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -23656,14 +23656,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     circle.set_clip_box(ax.bbox)
     #                     ax.add_patch(circle)
 
-    #     # FIXED CLAY CONTOUR OVERLAY FUNCTION
+    #     # CLAY CONTOUR OVERLAY FUNCTION
     #     def _add_clay_contour_overlay(ax, z_center, clay_contour_results, contour_params):
     #         """Add clay atom contours (lines only, no fill) to existing plots"""
     #         if clay_contour_results is None or not clay_contour_results.get('z_slices'):
-    #             print(f"    ⚠️ No clay contour results available")
+    #             print(f"    Warning: No clay contour results available")
     #             return
             
-    #         print(f"    🧱 Adding clay contours for z={z_center:.1f}Å...")
+    #         print(f"    Adding clay contours for z={z_center:.1f}Å...")
             
     #         # Find the best matching clay slice
     #         best_clay_slice = None
@@ -23678,10 +23678,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     best_clay_slice = clay_slice
             
     #         if best_clay_slice is None:
-    #             print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+    #             print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
     #             return
             
-    #         print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+    #         print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
     #         # Try different possible grid names
     #         clay_grid = None
@@ -23692,23 +23692,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if name in best_clay_slice and best_clay_slice[name] is not None:
     #                 clay_grid = best_clay_slice[name]
     #                 grid_name = name
-    #                 print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+    #                 print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
     #                 break
             
     #         if clay_grid is None:
-    #             print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+    #             print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
     #             return
             
     #         # Get coordinate arrays
     #         if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-    #             print(f"    ❌ Missing coordinate arrays in clay slice")
+    #             print(f"    Missing coordinate arrays in clay slice")
     #             return
             
     #         x_centers = best_clay_slice['x_centers']
     #         y_centers = best_clay_slice['y_centers']
             
     #         if np.max(clay_grid) == 0:
-    #             print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+    #             print(f"    Warning: Clay grid is all zeros - no contours to draw")
     #             return
             
     #         # Transform clay coordinates to match electrostatic coordinates (start from 0)
@@ -23721,7 +23721,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Calculate contour levels
     #         non_zero_values = clay_grid[clay_grid > 0]
     #         if len(non_zero_values) == 0:
-    #             print(f"    ⚠️ No non-zero values in clay grid")
+    #             print(f"    Warning: No non-zero values in clay grid")
     #             return
             
     #         if mg_contour_levels == 1:
@@ -23741,10 +23741,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     alpha=mg_contour_alpha,
     #                     linewidths=mg_contour_linewidth)
                 
-    #             print(f"    ✅ Added clay contours with {len(levels)} levels")
+    #             print(f"    Added clay contours with {len(levels)} levels")
                 
     #         except Exception as e:
-    #             print(f"    ❌ Error creating contours: {e}")
+    #             print(f"    Error creating contours: {e}")
 
     #     # Function to create single plot
     #     def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -23797,7 +23797,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # Apply colors to bars
     #                 bars.set_facecolors(colors)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             # Transform coordinates to match 2D coordinate system
     #             x_display_min = x_centers.min() - x_centers.min()  # Start from 0
     #             x_display_max = x_centers.max() - x_centers.min()
@@ -23808,9 +23808,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax.set_xlim(x_display_min, x_display_max)
     #             ax.set_ylim(y_display_min, y_display_max)
                 
-    #             print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+    #             print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
-    #             # FIXED: Add clay contours for 3D mode
+    #             # Add clay contours for 3D mode
     #             if overlay_clay_contours and clay_contour_results:
     #                 contour_params = {
     #                     'mg_contour_levels': mg_contour_levels,
@@ -23826,11 +23826,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
     #             # Set labels for 3D with LARGER SPACING
-    #             ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-    #             ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+    #             Ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+    #             Ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
     #             ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 
-    #             # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+    #             # ADJUST TICK LABEL PADDING FOR Y-AXIS
     #             ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
     #             ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
     #             ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -23852,7 +23852,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             return None  # No colorbar for 3D mode in this implementation
             
     #         elif plot_mode == 'surface':
-    #             # NEW: 3D smooth surface mode
+    #             # 3D smooth surface mode
     #             from mpl_toolkits.mplot3d import Axes3D
     #             from scipy.ndimage import gaussian_filter
                 
@@ -23891,13 +23891,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 antialiased=surface_antialiased,
     #                                 shade=surface_lighting)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_display.min(), x_display.max())
     #             ax.set_ylim(y_display.min(), y_display.max())
                 
-    #             print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+    #             print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
-    #             # FIXED: Add clay contours for surface mode
+    #             # Add clay contours for surface mode
     #             if overlay_clay_contours and clay_contour_results:
     #                 contour_params = {
     #                     'mg_contour_levels': mg_contour_levels,
@@ -23912,7 +23912,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-    #             # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -23928,11 +23928,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax.zaxis.pane.set_alpha(0)
 
     #             # Set labels for 3D surface with LARGER SPACING
-    #             ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-    #             ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+    #             Ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+    #             Ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
     #             ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 
-    #             # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+    #             # ADJUST TICK LABEL PADDING FOR Y-AXIS
     #             ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
     #             ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
     #             ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -23971,13 +23971,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+    #             # Set axis limits BEFORE clay overlay functions
     #             ax.set_xlim(x_extent[0], x_extent[1])
     #             ax.set_ylim(y_extent[0], y_extent[1])
                 
-    #             print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+    #             print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
-    #             # FIXED: Add clay contours for 2D mode
+    #             # Add clay contours for 2D mode
     #             if overlay_clay_contours and clay_contour_results:
     #                 contour_params = {
     #                     'mg_contour_levels': mg_contour_levels,
@@ -24004,7 +24004,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -24014,14 +24014,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
     #             x_centers = slice_data['x_centers']
     #             y_centers = slice_data['y_centers']
                 
-    #             # ✅ FIX 3: INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
+    #             # INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
     #             if plot_mode == '3d' or plot_mode == 'surface':
     #                 # Use larger figure size for 3D to accommodate Y-axis labels
     #                 adjusted_individual_figsize = (individual_figsize[0] * 1.2, individual_figsize[1] * 1.1)
@@ -24056,7 +24056,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     cbar.set_label('Negative Potential', fontsize=colorbar_label_fontsize)
     #                     cbar.ax.tick_params(labelsize=tick_fontsize)
                 
-    #             # ✅ FIX 4: USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
+    #             # USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
     #             if plot_mode == '3d' or plot_mode == 'surface':
     #                 # For 3D plots, use manual spacing to prevent Y-label cropping
     #                 plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -24071,7 +24071,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     atom_suffix += '_with_atoms'
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{atom_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -24081,12 +24081,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
     #             if plot_mode == '3d' or plot_mode == 'surface':
-    #                 # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
+    #                 # INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
     #                 adjusted_figsize = (figsize[0] * 1.2, figsize[1] * 1.1)
     #                 fig = plt.figure(figsize=adjusted_figsize)
     #                 ax = fig.add_subplot(111, projection='3d')
@@ -24099,7 +24099,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             nrows = (n_plots - 1) // ncols + 1
                 
     #             if plot_mode == '3d' or plot_mode == 'surface':
-    #                 # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
+    #                 # INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
     #                 adjusted_figsize = (figsize[0] * 1.3, figsize[1] * 1.2)
     #                 fig = plt.figure(figsize=adjusted_figsize)
     #                 axes = []
@@ -24123,7 +24123,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -24160,13 +24160,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 else:
     #                     axes[i].axis('off')
             
-    #         # ✅ FIX 6: USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
+    #         # USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
     #         if plot_mode == '3d' or plot_mode == 'surface':
     #             # For 3D multi-panel plots, use manual spacing to prevent overlap
     #             if n_plots > 1:
     #                 # More space for multi-panel 3D figures
     #                 plt.subplots_adjust(left=0.08, right=0.92, bottom=0.08, top=0.92, 
-    #                                 wspace=0.4, hspace=0.3)  # ✅ Increased wspace for Y-label spacing
+    #                                 wspace=0.4, hspace=0.3)  # Increased wspace for Y-label spacing
     #             else:
     #                 # Single 3D plot
     #                 plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -24181,7 +24181,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 atom_suffix += '_with_atoms'
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{atom_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -24203,7 +24203,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Clay atom overlay summary
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"\n🔸 Clay Atom Overlay Summary:")
+    #         print(f"\nClay Atom Overlay Summary:")
     #         if show_si_network:
     #             print(f"  Si network: ENABLED")
     #             print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -24226,7 +24226,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         print(f"  Clay z-tolerance: {clay_z_tolerance}Å")
         
     #     if overlay_clay_contours:
-    #         print(f"\n🧱 Clay Contour Overlay:")
+    #         print(f"\nClay Contour Overlay:")
     #         print(f"  Contour levels: {mg_contour_levels}")
     #         print(f"  Contour color: {mg_contour_color}")
     #         print(f"  Contour alpha: {mg_contour_alpha}")
@@ -24246,12 +24246,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     else:
     #         print(f"  2D parameters: cmap={cmap}, interpolation={interpolation}")
         
-    #     print(f"  📏 Y-AXIS LABEL FIXES APPLIED:")
-    #     print(f"    ✅ Added labelpad=15 for X/Y axis labels")
-    #     print(f"    ✅ Added pad=10 for Y-axis tick labels") 
-    #     print(f"    ✅ Increased figure sizes for 3D plots")
-    #     print(f"    ✅ Used subplots_adjust() instead of tight_layout() for 3D")
-    #     print(f"    ✅ Increased wspace=0.4 for multi-panel 3D plots")
+    #     print(f"  Y-AXIS LABEL FIXES APPLIED:")
+    #     print(f"    Added labelpad=15 for X/Y axis labels")
+    #     print(f"    Added pad=10 for Y-axis tick labels")
+    #     print(f"    Increased figure sizes for 3D plots")
+    #     print(f"    Used subplots_adjust() instead of tight_layout() for 3D")
+    #     print(f"    Increased wspace=0.4 for multi-panel 3D plots")
         
     #     print(f"  Note: Higher bars/intensity = more negative potential = stronger negative charge")
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
@@ -24364,20 +24364,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
             potential_data = results
         else:
             if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-                print("❌ No electrostatic potential XY data found!")
+                print("No electrostatic potential XY data found!")
                 print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
                 return None
             potential_data = self.analysis.results.electrostatic_potential_xy
         
         # Check required keys
         if 'z_slices' not in potential_data:
-            print("❌ Missing required key 'z_slices' in potential data!")
+            print("Missing required key 'z_slices' in potential data!")
             return None
         
         z_slices = potential_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in electrostatic_potential_xy")
+            print("No z-slice data available in electrostatic_potential_xy")
             return None
         
         # Get available z-centers from the slices
@@ -24395,14 +24395,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         if overlay_clay_contours:
-            print(f"🧱 Clay contour overlay: ENABLED")
+            print(f"Clay contour overlay: ENABLED")
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+            print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
         # Determine color scale from all data
         all_grids = []
@@ -24412,7 +24412,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 all_grids.append(slice_data['negative_potential_grid'])
         
         if not all_grids:
-            print("❌ No negative potential grids found!")
+            print("No negative potential grids found!")
             return None
         
         # Calculate separate scales for Z-axis and colorbar
@@ -24429,12 +24429,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
         colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-        print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-        print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+        print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+        print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
         if z_scale_factor is not None:
-            print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+            print(f"Z-axis scaling factor: {z_scale_factor}x")
         if z_axis_limit is not None:
-            print(f"📏 Z-axis limit: {z_axis_limit}")
+            print(f"Z-axis limit: {z_axis_limit}")
         
         # GET CLAY ATOM POSITIONS for overlays
         si_positions = None
@@ -24449,7 +24449,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -24458,7 +24458,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
                             
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
@@ -24492,10 +24492,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             mg_positions = mgo_positions[final_mask]
             
-            # FIXED: Use correct scaling calculation
+            # Use correct scaling calculation
             scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-            print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -24579,7 +24579,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 x_min, x_max = ax.get_xlim()
                 y_min, y_max = ax.get_ylim()
             
-            print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+            print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
             si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -24685,10 +24685,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             si_atom_positions = si_positions[final_mask]
             
-            # FIXED: Use correct scaling calculation
+            # Use correct scaling calculation
             scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-            print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -24746,14 +24746,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         circle.set_clip_box(ax.bbox)
                         ax.add_patch(circle)
 
-        # FIXED CLAY CONTOUR OVERLAY FUNCTION
+        # CLAY CONTOUR OVERLAY FUNCTION
         def _add_clay_contour_overlay(ax, z_center, clay_contour_results, contour_params):
             """Add clay atom contours (lines only, no fill) to existing plots"""
             if clay_contour_results is None or not clay_contour_results.get('z_slices'):
-                print(f"    ⚠️ No clay contour results available")
+                print(f"    Warning: No clay contour results available")
                 return
             
-            print(f"    🧱 Adding clay contours for z={z_center:.1f}Å...")
+            print(f"    Adding clay contours for z={z_center:.1f}Å...")
             
             # Find the best matching clay slice
             best_clay_slice = None
@@ -24768,10 +24768,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         best_clay_slice = clay_slice
             
             if best_clay_slice is None:
-                print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+                print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
                 return
             
-            print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+            print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
             # Try different possible grid names
             clay_grid = None
@@ -24782,23 +24782,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if name in best_clay_slice and best_clay_slice[name] is not None:
                     clay_grid = best_clay_slice[name]
                     grid_name = name
-                    print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+                    print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
                     break
             
             if clay_grid is None:
-                print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+                print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
                 return
             
             # Get coordinate arrays
             if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-                print(f"    ❌ Missing coordinate arrays in clay slice")
+                print(f"    Missing coordinate arrays in clay slice")
                 return
             
             x_centers = best_clay_slice['x_centers']
             y_centers = best_clay_slice['y_centers']
             
             if np.max(clay_grid) == 0:
-                print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+                print(f"    Warning: Clay grid is all zeros - no contours to draw")
                 return
             
             # Transform clay coordinates to match electrostatic coordinates (start from 0)
@@ -24811,7 +24811,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Calculate contour levels
             non_zero_values = clay_grid[clay_grid > 0]
             if len(non_zero_values) == 0:
-                print(f"    ⚠️ No non-zero values in clay grid")
+                print(f"    Warning: No non-zero values in clay grid")
                 return
             
             if mg_contour_levels == 1:
@@ -24831,10 +24831,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         alpha=mg_contour_alpha,
                         linewidths=mg_contour_linewidth)
                 
-                print(f"    ✅ Added clay contours with {len(levels)} levels")
+                print(f"    Added clay contours with {len(levels)} levels")
                 
             except Exception as e:
-                print(f"    ❌ Error creating contours: {e}")
+                print(f"    Error creating contours: {e}")
 
         # Function to create single plot
         def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -24887,7 +24887,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Apply colors to bars
                     bars.set_facecolors(colors)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 # Transform coordinates to match 2D coordinate system
                 x_display_min = x_centers.min() - x_centers.min()  # Start from 0
                 x_display_max = x_centers.max() - x_centers.min()
@@ -24898,9 +24898,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_display_min, x_display_max)
                 ax.set_ylim(y_display_min, y_display_max)
                 
-                print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+                print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
-                # FIXED: Add clay contours for 3D mode
+                # Add clay contours for 3D mode
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -24916,11 +24916,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
                 # Set labels for 3D with LARGER SPACING
-                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
                 ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 
-                # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+                # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -24942,7 +24942,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 return None  # No colorbar for 3D mode in this implementation
             
             elif plot_mode == 'surface':
-                # NEW: 3D smooth surface mode
+                # 3D smooth surface mode
                 from mpl_toolkits.mplot3d import Axes3D
                 from scipy.ndimage import gaussian_filter
                 
@@ -24981,13 +24981,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     antialiased=surface_antialiased,
                                     shade=surface_lighting)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 ax.set_xlim(x_display.min(), x_display.max())
                 ax.set_ylim(y_display.min(), y_display.max())
                 
-                print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+                print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
-                # FIXED: Add clay contours for surface mode
+                # Add clay contours for surface mode
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -25002,7 +25002,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
                 add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-                # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+                # REMOVE GRAY GRID BACKGROUND - make panes transparent
                 ax.invert_xaxis()
                 ax.invert_yaxis()
                 ax.xaxis.pane.fill = False
@@ -25018,11 +25018,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.zaxis.pane.set_alpha(0)
 
                 # Set labels for 3D surface with LARGER SPACING
-                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
                 ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 
-                # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+                # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -25061,13 +25061,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 ax.set_xlim(x_extent[0], x_extent[1])
                 ax.set_ylim(y_extent[0], y_extent[1])
                 
-                print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+                print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
-                # FIXED: Add clay contours for 2D mode
+                # Add clay contours for 2D mode
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -25094,7 +25094,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Save and/or show individual figures
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 slice_data = z_slices[z_idx]
@@ -25104,14 +25104,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+                    print(f"    Warning: No negative potential grid for z-slice {z_idx}")
                     continue
                 
                 potential_grid = slice_data['negative_potential_grid']
                 x_centers = slice_data['x_centers']
                 y_centers = slice_data['y_centers']
                 
-                # ✅ FIX 3: INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
+                # INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
                 if plot_mode == '3d' or plot_mode == 'surface':
                     # Use larger figure size for 3D to accommodate Y-axis labels
                     adjusted_individual_figsize = (individual_figsize[0] * 1.2, individual_figsize[1] * 1.1)
@@ -25146,7 +25146,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         cbar.set_label('Negative Potential', fontsize=colorbar_label_fontsize)
                         cbar.ax.tick_params(labelsize=tick_fontsize)
                 
-                # ✅ FIX 4: USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
+                # USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
                 if plot_mode == '3d' or plot_mode == 'surface':
                     # For 3D plots, use manual spacing to prevent Y-label cropping
                     plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -25161,7 +25161,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         atom_suffix += '_with_atoms'
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{atom_suffix}.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -25171,12 +25171,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Create combined figure
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
             
             n_plots = len(z_indices_to_plot)
             if n_plots == 1:
                 if plot_mode == '3d' or plot_mode == 'surface':
-                    # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
+                    # INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
                     adjusted_figsize = (figsize[0] * 1.2, figsize[1] * 1.1)
                     fig = plt.figure(figsize=adjusted_figsize)
                     ax = fig.add_subplot(111, projection='3d')
@@ -25189,7 +25189,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 nrows = (n_plots - 1) // ncols + 1
                 
                 if plot_mode == '3d' or plot_mode == 'surface':
-                    # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
+                    # INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
                     adjusted_figsize = (figsize[0] * 1.3, figsize[1] * 1.2)
                     fig = plt.figure(figsize=adjusted_figsize)
                     axes = []
@@ -25213,7 +25213,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+                    print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
                     ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
                         ha='center', va='center', transform=ax.transAxes)
                     if show_title:
@@ -25250,13 +25250,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     else:
                         axes[i].axis('off')
             
-            # ✅ FIX 6: USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
+            # USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
             if plot_mode == '3d' or plot_mode == 'surface':
                 # For 3D multi-panel plots, use manual spacing to prevent overlap
                 if n_plots > 1:
                     # More space for multi-panel 3D figures
                     plt.subplots_adjust(left=0.08, right=0.92, bottom=0.08, top=0.92, 
-                                    wspace=0.4, hspace=0.3)  # ✅ Increased wspace for Y-label spacing
+                                    wspace=0.4, hspace=0.3)  # Increased wspace for Y-label spacing
                 else:
                     # Single 3D plot
                     plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -25271,7 +25271,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     atom_suffix += '_with_atoms'
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{atom_suffix}.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                print(f"✅ Saved combined: {combined_filename}")
+                print(f"Saved combined: {combined_filename}")
             
             plt.show()
         else:
@@ -25293,7 +25293,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay atom overlay summary
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"\n🔸 Clay Atom Overlay Summary:")
+            print(f"\nClay Atom Overlay Summary:")
             if show_si_network:
                 print(f"  Si network: ENABLED")
                 print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -25316,7 +25316,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print(f"  Clay z-tolerance: {clay_z_tolerance}Å")
         
         if overlay_clay_contours:
-            print(f"\n🧱 Clay Contour Overlay:")
+            print(f"\nClay Contour Overlay:")
             print(f"  Contour levels: {mg_contour_levels}")
             print(f"  Contour color: {mg_contour_color}")
             print(f"  Contour alpha: {mg_contour_alpha}")
@@ -25336,12 +25336,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         else:
             print(f"  2D parameters: cmap={cmap}, interpolation={interpolation}")
         
-        print(f"  📏 Y-AXIS LABEL FIXES APPLIED:")
-        print(f"    ✅ Added labelpad=15 for X/Y axis labels")
-        print(f"    ✅ Added pad=10 for Y-axis tick labels") 
-        print(f"    ✅ Increased figure sizes for 3D plots")
-        print(f"    ✅ Used subplots_adjust() instead of tight_layout() for 3D")
-        print(f"    ✅ Increased wspace=0.4 for multi-panel 3D plots")
+        print(f"  Y-AXIS LABEL FIXES APPLIED:")
+        print(f"    Added labelpad=15 for X/Y axis labels")
+        print(f"    Added pad=10 for Y-axis tick labels") 
+        print(f"    Increased figure sizes for 3D plots")
+        print(f"    Used subplots_adjust() instead of tight_layout() for 3D")
+        print(f"    Increased wspace=0.4 for multi-panel 3D plots")
         
         print(f"  Note: Higher bars/intensity = more negative potential = stronger negative charge")
         if show_si_network or show_mgo_atoms or show_si_atoms:
@@ -25455,20 +25455,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
             potential_data = results
         else:
             if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-                print("❌ No electrostatic potential XY data found!")
+                print("No electrostatic potential XY data found!")
                 print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
                 return None
             potential_data = self.analysis.results.electrostatic_potential_xy
         
         # Check required keys
         if 'z_slices' not in potential_data:
-            print("❌ Missing required key 'z_slices' in potential data!")
+            print("Missing required key 'z_slices' in potential data!")
             return None
         
         z_slices = potential_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in electrostatic_potential_xy")
+            print("No z-slice data available in electrostatic_potential_xy")
             return None
         
         # Get available z-centers from the slices
@@ -25486,14 +25486,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         if overlay_clay_contours:
-            print(f"🧱 Clay contour overlay: ENABLED")
+            print(f"Clay contour overlay: ENABLED")
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+            print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
         # Determine color scale from all data
         all_grids = []
@@ -25503,7 +25503,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 all_grids.append(slice_data['negative_potential_grid'])
         
         if not all_grids:
-            print("❌ No negative potential grids found!")
+            print("No negative potential grids found!")
             return None
         
         # Calculate separate scales for Z-axis and colorbar
@@ -25520,12 +25520,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
         colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-        print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-        print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+        print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+        print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
         if z_scale_factor is not None:
-            print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+            print(f"Z-axis scaling factor: {z_scale_factor}x")
         if z_axis_limit is not None:
-            print(f"📏 Z-axis limit: {z_axis_limit}")
+            print(f"Z-axis limit: {z_axis_limit}")
         
         # GET CLAY ATOM POSITIONS for overlays
         si_positions = None
@@ -25540,7 +25540,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -25549,7 +25549,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
                             
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
@@ -25585,10 +25585,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             mg_positions = mgo_positions[final_mask]
             
-            # FIXED: Use correct scaling calculation
+            # Use correct scaling calculation
             scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-            print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -25672,7 +25672,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 x_min, x_max = ax.get_xlim()
                 y_min, y_max = ax.get_ylim()
             
-            print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+            print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
             si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -25778,10 +25778,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             si_atom_positions = si_positions[final_mask]
             
-            # FIXED: Use correct scaling calculation
+            # Use correct scaling calculation
             scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-            print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -25839,14 +25839,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         circle.set_clip_box(ax.bbox)
                         ax.add_patch(circle)
 
-        # FIXED CLAY CONTOUR OVERLAY FUNCTION
+        # CLAY CONTOUR OVERLAY FUNCTION
         def _add_clay_contour_overlay(ax, z_center, clay_contour_results, contour_params):
             """Add clay atom contours (lines only, no fill) to existing plots"""
             if clay_contour_results is None or not clay_contour_results.get('z_slices'):
-                print(f"    ⚠️ No clay contour results available")
+                print(f"    Warning: No clay contour results available")
                 return
             
-            print(f"    🧱 Adding clay contours for z={z_center:.1f}Å...")
+            print(f"    Adding clay contours for z={z_center:.1f}Å...")
             
             # Find the best matching clay slice
             best_clay_slice = None
@@ -25861,10 +25861,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         best_clay_slice = clay_slice
             
             if best_clay_slice is None:
-                print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+                print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
                 return
             
-            print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+            print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
             # Try different possible grid names
             clay_grid = None
@@ -25875,23 +25875,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if name in best_clay_slice and best_clay_slice[name] is not None:
                     clay_grid = best_clay_slice[name]
                     grid_name = name
-                    print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+                    print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
                     break
             
             if clay_grid is None:
-                print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+                print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
                 return
             
             # Get coordinate arrays
             if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-                print(f"    ❌ Missing coordinate arrays in clay slice")
+                print(f"    Missing coordinate arrays in clay slice")
                 return
             
             x_centers = best_clay_slice['x_centers']
             y_centers = best_clay_slice['y_centers']
             
             if np.max(clay_grid) == 0:
-                print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+                print(f"    Warning: Clay grid is all zeros - no contours to draw")
                 return
             
             # Transform clay coordinates to match electrostatic coordinates (start from 0)
@@ -25904,7 +25904,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Calculate contour levels
             non_zero_values = clay_grid[clay_grid > 0]
             if len(non_zero_values) == 0:
-                print(f"    ⚠️ No non-zero values in clay grid")
+                print(f"    Warning: No non-zero values in clay grid")
                 return
             
             if mg_contour_levels == 1:
@@ -25924,10 +25924,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         alpha=mg_contour_alpha,
                         linewidths=mg_contour_linewidth)
                 
-                print(f"    ✅ Added clay contours with {len(levels)} levels")
+                print(f"    Added clay contours with {len(levels)} levels")
                 
             except Exception as e:
-                print(f"    ❌ Error creating contours: {e}")
+                print(f"    Error creating contours: {e}")
 
         # Function to create single plot
         def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -25980,7 +25980,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Apply colors to bars
                     bars.set_facecolors(colors)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 # Transform coordinates to match 2D coordinate system
                 x_display_min = x_centers.min() - x_centers.min()  # Start from 0
                 x_display_max = x_centers.max() - x_centers.min()
@@ -25991,9 +25991,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_display_min, x_display_max)
                 ax.set_ylim(y_display_min, y_display_max)
                 
-                print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+                print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
-                # FIXED: Add clay contours for 3D mode
+                # Add clay contours for 3D mode
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -26033,7 +26033,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 return None  # No colorbar for 3D mode in this implementation
             
             elif plot_mode == 'surface':
-                # NEW: 3D smooth surface mode
+                # 3D smooth surface mode
                 from mpl_toolkits.mplot3d import Axes3D
                 from scipy.ndimage import gaussian_filter
                 
@@ -26072,13 +26072,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     antialiased=surface_antialiased,
                                     shade=surface_lighting)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 ax.set_xlim(x_display.min(), x_display.max())
                 ax.set_ylim(y_display.min(), y_display.max())
                 
-                print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+                print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
-                # FIXED: Add clay contours for surface mode
+                # Add clay contours for surface mode
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -26093,7 +26093,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
                 add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-                # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+                # REMOVE GRAY GRID BACKGROUND - make panes transparent
                 ax.invert_xaxis()
                 ax.invert_yaxis()
                 ax.xaxis.pane.fill = False
@@ -26150,13 +26150,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 ax.set_xlim(x_extent[0], x_extent[1])
                 ax.set_ylim(y_extent[0], y_extent[1])
                 
-                print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+                print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
-                # FIXED: Add clay contours for 2D mode
+                # Add clay contours for 2D mode
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -26183,7 +26183,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Save and/or show individual figures
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 slice_data = z_slices[z_idx]
@@ -26193,7 +26193,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+                    print(f"    Warning: No negative potential grid for z-slice {z_idx}")
                     continue
                 
                 potential_grid = slice_data['negative_potential_grid']
@@ -26245,7 +26245,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         atom_suffix += '_with_atoms'
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{atom_suffix}.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -26255,7 +26255,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Create combined figure
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
             
             n_plots = len(z_indices_to_plot)
             if n_plots == 1:
@@ -26293,7 +26293,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+                    print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
                     ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
                         ha='center', va='center', transform=ax.transAxes)
                     if show_title:
@@ -26343,7 +26343,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     atom_suffix += '_with_atoms'
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{atom_suffix}.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                print(f"✅ Saved combined: {combined_filename}")
+                print(f"Saved combined: {combined_filename}")
             
             plt.show()
         else:
@@ -26365,7 +26365,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay atom overlay summary
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"\n🔸 Clay Atom Overlay Summary:")
+            print(f"\nClay Atom Overlay Summary:")
             if show_si_network:
                 print(f"  Si network: ENABLED")
                 print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -26388,7 +26388,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print(f"  Clay z-tolerance: {clay_z_tolerance}Å")
         
         if overlay_clay_contours:
-            print(f"\n🧱 Clay Contour Overlay:")
+            print(f"\nClay Contour Overlay:")
             print(f"  Contour levels: {mg_contour_levels}")
             print(f"  Contour color: {mg_contour_color}")
             print(f"  Contour alpha: {mg_contour_alpha}")
@@ -26620,7 +26620,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -26628,13 +26628,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -26652,12 +26652,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -26667,7 +26667,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # 🆕 Calculate separate scales for Z-axis and colorbar
@@ -26684,25 +26684,25 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # 🆕 Clay contour overlay helper function
     #     def _add_clay_contour_overlay(ax, z_center, is_3d=False, clay_offset=None, potential_surface=None):
     #         """Add clay atom contours with intelligent base positioning"""
     #         if not overlay_clay_contours or clay_contour_results is None:
-    #             print(f"    ⚠️ Clay contours disabled or no clay results")
+    #             print(f"    Warning: Clay contours disabled or no clay results")
     #             return
             
     #         if not clay_contour_results.get('z_slices'):
-    #             print(f"    ⚠️ No z_slices in clay_contour_results")
+    #             print(f"    Warning: No z_slices in clay_contour_results")
     #             return
             
-    #         print(f"    🧱 Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
+    #         print(f"    Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
             
     #         # Debug clay results structure
     #         print(f"    Clay results z-slices:")
@@ -26723,10 +26723,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     best_clay_slice = clay_slice
             
     #         if best_clay_slice is None:
-    #             print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+    #             print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
     #             return
             
-    #         print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+    #         print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
     #         # Try different possible grid names
     #         clay_grid = None
@@ -26737,16 +26737,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if name in best_clay_slice and best_clay_slice[name] is not None:
     #                 clay_grid = best_clay_slice[name]
     #                 grid_name = name
-    #                 print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+    #                 print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
     #                 break
             
     #         if clay_grid is None:
-    #             print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+    #             print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
     #             return
             
     #         # Get coordinate arrays
     #         if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-    #             print(f"    ❌ Missing coordinate arrays in clay slice")
+    #             print(f"    Missing coordinate arrays in clay slice")
     #             return
             
     #         x_centers = best_clay_slice['x_centers']
@@ -26757,7 +26757,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         print(f"    Y range: {y_centers.min():.1f} to {y_centers.max():.1f}")
             
     #         if np.max(clay_grid) == 0:
-    #             print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+    #             print(f"    Warning: Clay grid is all zeros - no contours to draw")
     #             return
             
     #         # Transform clay coordinates to match electrostatic coordinates
@@ -26771,7 +26771,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Create meshgrid for contouring with transformed coordinates
     #         X, Y = np.meshgrid(x_clay_transformed, y_clay_transformed)
             
-    #         # 🔧 FIX: Calculate proper base plane for each figure
+    #         # Calculate proper base plane for each figure
     #         # Priority 1: User-specified clay_surface_offset
     #         if clay_offset is not None:
     #             if potential_surface is not None:
@@ -26805,7 +26805,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Calculate contour levels
     #         non_zero_values = clay_grid[clay_grid > 0]
     #         if len(non_zero_values) == 0:
-    #             print(f"    ⚠️ No non-zero values in clay grid")
+    #             print(f"    Warning: No non-zero values in clay grid")
     #             return
             
     #         if mg_contour_levels == 1:
@@ -26841,7 +26841,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 alpha=mg_contour_alpha * 0.7,
     #                                 linewidths=mg_contour_linewidth)
                     
-    #                 print(f"    ✅ Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
+    #                 print(f"    Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
                     
     #             else:
     #                 # For 2D plots, add regular contours with transformed coordinates
@@ -26851,10 +26851,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         alpha=mg_contour_alpha,
     #                         linewidths=mg_contour_linewidth)
                     
-    #                 print(f"    ✅ Added 2D clay contours with {len(levels)} levels")
+    #                 print(f"    Added 2D clay contours with {len(levels)} levels")
                     
     #         except Exception as e:
-    #             print(f"    ❌ Error creating contours: {e}")
+    #             print(f"    Error creating contours: {e}")
     #             import traceback
     #             traceback.print_exc()
         
@@ -26981,7 +26981,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                     clay_offset=clay_surface_offset, 
     #                                     potential_surface=smoothed_grid_display)
                 
-    #             # 🔧 FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -27052,7 +27052,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -27062,7 +27062,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -27111,7 +27111,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 clay_suffix = '_with_clay' if overlay_clay_contours else ''
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -27121,7 +27121,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -27159,7 +27159,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -27206,7 +27206,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             clay_suffix = '_with_clay' if overlay_clay_contours else ''
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -27228,7 +27228,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 Clay overlay summary
     #     if overlay_clay_contours:
-    #         print(f"\n🧱 Clay Overlay Summary:")
+    #         print(f"\nClay Overlay Summary:")
     #         print(f"  Clay contours: ENABLED")
     #         print(f"  Contour color: {mg_contour_color}")
     #         print(f"  Contour levels: {mg_contour_levels}")
@@ -27518,7 +27518,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -27526,13 +27526,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -27550,14 +27550,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
     #     if show_si_network or show_mgo_atoms:
-    #         print(f"🔸 Clay atom overlays: Si network={show_si_network}, Mg atoms={show_mgo_atoms}")
+    #         print(f"Clay atom overlays: Si network={show_si_network}, Mg atoms={show_mgo_atoms}")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -27567,7 +27567,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # 🆕 Calculate separate scales for Z-axis and colorbar
@@ -27584,12 +27584,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # 🆕 GET CLAY ATOM POSITIONS (reuse from ion heatmap method)
     #     si_positions = None
@@ -27604,7 +27604,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         si_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                     print(f"Found {len(si_atoms)} Si atoms")
                 
     #             if show_mgo_atoms:
     #                 mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -27613,7 +27613,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         mgo_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                     print(f"Found {len(mgo_atoms)} Mg atoms")
                             
     #         except Exception as e:
     #             print(f"Warning: Could not load clay atoms: {e}")
@@ -27646,7 +27646,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_mg_radius = 0.72
     #         scaled_radius = base_mg_radius * mg_vdw_scaling
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
     #         if not is_3d:
     #             # GET AXIS LIMITS FOR CLIPPING
@@ -27725,7 +27725,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             x_min, x_max = ax.get_xlim()
     #             y_min, y_max = ax.get_ylim()
             
-    #         print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
     #         si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -27789,14 +27789,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     def _add_clay_contour_overlay(ax, z_center, is_3d=False, clay_offset=None, potential_surface=None):
     #         """Add clay atom contours with intelligent base positioning"""
     #         if not overlay_clay_contours or clay_contour_results is None:
-    #             print(f"    ⚠️ Clay contours disabled or no clay results")
+    #             print(f"    Warning: Clay contours disabled or no clay results")
     #             return
             
     #         if not clay_contour_results.get('z_slices'):
-    #             print(f"    ⚠️ No z_slices in clay_contour_results")
+    #             print(f"    Warning: No z_slices in clay_contour_results")
     #             return
             
-    #         print(f"    🧱 Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
+    #         print(f"    Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
             
     #         # Debug clay results structure
     #         print(f"    Clay results z-slices:")
@@ -27817,10 +27817,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     best_clay_slice = clay_slice
             
     #         if best_clay_slice is None:
-    #             print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+    #             print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
     #             return
             
-    #         print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+    #         print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
     #         # Try different possible grid names
     #         clay_grid = None
@@ -27831,16 +27831,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if name in best_clay_slice and best_clay_slice[name] is not None:
     #                 clay_grid = best_clay_slice[name]
     #                 grid_name = name
-    #                 print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+    #                 print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
     #                 break
             
     #         if clay_grid is None:
-    #             print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+    #             print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
     #             return
             
     #         # Get coordinate arrays
     #         if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-    #             print(f"    ❌ Missing coordinate arrays in clay slice")
+    #             print(f"    Missing coordinate arrays in clay slice")
     #             return
             
     #         x_centers = best_clay_slice['x_centers']
@@ -27851,7 +27851,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         print(f"    Y range: {y_centers.min():.1f} to {y_centers.max():.1f}")
             
     #         if np.max(clay_grid) == 0:
-    #             print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+    #             print(f"    Warning: Clay grid is all zeros - no contours to draw")
     #             return
             
     #         # Transform clay coordinates to match electrostatic coordinates
@@ -27865,7 +27865,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Create meshgrid for contouring with transformed coordinates
     #         X, Y = np.meshgrid(x_clay_transformed, y_clay_transformed)
             
-    #         # 🔧 FIX: Calculate proper base plane for each figure
+    #         # Calculate proper base plane for each figure
     #         # Priority 1: User-specified clay_surface_offset
     #         if clay_offset is not None:
     #             if potential_surface is not None:
@@ -27899,7 +27899,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Calculate contour levels
     #         non_zero_values = clay_grid[clay_grid > 0]
     #         if len(non_zero_values) == 0:
-    #             print(f"    ⚠️ No non-zero values in clay grid")
+    #             print(f"    Warning: No non-zero values in clay grid")
     #             return
             
     #         if mg_contour_levels == 1:
@@ -27935,7 +27935,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 alpha=mg_contour_alpha * 0.7,
     #                                 linewidths=mg_contour_linewidth)
                     
-    #                 print(f"    ✅ Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
+    #                 print(f"    Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
                     
     #             else:
     #                 # For 2D plots, add regular contours with transformed coordinates
@@ -27945,10 +27945,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         alpha=mg_contour_alpha,
     #                         linewidths=mg_contour_linewidth)
                     
-    #                 print(f"    ✅ Added 2D clay contours with {len(levels)} levels")
+    #                 print(f"    Added 2D clay contours with {len(levels)} levels")
                     
     #         except Exception as e:
-    #             print(f"    ❌ Error creating contours: {e}")
+    #             print(f"    Error creating contours: {e}")
     #             import traceback
     #             traceback.print_exc()
                 
@@ -28086,7 +28086,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             add_si_network_fixed(ax, z_center, is_3d=True)
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-    #             # 🔧 FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -28162,7 +28162,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -28172,7 +28172,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -28224,7 +28224,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     atom_suffix += '_with_atoms'
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -28234,7 +28234,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -28272,7 +28272,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -28322,7 +28322,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 atom_suffix += '_with_atoms'
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -28344,7 +28344,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 Clay overlay summary
     #     if overlay_clay_contours:
-    #         print(f"\n🧱 Clay Overlay Summary:")
+    #         print(f"\nClay Overlay Summary:")
     #         print(f"  Clay contours: ENABLED")
     #         print(f"  Contour color: {mg_contour_color}")
     #         print(f"  Contour levels: {mg_contour_levels}")
@@ -28354,7 +28354,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 Clay atom overlay summary
     #     if show_si_network or show_mgo_atoms:
-    #         print(f"\n🔸 Clay Atom Overlay Summary:")
+    #         print(f"\nClay Atom Overlay Summary:")
     #         if show_si_network:
     #             print(f"  Si network: ENABLED")
     #             print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -28499,20 +28499,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
             potential_data = results
         else:
             if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-                print("❌ No electrostatic potential XY data found!")
+                print("No electrostatic potential XY data found!")
                 print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
                 return None
             potential_data = self.analysis.results.electrostatic_potential_xy
         
         # Check required keys
         if 'z_slices' not in potential_data:
-            print("❌ Missing required key 'z_slices' in potential data!")
+            print("Missing required key 'z_slices' in potential data!")
             return None
         
         z_slices = potential_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in electrostatic_potential_xy")
+            print("No z-slice data available in electrostatic_potential_xy")
             return None
         
         # Get available z-centers from the slices
@@ -28530,14 +28530,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         if overlay_clay_contours:
-            print(f"🧱 Clay contour overlay: ENABLED")
+            print(f"Clay contour overlay: ENABLED")
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+            print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
         # Determine color scale from all data
         all_grids = []
@@ -28547,7 +28547,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 all_grids.append(slice_data['negative_potential_grid'])
         
         if not all_grids:
-            print("❌ No negative potential grids found!")
+            print("No negative potential grids found!")
             return None
         
         # Calculate separate scales for Z-axis and colorbar
@@ -28564,12 +28564,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
         colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-        print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-        print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+        print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+        print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
         if z_scale_factor is not None:
-            print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+            print(f"Z-axis scaling factor: {z_scale_factor}x")
         if z_axis_limit is not None:
-            print(f"📏 Z-axis limit: {z_axis_limit}")
+            print(f"Z-axis limit: {z_axis_limit}")
         
         # GET CLAY ATOM POSITIONS for overlays
         si_positions = None
@@ -28584,7 +28584,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -28593,7 +28593,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
                             
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
@@ -28630,7 +28630,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Use correct scaling calculation
             scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-            print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -28714,7 +28714,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 x_min, x_max = ax.get_xlim()
                 y_min, y_max = ax.get_ylim()
             
-            print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+            print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
             si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -28823,7 +28823,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Use correct scaling calculation
             scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-            print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -28884,14 +28884,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         def _add_clay_contour_overlay(ax, z_center, is_3d=False, clay_offset=None, potential_surface=None):
             """Add clay atom contours with intelligent base positioning"""
             if not overlay_clay_contours or clay_contour_results is None:
-                print(f"    ⚠️ Clay contours disabled or no clay results")
+                print(f"    Warning: Clay contours disabled or no clay results")
                 return
             
             if not clay_contour_results.get('z_slices'):
-                print(f"    ⚠️ No z_slices in clay_contour_results")
+                print(f"    Warning: No z_slices in clay_contour_results")
                 return
             
-            print(f"    🧱 Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
+            print(f"    Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
             
             # Find best matching clay slice
             best_clay_slice = None
@@ -28906,10 +28906,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         best_clay_slice = clay_slice
             
             if best_clay_slice is None:
-                print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+                print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
                 return
             
-            print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+            print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
             # Try different possible grid names
             clay_grid = None
@@ -28920,23 +28920,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if name in best_clay_slice and best_clay_slice[name] is not None:
                     clay_grid = best_clay_slice[name]
                     grid_name = name
-                    print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+                    print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
                     break
             
             if clay_grid is None:
-                print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+                print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
                 return
             
             # Get coordinate arrays
             if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-                print(f"    ❌ Missing coordinate arrays in clay slice")
+                print(f"    Missing coordinate arrays in clay slice")
                 return
             
             x_centers = best_clay_slice['x_centers']
             y_centers = best_clay_slice['y_centers']
             
             if np.max(clay_grid) == 0:
-                print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+                print(f"    Warning: Clay grid is all zeros - no contours to draw")
                 return
             
             # Transform clay coordinates to match electrostatic coordinates
@@ -28970,7 +28970,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Calculate contour levels
             non_zero_values = clay_grid[clay_grid > 0]
             if len(non_zero_values) == 0:
-                print(f"    ⚠️ No non-zero values in clay grid")
+                print(f"    Warning: No non-zero values in clay grid")
                 return
             
             if mg_contour_levels == 1:
@@ -29002,7 +29002,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     alpha=mg_contour_alpha * 0.7,
                                     linewidths=mg_contour_linewidth)
                     
-                    print(f"    ✅ Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
+                    print(f"    Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
                     
                 else:
                     # For 2D plots, add regular contours with transformed coordinates
@@ -29012,10 +29012,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             alpha=mg_contour_alpha,
                             linewidths=mg_contour_linewidth)
                     
-                    print(f"    ✅ Added 2D clay contours with {len(levels)} levels")
+                    print(f"    Added 2D clay contours with {len(levels)} levels")
                     
             except Exception as e:
-                print(f"    ❌ Error creating contours: {e}")
+                print(f"    Error creating contours: {e}")
                 import traceback
                 traceback.print_exc()
 
@@ -29070,7 +29070,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Apply colors to bars
                     bars.set_facecolors(colors)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 x_display_min = x_centers.min() - x_centers.min()  # Start from 0
                 x_display_max = x_centers.max() - x_centers.min()
                 y_display_min = y_centers.min() - y_centers.min()  # Start from 0
@@ -29079,7 +29079,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_display_min, x_display_max)
                 ax.set_ylim(y_display_min, y_display_max)
                 
-                print(f"    ✅ Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
+                print(f"    Set 3D axis limits BEFORE clay overlay: X=[{x_display_min:.1f}, {x_display_max:.1f}], Y=[{y_display_min:.1f}, {y_display_max:.1f}]")
                 
                 # Add clay contour overlay at base of 3D plot
                 _add_clay_contour_overlay(ax, z_center, is_3d=True, 
@@ -29092,14 +29092,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                     
                 # Set labels for 3D with LARGER SPACING
-                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
                 if show_z_axis_label:
                     ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 else:
                     ax.set_zlabel('')
                 
-                # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+                # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -29159,11 +29159,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     antialiased=surface_antialiased,
                                     shade=surface_lighting)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 ax.set_xlim(x_display.min(), x_display.max())
                 ax.set_ylim(y_display.min(), y_display.max())
                 
-                print(f"    ✅ Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
+                print(f"    Set surface axis limits BEFORE clay overlay: X=[{x_display.min():.1f}, {x_display.max():.1f}], Y=[{y_display.min():.1f}, {y_display.max():.1f}]")
                 
                 # Add clay contour overlay at base of 3D plot
                 _add_clay_contour_overlay(ax, z_center, is_3d=True, 
@@ -29191,14 +29191,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.zaxis.pane.set_alpha(0)
 
                 # Set labels for 3D surface with LARGER SPACING
-                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
                 if show_z_axis_label:
                     ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 else:
                     ax.set_zlabel('')
                 
-                # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+                # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -29236,11 +29236,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions
+                # Set axis limits BEFORE clay overlay functions
                 ax.set_xlim(x_extent[0], x_extent[1])
                 ax.set_ylim(y_extent[0], y_extent[1])
                 
-                print(f"    ✅ Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
+                print(f"    Set 2D axis limits BEFORE clay overlay: X=[{x_extent[0]:.1f}, {x_extent[1]:.1f}], Y=[{y_extent[0]:.1f}, {y_extent[1]:.1f}]")
                 
                 # Add clay contour overlay for 2D plots
                 _add_clay_contour_overlay(ax, z_center, is_3d=False,
@@ -29264,7 +29264,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
         # Save and/or show individual figures
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 slice_data = z_slices[z_idx]
@@ -29274,14 +29274,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+                    print(f"    Warning: No negative potential grid for z-slice {z_idx}")
                     continue
                 
                 potential_grid = slice_data['negative_potential_grid']
                 x_centers = slice_data['x_centers']
                 y_centers = slice_data['y_centers']
                 
-                # ✅ FIX 3: INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
+                # INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
                 if plot_mode == '3d' or plot_mode == 'surface':
                     # Use larger figure size for 3D to accommodate Y-axis labels
                     adjusted_individual_figsize = (individual_figsize[0] * 1.2, individual_figsize[1] * 1.1)
@@ -29316,7 +29316,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         cbar.set_label('Negative Potential', fontsize=colorbar_label_fontsize)
                         cbar.ax.tick_params(labelsize=tick_fontsize)
                 
-                # ✅ FIX 4: USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
+                # USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
                 if plot_mode == '3d' or plot_mode == 'surface':
                     # For 3D plots, use manual spacing to prevent Y-label cropping
                     plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -29332,7 +29332,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         atom_suffix += '_with_atoms'
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -29342,12 +29342,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
         # Create combined figure
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
             
             n_plots = len(z_indices_to_plot)
             if n_plots == 1:
                 if plot_mode == '3d' or plot_mode == 'surface':
-                    # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR SINGLE 3D PLOT
+                    # INCREASE COMBINED FIGURE SIZE FOR SINGLE 3D PLOT
                     adjusted_figsize = (figsize[0] * 1.2, figsize[1] * 1.1)
                     fig = plt.figure(figsize=adjusted_figsize)
                     ax = fig.add_subplot(111, projection='3d')
@@ -29360,7 +29360,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 nrows = (n_plots - 1) // ncols + 1
                 
                 if plot_mode == '3d' or plot_mode == 'surface':
-                    # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
+                    # INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
                     adjusted_figsize = (figsize[0] * 1.3, figsize[1] * 1.2)
                     fig = plt.figure(figsize=adjusted_figsize)
                     axes = []
@@ -29384,7 +29384,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+                    print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
                     ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
                         ha='center', va='center', transform=ax.transAxes)
                     if show_title:
@@ -29422,13 +29422,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     else:
                         axes[i].axis('off')
             
-            # ✅ FIX 6: USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
+            # USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
             if plot_mode == '3d' or plot_mode == 'surface':
                 # For 3D multi-panel plots, use manual spacing to prevent overlap
                 if n_plots > 1:
                     # More space for multi-panel 3D figures
                     plt.subplots_adjust(left=0.08, right=0.92, bottom=0.08, top=0.92, 
-                                    wspace=0.4, hspace=0.3)  # ✅ Increased wspace for Y-label spacing
+                                    wspace=0.4, hspace=0.3)  # Increased wspace for Y-label spacing
                 else:
                     # Single 3D plot
                     plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -29444,7 +29444,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     atom_suffix += '_with_atoms'
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                print(f"✅ Saved combined: {combined_filename}")
+                print(f"Saved combined: {combined_filename}")
             
             plt.show()
         else:
@@ -29467,7 +29467,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay overlay summary
         if overlay_clay_contours:
-            print(f"\n🧱 Clay Overlay Summary:")
+            print(f"\nClay Overlay Summary:")
             print(f"  Clay contours: ENABLED")
             print(f"  Contour color: {mg_contour_color}")
             print(f"  Contour levels: {mg_contour_levels}")
@@ -29477,7 +29477,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay atom overlay summary
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"\n🔸 Clay Atom Overlay Summary:")
+            print(f"\nClay Atom Overlay Summary:")
             if show_si_network:
                 print(f"  Si network: ENABLED")
                 print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -29632,20 +29632,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
             potential_data = results
         else:
             if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-                print("❌ No electrostatic potential XY data found!")
+                print("No electrostatic potential XY data found!")
                 print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
                 return None
             potential_data = self.analysis.results.electrostatic_potential_xy
         
         # Check required keys
         if 'z_slices' not in potential_data:
-            print("❌ Missing required key 'z_slices' in potential data!")
+            print("Missing required key 'z_slices' in potential data!")
             return None
         
         z_slices = potential_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in electrostatic_potential_xy")
+            print("No z-slice data available in electrostatic_potential_xy")
             return None
         
         # Get available z-centers from the slices
@@ -29663,18 +29663,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         if overlay_clay_contours:
-            print(f"🧱 Clay contour overlay: ENABLED")
+            print(f"Clay contour overlay: ENABLED")
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+            print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         if combine_mg_layers:
-            print(f"🔗 Mg layer combination: ENABLED (showing Mg from both clay layers)")
+            print(f"Mg layer combination: ENABLED (showing Mg from both clay layers)")
         else:
-            print(f"🔗 Mg layer combination: DISABLED (separating Mg by layer)")
+            print(f"Mg layer combination: DISABLED (separating Mg by layer)")
         
         # Determine color scale from all data
         all_grids = []
@@ -29684,7 +29684,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 all_grids.append(slice_data['negative_potential_grid'])
         
         if not all_grids:
-            print("❌ No negative potential grids found!")
+            print("No negative potential grids found!")
             return None
         
         # Calculate separate scales for Z-axis and colorbar
@@ -29701,12 +29701,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
         colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-        print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-        print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+        print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+        print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
         if z_scale_factor is not None:
-            print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+            print(f"Z-axis scaling factor: {z_scale_factor}x")
         if z_axis_limit is not None:
-            print(f"📏 Z-axis limit: {z_axis_limit}")
+            print(f"Z-axis limit: {z_axis_limit}")
         
         # GET CLAY ATOM POSITIONS for overlays
         si_positions = None
@@ -29721,7 +29721,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -29730,7 +29730,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
                             
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
@@ -29750,10 +29750,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             # Filter Mg atoms by z-position and region
             if combine_mg_layers:
-                # ✅ Include ALL Mg atoms regardless of z-position (combine both layers)
+                # Include ALL Mg atoms regardless of z-position (combine both layers)
                 final_mask = np.ones(len(mgo_positions), dtype=bool)
             else:
-                # ✅ Filter by z-slice (layer separation)
+                # Filter by z-slice (layer separation)
                 is_positive_slice = z_center >= 0
                 
                 if is_positive_slice:
@@ -29772,7 +29772,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Use correct scaling calculation
             scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-            print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -29856,7 +29856,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 x_min, x_max = ax.get_xlim()
                 y_min, y_max = ax.get_ylim()
             
-            print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+            print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
             si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -29965,7 +29965,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Use correct scaling calculation
             scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-            print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
             if not is_3d:
                 # GET AXIS LIMITS FOR CLIPPING (2D mode)
@@ -30026,14 +30026,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         def _add_clay_contour_overlay(ax, z_center, is_3d=False, clay_offset=None, potential_surface=None):
             """Add clay atom contours with intelligent base positioning"""
             if not overlay_clay_contours or clay_contour_results is None:
-                print(f"    ⚠️ Clay contours disabled or no clay results")
+                print(f"    Warning: Clay contours disabled or no clay results")
                 return
             
             if not clay_contour_results.get('z_slices'):
-                print(f"    ⚠️ No z_slices in clay_contour_results")
+                print(f"    Warning: No z_slices in clay_contour_results")
                 return
             
-            print(f"    🧱 Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
+            print(f"    Adding clay contours for z={z_center:.1f}Å (3D mode: {is_3d})...")
             
             # Find best matching clay slice
             best_clay_slice = None
@@ -30048,10 +30048,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         best_clay_slice = clay_slice
             
             if best_clay_slice is None:
-                print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+                print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
                 return
             
-            print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+            print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
             # Try different possible grid names
             clay_grid = None
@@ -30062,23 +30062,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if name in best_clay_slice and best_clay_slice[name] is not None:
                     clay_grid = best_clay_slice[name]
                     grid_name = name
-                    print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+                    print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
                     break
             
             if clay_grid is None:
-                print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+                print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
                 return
             
             # Get coordinate arrays
             if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-                print(f"    ❌ Missing coordinate arrays in clay slice")
+                print(f"    Missing coordinate arrays in clay slice")
                 return
             
             x_centers = best_clay_slice['x_centers']
             y_centers = best_clay_slice['y_centers']
             
             if np.max(clay_grid) == 0:
-                print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+                print(f"    Warning: Clay grid is all zeros - no contours to draw")
                 return
             
             # Transform clay coordinates to match electrostatic coordinates
@@ -30112,7 +30112,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Calculate contour levels
             non_zero_values = clay_grid[clay_grid > 0]
             if len(non_zero_values) == 0:
-                print(f"    ⚠️ No non-zero values in clay grid")
+                print(f"    Warning: No non-zero values in clay grid")
                 return
             
             if mg_contour_levels == 1:
@@ -30144,7 +30144,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     alpha=mg_contour_alpha * 0.7,
                                     linewidths=mg_contour_linewidth)
                     
-                    print(f"    ✅ Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
+                    print(f"    Added clay contours at z={z_base_level:.3f} with {len(levels)} levels")
                     
                 else:
                     # For 2D plots, add regular contours with transformed coordinates
@@ -30154,10 +30154,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             alpha=mg_contour_alpha,
                             linewidths=mg_contour_linewidth)
                     
-                    print(f"    ✅ Added 2D clay contours with {len(levels)} levels")
+                    print(f"    Added 2D clay contours with {len(levels)} levels")
                     
             except Exception as e:
-                print(f"    ❌ Error creating contours: {e}")
+                print(f"    Error creating contours: {e}")
                 import traceback
                 traceback.print_exc()
 
@@ -30213,7 +30213,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Apply colors to bars
                     bars.set_facecolors(colors)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions with buffer
+                # Set axis limits BEFORE clay overlay functions with buffer
                 x_display_min = x_centers.min() - x_centers.min()  # Start from 0
                 x_display_max = x_centers.max() - x_centers.min()
                 y_display_min = y_centers.min() - y_centers.min()  # Start from 0
@@ -30226,7 +30226,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_display_min - x_buffer, x_display_max + x_buffer)
                 ax.set_ylim(y_display_min - y_buffer, y_display_max + y_buffer)
                 
-                print(f"    ✅ Set 3D axis limits with buffer: X=[{x_display_min - x_buffer:.1f}, {x_display_max + x_buffer:.1f}], Y=[{y_display_min - y_buffer:.1f}, {y_display_max + y_buffer:.1f}]")
+                print(f"    Set 3D axis limits with buffer: X=[{x_display_min - x_buffer:.1f}, {x_display_max + x_buffer:.1f}], Y=[{y_display_min - y_buffer:.1f}, {y_display_max + y_buffer:.1f}]")
                 
                 # Add clay contour overlay at base of 3D plot
                 _add_clay_contour_overlay(ax, z_center, is_3d=True, 
@@ -30307,7 +30307,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     antialiased=surface_antialiased,
                                     shade=surface_lighting)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions with buffer
+                # Set axis limits BEFORE clay overlay functions with buffer
                 # Add small buffer to axis limits to accommodate contours and clay overlays
                 x_buffer = (x_display.max() - x_display.min()) * 0.02  # 2% buffer
                 y_buffer = (y_display.max() - y_display.min()) * 0.02
@@ -30315,7 +30315,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_display.min() - x_buffer, x_display.max() + x_buffer)
                 ax.set_ylim(y_display.min() - y_buffer, y_display.max() + y_buffer)
                 
-                print(f"    ✅ Set surface axis limits with buffer: X=[{x_display.min() - x_buffer:.1f}, {x_display.max() + x_buffer:.1f}], Y=[{y_display.min() - y_buffer:.1f}, {y_display.max() + y_buffer:.1f}]")
+                print(f"    Set surface axis limits with buffer: X=[{x_display.min() - x_buffer:.1f}, {x_display.max() + x_buffer:.1f}], Y=[{y_display.min() - y_buffer:.1f}, {y_display.max() + y_buffer:.1f}]")
                 
                 # Add clay contour overlay at base of 3D plot
                 _add_clay_contour_overlay(ax, z_center, is_3d=True, 
@@ -30389,7 +30389,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions with buffer
+                # Set axis limits BEFORE clay overlay functions with buffer
                 # Add small buffer to axis limits to accommodate contours and clay overlays
                 x_buffer = (x_extent[1] - x_extent[0]) * 0.02  # 2% buffer
                 y_buffer = (y_extent[1] - y_extent[0]) * 0.02
@@ -30397,7 +30397,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_extent[0] - x_buffer, x_extent[1] + x_buffer)
                 ax.set_ylim(y_extent[0] - y_buffer, y_extent[1] + y_buffer)
                 
-                print(f"    ✅ Set 2D axis limits with buffer: X=[{x_extent[0] - x_buffer:.1f}, {x_extent[1] + x_buffer:.1f}], Y=[{y_extent[0] - y_buffer:.1f}, {y_extent[1] + y_buffer:.1f}]")
+                print(f"    Set 2D axis limits with buffer: X=[{x_extent[0] - x_buffer:.1f}, {x_extent[1] + x_buffer:.1f}], Y=[{y_extent[0] - y_buffer:.1f}, {y_extent[1] + y_buffer:.1f}]")
                 
                 # Add clay contours if requested
                 _add_clay_contour_overlay(ax, z_center, is_3d=False,
@@ -30421,7 +30421,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
         # Save and/or show individual figures
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 slice_data = z_slices[z_idx]
@@ -30431,7 +30431,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+                    print(f"    Warning: No negative potential grid for z-slice {z_idx}")
                     continue
                 
                 potential_grid = slice_data['negative_potential_grid']
@@ -30489,7 +30489,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         atom_suffix += '_with_atoms'
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                     # Save additional formats if requested
                     if additional_formats:
                         import os
@@ -30497,7 +30497,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         for fmt in additional_formats:
                             fmt_filename = f"{base}.{fmt}"
                             plt.savefig(fmt_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
-                            print(f"    ✅ Saved: {fmt_filename}")
+                            print(f"    Saved: {fmt_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -30507,7 +30507,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
         # Create combined figure
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
             
             n_plots = len(z_indices_to_plot)
             if n_plots == 1:
@@ -30549,7 +30549,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+                    print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
                     ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
                         ha='center', va='center', transform=ax.transAxes)
                     if show_title:
@@ -30609,7 +30609,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     atom_suffix += '_with_atoms'
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
-                print(f"✅ Saved combined: {combined_filename}")
+                print(f"Saved combined: {combined_filename}")
                 # Save additional formats if requested
                 if additional_formats:
                     import os
@@ -30617,7 +30617,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     for fmt in additional_formats:
                         fmt_filename = f"{base}.{fmt}"
                         plt.savefig(fmt_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
-                        print(f"✅ Saved combined: {fmt_filename}")
+                        print(f"Saved combined: {fmt_filename}")
             
             plt.show()
         else:
@@ -30640,7 +30640,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay overlay summary
         if overlay_clay_contours:
-            print(f"\n🧱 Clay Overlay Summary:")
+            print(f"\nClay Overlay Summary:")
             print(f"  Clay contours: ENABLED")
             print(f"  Contour color: {mg_contour_color}")
             print(f"  Contour levels: {mg_contour_levels}")
@@ -30650,7 +30650,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay atom overlay summary
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"\n🔸 Clay Atom Overlay Summary:")
+            print(f"\nClay Atom Overlay Summary:")
             if show_si_network:
                 print(f"  Si network: ENABLED")
                 print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -30813,20 +30813,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
             potential_data = results
         else:
             if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-                print("❌ No electrostatic potential XY data found!")
+                print("No electrostatic potential XY data found!")
                 print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
                 return None
             potential_data = self.analysis.results.electrostatic_potential_xy
         
         # Check required keys
         if 'z_slices' not in potential_data:
-            print("❌ Missing required key 'z_slices' in potential data!")
+            print("Missing required key 'z_slices' in potential data!")
             return None
         
         z_slices = potential_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in electrostatic_potential_xy")
+            print("No z-slice data available in electrostatic_potential_xy")
             return None
         
         # Get available z-centers from the slices
@@ -30844,17 +30844,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         if overlay_clay_contours:
-            print(f"🧱 Clay contour overlay: ENABLED")
+            print(f"Clay contour overlay: ENABLED")
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+            print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
         # Print buffer settings
-        print(f"📏 Buffer settings: 2D={buffer_2d}, 3D={buffer_3d}")
+        print(f"Buffer settings: 2D={buffer_2d}, 3D={buffer_3d}")
 
         # Determine color scale from all data
         all_grids = []
@@ -30864,7 +30864,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 all_grids.append(slice_data['negative_potential_grid'])
         
         if not all_grids:
-            print("❌ No negative potential grids found!")
+            print("No negative potential grids found!")
             return None
         
         # Calculate separate scales for Z-axis and colorbar
@@ -30881,12 +30881,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
         colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-        print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-        print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+        print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+        print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
         if z_scale_factor is not None:
-            print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+            print(f"Z-axis scaling factor: {z_scale_factor}x")
         if z_axis_limit is not None:
-            print(f"📏 Z-axis limit: {z_axis_limit}")
+            print(f"Z-axis limit: {z_axis_limit}")
         
         # GET CLAY ATOM POSITIONS for overlays
         si_positions = None
@@ -30901,7 +30901,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             si_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                 
                 if show_mgo_atoms:
                     mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -30910,7 +30910,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if self.analysis.center_box:
                             box_center_z = self.analysis.universe.dimensions[2] / 2
                             mgo_positions[:, 2] -= box_center_z
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
                             
             except Exception as e:
                 print(f"Warning: Could not load clay atoms: {e}")
@@ -30947,7 +30947,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Use correct scaling calculation
             scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-            print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
             # Get axis limits for buffer calculation
             x_min, x_max = ax.get_xlim()
@@ -30960,14 +30960,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if is_3d and buffer_3d:
                 buffer_x = x_range * 0.02  # 2% buffer for 3D
                 buffer_y = y_range * 0.02
-                print(f"   📏 Applied 3D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
+                print(f"   Applied 3D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
             elif not is_3d and buffer_2d:
                 buffer_x = x_range * 0.02  # 2% buffer for 2D  
                 buffer_y = y_range * 0.02
-                print(f"   📏 Applied 2D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
+                print(f"   Applied 2D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
             else:
                 buffer_x = buffer_y = 0.0
-                print(f"   📏 No buffer applied")
+                print(f"   No buffer applied")
             
             # Adjust axis limits with buffer
             if buffer_x > 0 or buffer_y > 0:
@@ -31061,7 +31061,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.set_xlim(x_min - buffer_x, x_max + buffer_x)
                 ax.set_ylim(y_min - buffer_y, y_max + buffer_y)
             
-            print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+            print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
             si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -31170,7 +31170,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Use correct scaling calculation
             scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-            print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
             # Apply buffer logic similar to Mg atoms
             x_min, x_max = ax.get_xlim()
@@ -31237,14 +31237,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                         zorder=10)
                         circle.set_clip_box(ax.bbox)
                         ax.add_patch(circle)
-        # FIXED CLAY CONTOUR OVERLAY FUNCTION - RESTORED FROM FLIPPED4
+        # CLAY CONTOUR OVERLAY FUNCTION - RESTORED FROM FLIPPED4
         def _add_clay_contour_overlay(ax, z_center, clay_contour_results, contour_params):
             """Add clay atom contours (lines only, no fill) to existing plots with 3D support"""
             if clay_contour_results is None or not clay_contour_results.get('z_slices'):
-                print(f"    ⚠️ No clay contour results available")
+                print(f"    Warning: No clay contour results available")
                 return
             
-            print(f"    🧱 Adding clay contours for z={z_center:.1f}Å...")
+            print(f"    Adding clay contours for z={z_center:.1f}Å...")
             
             # Find the best matching clay slice
             best_clay_slice = None
@@ -31259,10 +31259,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         best_clay_slice = clay_slice
             
             if best_clay_slice is None:
-                print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+                print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
                 return
             
-            print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+            print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
             # Try different possible grid names
             clay_grid = None
@@ -31273,23 +31273,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if name in best_clay_slice and best_clay_slice[name] is not None:
                     clay_grid = best_clay_slice[name]
                     grid_name = name
-                    print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+                    print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
                     break
             
             if clay_grid is None:
-                print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+                print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
                 return
             
             # Get coordinate arrays
             if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-                print(f"    ❌ Missing coordinate arrays in clay slice")
+                print(f"    Missing coordinate arrays in clay slice")
                 return
             
             x_centers = best_clay_slice['x_centers']
             y_centers = best_clay_slice['y_centers']
             
             if np.max(clay_grid) == 0:
-                print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+                print(f"    Warning: Clay grid is all zeros - no contours to draw")
                 return
             
             # Transform clay coordinates to match electrostatic coordinates (start from 0)
@@ -31302,7 +31302,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Calculate contour levels
             non_zero_values = clay_grid[clay_grid > 0]
             if len(non_zero_values) == 0:
-                print(f"    ⚠️ No non-zero values in clay grid")
+                print(f"    Warning: No non-zero values in clay grid")
                 return
             
             if contour_params.get('mg_contour_levels', 5) == 1:
@@ -31334,10 +31334,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             alpha=contour_params.get('mg_contour_alpha', 0.3),
                             linewidths=contour_params.get('mg_contour_linewidth', 1))
                 
-                print(f"    ✅ Added clay contours with {len(levels)} levels")
+                print(f"    Added clay contours with {len(levels)} levels")
                 
             except Exception as e:
-                print(f"    ❌ Error creating contours: {e}")
+                print(f"    Error creating contours: {e}")
 
         # Function to create single plot with FIXED Y-AXIS LABELING
         def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -31390,7 +31390,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Apply colors to bars
                     bars.set_facecolors(colors)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
+                # Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
                 # Transform coordinates to match 2D coordinate system
                 x_display_min = x_centers.min() - x_centers.min()  # Start from 0
                 x_display_max = x_centers.max() - x_centers.min()
@@ -31404,10 +31404,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if apply_buffer:
                     x_buffer = (x_display_max - x_display_min) * 0.02  # 2% buffer
                     y_buffer = (y_display_max - y_display_min) * 0.02
-                    print(f"    📏 Applied 3D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
+                    print(f"    Applied 3D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
                 else:
                     x_buffer = y_buffer = 0.0
-                    print(f"    📏 No buffer applied for 3D mode")
+                    print(f"    No buffer applied for 3D mode")
                 
                 # Set 3D axis limits with conditional buffer
                 ax.set_xlim(x_display_min - x_buffer, x_display_max + x_buffer)
@@ -31429,11 +31429,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
                 # Set labels for 3D with LARGER SPACING
-                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
                 ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 
-                # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+                # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -31498,7 +31498,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     antialiased=surface_antialiased,
                                     shade=surface_lighting)
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
+                # Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
                 # Apply buffer conditionally based on plot mode and buffer settings
                 is_3d_mode = True  # This is 3D surface mode
                 apply_buffer = buffer_3d  # Only apply buffer if buffer_3d=True
@@ -31506,10 +31506,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if apply_buffer:
                     x_buffer = (x_display.max() - x_display.min()) * 0.02  # 2% buffer
                     y_buffer = (y_display.max() - y_display.min()) * 0.02
-                    print(f"    📏 Applied 3D surface buffer: {x_buffer:.2f} x {y_buffer:.2f}")
+                    print(f"    Applied 3D surface buffer: {x_buffer:.2f} x {y_buffer:.2f}")
                 else:
                     x_buffer = y_buffer = 0.0
-                    print(f"    📏 No buffer applied for 3D surface mode")
+                    print(f"    No buffer applied for 3D surface mode")
                 
                 # Set axis limits with conditional buffer
                 ax.set_xlim(x_display.min() - x_buffer, x_display.max() + x_buffer)
@@ -31530,7 +31530,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
                 add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-                # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+                # REMOVE GRAY GRID BACKGROUND - make panes transparent
                 ax.invert_xaxis()
                 ax.invert_yaxis()
                 ax.xaxis.pane.fill = False
@@ -31546,11 +31546,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.zaxis.pane.set_alpha(0)
 
                 # Set labels for 3D surface with LARGER SPACING
-                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
+                ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
+                ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # Add labelpad
                 ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
                 
-                # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
+                # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
@@ -31593,7 +31593,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # CRITICAL FIX: Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
+                # Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
                 # Apply buffer conditionally based on plot mode and buffer settings
                 is_3d_mode = False  # This is 2D mode
                 apply_buffer = buffer_2d  # Only apply buffer if buffer_2d=True
@@ -31601,16 +31601,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if apply_buffer:
                     x_buffer = (x_extent[1] - x_extent[0]) * 0.02  # 2% buffer
                     y_buffer = (y_extent[1] - y_extent[0]) * 0.02
-                    print(f"    📏 Applied 2D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
+                    print(f"    Applied 2D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
                 else:
                     x_buffer = y_buffer = 0.0
-                    print(f"    📏 No buffer applied for 2D mode")
+                    print(f"    No buffer applied for 2D mode")
                 
                 # Set axis limits with conditional buffer
                 ax.set_xlim(x_extent[0] - x_buffer, x_extent[1] + x_buffer)
                 ax.set_ylim(y_extent[0] - y_buffer, y_extent[1] + y_buffer)
                 
-                # FIXED: Add clay contours for 2D mode (RESTORED)
+                # Add clay contours for 2D mode (RESTORED)
                 if overlay_clay_contours and clay_contour_results:
                     contour_params = {
                         'mg_contour_levels': mg_contour_levels,
@@ -31637,7 +31637,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
         # Save and/or show individual figures
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 slice_data = z_slices[z_idx]
@@ -31647,14 +31647,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+                    print(f"    Warning: No negative potential grid for z-slice {z_idx}")
                     continue
                 
                 potential_grid = slice_data['negative_potential_grid']
                 x_centers = slice_data['x_centers']
                 y_centers = slice_data['y_centers']
                 
-                # ✅ FIX 3: INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
+                # INCREASE INDIVIDUAL FIGURE SIZE FOR 3D PLOTS TO PREVENT Y-LABEL CROPPING
                 if plot_mode == '3d' or plot_mode == 'surface':
                     # Use larger figure size for 3D to accommodate Y-axis labels
                     adjusted_individual_figsize = (individual_figsize[0] * 1.2, individual_figsize[1] * 1.1)
@@ -31689,7 +31689,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         cbar.set_label('Negative Potential', fontsize=colorbar_label_fontsize)
                         cbar.ax.tick_params(labelsize=tick_fontsize)
                 
-                # ✅ FIX 4: USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
+                # USE plt.subplots_adjust() INSTEAD OF plt.tight_layout() FOR 3D PLOTS
                 if plot_mode == '3d' or plot_mode == 'surface':
                     # For 3D plots, use manual spacing to prevent Y-label cropping
                     plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -31705,7 +31705,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         atom_suffix += '_with_atoms'
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -31715,12 +31715,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
         # Create combined figure
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
             
             n_plots = len(z_indices_to_plot)
             if n_plots == 1:
                 if plot_mode == '3d' or plot_mode == 'surface':
-                    # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR SINGLE 3D PLOT
+                    # INCREASE COMBINED FIGURE SIZE FOR SINGLE 3D PLOT
                     adjusted_figsize = (figsize[0] * 1.2, figsize[1] * 1.1)
                     fig = plt.figure(figsize=adjusted_figsize)
                     ax = fig.add_subplot(111, projection='3d')
@@ -31733,7 +31733,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 nrows = (n_plots - 1) // ncols + 1
                 
                 if plot_mode == '3d' or plot_mode == 'surface':
-                    # ✅ FIX 5: INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
+                    # INCREASE COMBINED FIGURE SIZE FOR MULTI-PANEL 3D PLOTS
                     adjusted_figsize = (figsize[0] * 1.3, figsize[1] * 1.2)
                     fig = plt.figure(figsize=adjusted_figsize)
                     axes = []
@@ -31757,7 +31757,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get potential data
                 if 'negative_potential_grid' not in slice_data:
-                    print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+                    print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
                     ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
                         ha='center', va='center', transform=ax.transAxes)
                     if show_title:
@@ -31795,13 +31795,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     else:
                         axes[i].axis('off')
             
-            # ✅ FIX 6: USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
+            # USE plt.subplots_adjust() FOR COMBINED 3D FIGURES
             if plot_mode == '3d' or plot_mode == 'surface':
                 # For 3D multi-panel plots, use manual spacing to prevent overlap
                 if n_plots > 1:
                     # More space for multi-panel 3D figures
                     plt.subplots_adjust(left=0.08, right=0.92, bottom=0.08, top=0.92, 
-                                    wspace=0.4, hspace=0.3)  # ✅ Increased wspace for Y-label spacing
+                                    wspace=0.4, hspace=0.3)  # Increased wspace for Y-label spacing
                 else:
                     # Single 3D plot
                     plt.subplots_adjust(left=0.15, right=0.85, bottom=0.1, top=0.9)
@@ -31817,7 +31817,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     atom_suffix += '_with_atoms'
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                print(f"✅ Saved combined: {combined_filename}")
+                print(f"Saved combined: {combined_filename}")
             
             plt.show()
         else:
@@ -31839,7 +31839,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Clay atom overlay summary
         if show_si_network or show_mgo_atoms or show_si_atoms:
-            print(f"\n🔸 Clay Atom Overlay Summary:")
+            print(f"\nClay Atom Overlay Summary:")
             if show_si_network:
                 print(f"  Si network: ENABLED")
                 print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -31862,7 +31862,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print(f"  Clay z-tolerance: {clay_z_tolerance}Å")
         
         if overlay_clay_contours:
-            print(f"\n🧱 Clay Contour Overlay:")
+            print(f"\nClay Contour Overlay:")
             print(f"  Contour levels: {mg_contour_levels}")
             print(f"  Contour color: {mg_contour_color}")
             print(f"  Contour alpha: {mg_contour_alpha}")
@@ -31882,12 +31882,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         else:
             print(f"  2D parameters: cmap={cmap}, interpolation={interpolation}")
         
-        print(f"  📏 Y-AXIS LABEL FIXES APPLIED:")
-        print(f"    ✅ Added labelpad=15 for X/Y axis labels")
-        print(f"    ✅ Added pad=10 for Y-axis tick labels") 
-        print(f"    ✅ Increased figure sizes for 3D plots")
-        print(f"    ✅ Used subplots_adjust() instead of tight_layout() for 3D")
-        print(f"    ✅ Increased wspace=0.4 for multi-panel 3D plots")
+        print(f"  Y-AXIS LABEL FIXES APPLIED:")
+        print(f"    Added labelpad=15 for X/Y axis labels")
+        print(f"    Added pad=10 for Y-axis tick labels") 
+        print(f"    Increased figure sizes for 3D plots")
+        print(f"    Used subplots_adjust() instead of tight_layout() for 3D")
+        print(f"    Increased wspace=0.4 for multi-panel 3D plots")
         
         print(f"  Note: Higher bars/intensity = more negative potential = stronger negative charge")
         if show_si_network or show_mgo_atoms or show_si_atoms:
@@ -31975,7 +31975,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     Plot electrostatic potential as 3D histograms, smooth 3D surfaces, or 2D heatmaps
     #     with clay contours and enhanced Si/Mg atom styling
         
-    #     NEW Parameters
+    #     Parameters
     #     --------------
     #     buffer_2d : bool, default=False
     #         Whether to add axis buffers for 2D plots (prevents clay overlay clipping)
@@ -31984,7 +31984,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     """
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -31992,13 +31992,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -32016,17 +32016,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
     #     if overlay_clay_contours:
-    #         print(f"🧱 Clay contour overlay: ENABLED")
+    #         print(f"Clay contour overlay: ENABLED")
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+    #         print(f"Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
         
     #     # Print buffer settings
-    #     print(f"📏 Buffer settings: 2D={buffer_2d}, 3D={buffer_3d}")
+    #     print(f"Buffer settings: 2D={buffer_2d}, 3D={buffer_3d}")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -32036,7 +32036,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # Calculate separate scales for Z-axis and colorbar
@@ -32053,12 +32053,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     colorbar_vmin_actual = colorbar_vmin if colorbar_vmin is not None else vmin
     #     colorbar_vmax_actual = colorbar_vmax if colorbar_vmax is not None else vmax
         
-    #     print(f"📊 Data range: {data_min:.4f} to {data_max:.4f}")
-    #     print(f"🎨 Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
+    #     print(f"Data range: {data_min:.4f} to {data_max:.4f}")
+    #     print(f"Colorbar scale: {colorbar_vmin_actual:.4f} to {colorbar_vmax_actual:.4f}")
     #     if z_scale_factor is not None:
-    #         print(f"📏 Z-axis scaling factor: {z_scale_factor}x")
+    #         print(f"Z-axis scaling factor: {z_scale_factor}x")
     #     if z_axis_limit is not None:
-    #         print(f"📏 Z-axis limit: {z_axis_limit}")
+    #         print(f"Z-axis limit: {z_axis_limit}")
         
     #     # GET CLAY ATOM POSITIONS for overlays
     #     si_positions = None
@@ -32073,7 +32073,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         si_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                     print(f"Found {len(si_atoms)} Si atoms")
                 
     #             if show_mgo_atoms:
     #                 mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -32082,7 +32082,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if self.analysis.center_box:
     #                         box_center_z = self.analysis.universe.dimensions[2] / 2
     #                         mgo_positions[:, 2] -= box_center_z
-    #                     print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                     print(f"Found {len(mgo_atoms)} Mg atoms")
                             
     #         except Exception as e:
     #             print(f"Warning: Could not load clay atoms: {e}")
@@ -32098,10 +32098,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     def _add_clay_contour_overlay(ax, z_center, clay_contour_results, contour_params):
     #         """Add clay atom contours (lines only, no fill) to existing plots with 3D support"""
     #         if clay_contour_results is None or not clay_contour_results.get('z_slices'):
-    #             print(f"    ⚠️ No clay contour results available")
+    #             print(f"    Warning: No clay contour results available")
     #             return
             
-    #         print(f"    🧱 Adding clay contours for z={z_center:.1f}Å...")
+    #         print(f"    Adding clay contours for z={z_center:.1f}Å...")
             
     #         # Find the best matching clay slice
     #         best_clay_slice = None
@@ -32116,10 +32116,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     best_clay_slice = clay_slice
             
     #         if best_clay_slice is None:
-    #             print(f"    ❌ No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
+    #             print(f"    No clay slice found within tolerance {clay_z_tolerance}Å of z={z_center:.1f}Å")
     #             return
             
-    #         print(f"    ✓ Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
+    #         print(f"    Using clay slice at z={best_clay_slice['z_center']:.1f}Å (distance: {min_distance:.1f}Å)")
             
     #         # Try different possible grid names
     #         clay_grid = None
@@ -32130,23 +32130,23 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if name in best_clay_slice and best_clay_slice[name] is not None:
     #                 clay_grid = best_clay_slice[name]
     #                 grid_name = name
-    #                 print(f"    ✓ Found clay grid: '{name}' with shape {clay_grid.shape}")
+    #                 print(f"    Found clay grid: '{name}' with shape {clay_grid.shape}")
     #                 break
             
     #         if clay_grid is None:
-    #             print(f"    ❌ No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
+    #             print(f"    No valid clay grid found. Available keys: {list(best_clay_slice.keys())}")
     #             return
             
     #         # Get coordinate arrays
     #         if 'x_centers' not in best_clay_slice or 'y_centers' not in best_clay_slice:
-    #             print(f"    ❌ Missing coordinate arrays in clay slice")
+    #             print(f"    Missing coordinate arrays in clay slice")
     #             return
             
     #         x_centers = best_clay_slice['x_centers']
     #         y_centers = best_clay_slice['y_centers']
             
     #         if np.max(clay_grid) == 0:
-    #             print(f"    ⚠️ Clay grid is all zeros - no contours to draw")
+    #             print(f"    Warning: Clay grid is all zeros - no contours to draw")
     #             return
             
     #         # Transform clay coordinates to match electrostatic coordinates (start from 0)
@@ -32159,7 +32159,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Calculate contour levels
     #         non_zero_values = clay_grid[clay_grid > 0]
     #         if len(non_zero_values) == 0:
-    #             print(f"    ⚠️ No non-zero values in clay grid")
+    #             print(f"    Warning: No non-zero values in clay grid")
     #             return
             
     #         if contour_params.get('mg_contour_levels', 5) == 1:
@@ -32191,10 +32191,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         alpha=contour_params.get('mg_contour_alpha', 0.3),
     #                         linewidths=contour_params.get('mg_contour_linewidth', 1))
                 
-    #             print(f"    ✅ Added clay contours with {len(levels)} levels")
+    #             print(f"    Added clay contours with {len(levels)} levels")
                 
     #         except Exception as e:
-    #             print(f"    ❌ Error creating contours: {e}")
+    #             print(f"    Error creating contours: {e}")
         
     #     # CLAY ATOM OVERLAY FUNCTIONS WITH ENHANCED STYLING
     #     def add_vdw_mg_atoms_fixed(ax, z_center, is_3d=False):
@@ -32221,7 +32221,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Use correct scaling calculation
     #         scaled_radius = BASE_MG_RADIUS * mg_vdw_scaling
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (radius: {scaled_radius:.2f}Å)")
             
     #         # Get axis limits for buffer calculation
     #         x_min, x_max = ax.get_xlim()
@@ -32234,14 +32234,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if is_3d and buffer_3d:
     #             buffer_x = x_range * 0.02  # 2% buffer for 3D
     #             buffer_y = y_range * 0.02
-    #             print(f"   📏 Applied 3D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
+    #             print(f"   Applied 3D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
     #         elif not is_3d and buffer_2d:
     #             buffer_x = x_range * 0.02  # 2% buffer for 2D  
     #             buffer_y = y_range * 0.02
-    #             print(f"   📏 Applied 2D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
+    #             print(f"   Applied 2D buffer: {buffer_x:.2f} x {buffer_y:.2f}")
     #         else:
     #             buffer_x = buffer_y = 0.0
-    #             print(f"   📏 No buffer applied")
+    #             print(f"   No buffer applied")
             
     #         # Adjust axis limits with buffer
     #         if buffer_x > 0 or buffer_y > 0:
@@ -32335,7 +32335,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             ax.set_xlim(x_min - buffer_x, x_max + buffer_x)
     #             ax.set_ylim(y_min - buffer_y, y_max + buffer_y)
             
-    #         print(f"   🟠 Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_pos)} atoms, threshold: {si_connection_threshold:.1f}Å")
             
     #         si_array = si_pos[:, :2]  # Only XY coordinates
             
@@ -32444,7 +32444,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Use correct scaling calculation
     #         scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-    #         print(f"   🔷 Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
+    #         print(f"   Adding {len(si_atom_positions)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
     #         # Apply buffer logic similar to Mg atoms
     #         x_min, x_max = ax.get_xlim()
@@ -32563,7 +32563,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # Apply colors to bars
     #                 bars.set_facecolors(colors)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
+    #             # Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
     #             # Transform coordinates to match 2D coordinate system
     #             x_display_min = x_centers.min() - x_centers.min()  # Start from 0
     #             x_display_max = x_centers.max() - x_centers.min()
@@ -32577,10 +32577,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if apply_buffer:
     #                 x_buffer = (x_display_max - x_display_min) * 0.02  # 2% buffer
     #                 y_buffer = (y_display_max - y_display_min) * 0.02
-    #                 print(f"    📏 Applied 3D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
+    #                 print(f"    Applied 3D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
     #             else:
     #                 x_buffer = y_buffer = 0.0
-    #                 print(f"    📏 No buffer applied for 3D mode")
+    #                 print(f"    No buffer applied for 3D mode")
                 
     #             # Set 3D axis limits with conditional buffer
     #             ax.set_xlim(x_display_min - x_buffer, x_display_max + x_buffer)
@@ -32662,7 +32662,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 antialiased=surface_antialiased,
     #                                 shade=surface_lighting)
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
+    #             # Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
     #             # Apply buffer conditionally based on plot mode and buffer settings
     #             is_3d_mode = True  # This is 3D surface mode
     #             apply_buffer = buffer_3d  # Only apply buffer if buffer_3d=True
@@ -32670,10 +32670,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if apply_buffer:
     #                 x_buffer = (x_display.max() - x_display.min()) * 0.02  # 2% buffer
     #                 y_buffer = (y_display.max() - y_display.min()) * 0.02
-    #                 print(f"    📏 Applied 3D surface buffer: {x_buffer:.2f} x {y_buffer:.2f}")
+    #                 print(f"    Applied 3D surface buffer: {x_buffer:.2f} x {y_buffer:.2f}")
     #             else:
     #                 x_buffer = y_buffer = 0.0
-    #                 print(f"    📏 No buffer applied for 3D surface mode")
+    #                 print(f"    No buffer applied for 3D surface mode")
                 
     #             # Set axis limits with conditional buffer
     #             ax.set_xlim(x_display.min() - x_buffer, x_display.max() + x_buffer)
@@ -32694,7 +32694,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             add_vdw_si_atoms_fixed(ax, z_center, is_3d=True)
     #             add_vdw_mg_atoms_fixed(ax, z_center, is_3d=True)
                 
-    #             # FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.invert_xaxis()
     #             ax.invert_yaxis()
     #             ax.xaxis.pane.fill = False
@@ -32748,7 +32748,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # CRITICAL FIX: Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
+    #             # Set axis limits BEFORE clay overlay functions WITH CONDITIONAL BUFFER
     #             # Apply buffer conditionally based on plot mode and buffer settings
     #             is_3d_mode = False  # This is 2D mode
     #             apply_buffer = buffer_2d  # Only apply buffer if buffer_2d=True
@@ -32756,16 +32756,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if apply_buffer:
     #                 x_buffer = (x_extent[1] - x_extent[0]) * 0.02  # 2% buffer
     #                 y_buffer = (y_extent[1] - y_extent[0]) * 0.02
-    #                 print(f"    📏 Applied 2D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
+    #                 print(f"    Applied 2D buffer: {x_buffer:.2f} x {y_buffer:.2f}")
     #             else:
     #                 x_buffer = y_buffer = 0.0
-    #                 print(f"    📏 No buffer applied for 2D mode")
+    #                 print(f"    No buffer applied for 2D mode")
                 
     #             # Set axis limits with conditional buffer
     #             ax.set_xlim(x_extent[0] - x_buffer, x_extent[1] + x_buffer)
     #             ax.set_ylim(y_extent[0] - y_buffer, y_extent[1] + y_buffer)
                 
-    #             # FIXED: Add clay contours for 2D mode (RESTORED)
+    #             # Add clay contours for 2D mode (RESTORED)
     #             if overlay_clay_contours and clay_contour_results:
     #                 contour_params = {
     #                     'mg_contour_levels': mg_contour_levels,
@@ -32792,7 +32792,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -32802,7 +32802,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -32854,7 +32854,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     atom_suffix += '_with_atoms'
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -32864,7 +32864,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -32902,7 +32902,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -32952,7 +32952,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 atom_suffix += '_with_atoms'
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -32974,7 +32974,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Clay overlay summary
     #     if overlay_clay_contours:
-    #         print(f"\n🧱 Clay Contour Overlay Summary:")
+    #         print(f"\nClay Contour Overlay Summary:")
     #         print(f"  Clay contours: ENABLED")
     #         print(f"  Contour color: {mg_contour_color}")
     #         print(f"  Contour levels: {mg_contour_levels}")
@@ -32984,7 +32984,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Clay atom overlay summary
     #     if show_si_network or show_mgo_atoms or show_si_atoms:
-    #         print(f"\n🔸 Clay Atom Overlay Summary:")
+    #         print(f"\nClay Atom Overlay Summary:")
     #         if show_si_network:
     #             print(f"  Si network: ENABLED")
     #             print(f"    Connection threshold: {si_connection_threshold}Å")
@@ -33021,7 +33021,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     else:
     #         print(f"  2D parameters: cmap={cmap}, interpolation={interpolation}")
         
-    #     print(f"  📏 Buffer Control:")
+    #     print(f"  Buffer Control:")
     #     print(f"    2D buffer: {'ENABLED' if buffer_2d else 'DISABLED'}")
     #     print(f"    3D buffer: {'ENABLED' if buffer_3d else 'DISABLED'}")
         
@@ -33193,7 +33193,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -33201,13 +33201,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -33225,10 +33225,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -33238,7 +33238,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # Calculate color scale
@@ -33247,7 +33247,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     if vmax is None:
     #         vmax = max(np.max(grid) for grid in all_grids)
         
-    #     print(f"📊 Color scale: {vmin:.4f} to {vmax:.4f}")
+    #     print(f"Color scale: {vmin:.4f} to {vmax:.4f}")
         
     #     # Function to create single plot
     #     def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -33315,7 +33315,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # Create meshgrid
     #             X, Y = np.meshgrid(x_centers, y_centers)
                 
-    #             # 🔧 FIX 1: FLIP X-AXIS to start from 0 instead of max value
+    #             # FLIP X-AXIS to start from 0 instead of max value
     #             X_flipped = np.max(X) - X + np.min(X)  # This flips the X coordinates
                 
     #             # Create smooth 3D surface using plot_surface with flipped X
@@ -33329,7 +33329,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 antialiased=surface_antialiased,
     #                                 shade=surface_lighting)
                 
-    #             # 🔧 FIX 2: REMOVE GRAY GRID BACKGROUND - make panes transparent
+    #             # REMOVE GRAY GRID BACKGROUND - make panes transparent
     #             ax.xaxis.pane.fill = False
     #             ax.yaxis.pane.fill = False
     #             ax.zaxis.pane.fill = False
@@ -33377,7 +33377,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -33387,7 +33387,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -33433,7 +33433,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if save_individual_figures:
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -33443,7 +33443,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -33481,7 +33481,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -33525,7 +33525,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if save_combined_figure:
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -33673,7 +33673,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if electrostatic potential data exists
     #     if not hasattr(self.analysis.results, 'electrostatic_potential_xy'):
-    #         print("❌ No electrostatic potential XY data found!")
+    #         print("No electrostatic potential XY data found!")
     #         print("   Please run calculate_electrostatic_potential_spatial_distribution_xy() first")
     #         return None
         
@@ -33681,13 +33681,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check required keys
     #     if 'z_slices' not in potential_data:
-    #         print("❌ Missing required key 'z_slices' in potential data!")
+    #         print("Missing required key 'z_slices' in potential data!")
     #         return None
         
     #     z_slices = potential_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in electrostatic_potential_xy")
+    #         print("No z-slice data available in electrostatic_potential_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -33705,10 +33705,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting electrostatic potential ({plot_mode}) for {len(z_indices_to_plot)} z-slices")
         
     #     # Determine color scale from all data
     #     all_grids = []
@@ -33718,7 +33718,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             all_grids.append(slice_data['negative_potential_grid'])
         
     #     if not all_grids:
-    #         print("❌ No negative potential grids found!")
+    #         print("No negative potential grids found!")
     #         return None
         
     #     # Calculate color scale
@@ -33727,7 +33727,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     if vmax is None:
     #         vmax = max(np.max(grid) for grid in all_grids)
         
-    #     print(f"📊 Color scale: {vmin:.4f} to {vmax:.4f}")
+    #     print(f"Color scale: {vmin:.4f} to {vmax:.4f}")
         
     #     # Function to create single plot
     #     def create_single_potential_plot(ax, potential_grid, x_centers, y_centers, z_center, plot_index):
@@ -33801,7 +33801,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Save and/or show individual figures
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             slice_data = z_slices[z_idx]
@@ -33811,7 +33811,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"    ⚠️ No negative potential grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No negative potential grid for z-slice {z_idx}")
     #                 continue
                 
     #             potential_grid = slice_data['negative_potential_grid']
@@ -33850,7 +33850,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if save_individual_figures:
     #                 individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -33860,7 +33860,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Create combined figure
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         n_plots = len(z_indices_to_plot)
     #         if n_plots == 1:
@@ -33898,7 +33898,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get potential data
     #             if 'negative_potential_grid' not in slice_data:
-    #                 print(f"⚠️ No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No negative potential grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 if show_title:
@@ -33942,7 +33942,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if save_combined_figure:
     #             combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -34305,20 +34305,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         self._validate_analysis()
         
-        # ✅ CACHE IMPLEMENTATION
+        # CACHE IMPLEMENTATION
         import os
         
         cache_exists = os.path.exists(cache_filename)
         
         if use_cache and cache_exists:
-            print(f"📦 Loading dipole data from cache: {cache_filename}")
+            print(f"Loading dipole data from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename)
                 z_pos = cache_data['z_positions']
                 angles = cache_data['dipole_angles']
-                print(f"✓ Loaded {len(z_pos)} data points from cache")
+                print(f"Loaded {len(z_pos)} data points from cache")
             except Exception as e:
-                print(f"⚠ Error loading cache: {e}")
+                print(f"Warning: Error loading cache: {e}")
                 print("  Computing from scratch...")
                 use_cache = False
         
@@ -34330,12 +34330,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
             z_pos = np.array(self.analysis.results.dipole_vs_z['z_positions'])
             angles = np.array(self.analysis.results.dipole_vs_z['dipole_angles'])
             
-            print(f"💾 Saving dipole data to cache: {cache_filename}")
+            print(f"Saving dipole data to cache: {cache_filename}")
             try:
                 np.savez(cache_filename, z_positions=z_pos, dipole_angles=angles)
-                print(f"✓ Cache saved with {len(z_pos)} data points")
+                print(f"Cache saved with {len(z_pos)} data points")
             except Exception as e:
-                print(f"⚠ Warning: Could not save cache: {e}")
+                print(f"Warning: Could not save cache: {e}")
         
         # Create figure
         figsize = figsize or (12, 6)
@@ -34347,27 +34347,27 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         H, xedges, yedges = np.histogram2d(z_pos, angles, bins=[z_bins, angle_bins])
         
-        # ✅ COLORBAR SCALE ADJUSTMENT (Option 3: Flexible)
+        # COLORBAR SCALE ADJUSTMENT (Option 3: Flexible)
         # Priority: vmin/vmax > percentile > full range
         if vmin is None and vmax is None and colorbar_percentile is not None:
             # Use percentile-based clipping
             vmin_calc = np.percentile(H, colorbar_percentile[0])
             vmax_calc = np.percentile(H, colorbar_percentile[1])
-            print(f"📊 Using percentile clipping: {colorbar_percentile}")
+            print(f"Using percentile clipping: {colorbar_percentile}")
             print(f"   vmin = {vmin_calc:.1f} ({colorbar_percentile[0]}th percentile)")
             print(f"   vmax = {vmax_calc:.1f} ({colorbar_percentile[1]}th percentile)")
         elif vmin is not None or vmax is not None:
             # Use manual vmin/vmax
             vmin_calc = vmin if vmin is not None else H.min()
             vmax_calc = vmax if vmax is not None else H.max()
-            print(f"🎯 Using manual colorbar limits:")
+            print(f"Using manual colorbar limits:")
             print(f"   vmin = {vmin_calc:.1f}")
             print(f"   vmax = {vmax_calc:.1f}")
         else:
             # Use full data range (default behavior)
             vmin_calc = H.min()
             vmax_calc = H.max()
-            print(f"📈 Using full data range: {vmin_calc:.1f} to {vmax_calc:.1f}")
+            print(f"Using full data range: {vmin_calc:.1f} to {vmax_calc:.1f}")
         
         # Calculate clipping statistics
         n_clipped_low = np.sum(H < vmin_calc)
@@ -34376,7 +34376,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         pct_clipped = (n_clipped_low + n_clipped_high) / total_bins * 100
         
         if pct_clipped > 0:
-            print(f"✂️  Clipping statistics:")
+            print(f" Clipping statistics:")
             print(f"   {n_clipped_low} bins below vmin ({n_clipped_low/total_bins*100:.1f}%)")
             print(f"   {n_clipped_high} bins above vmax ({n_clipped_high/total_bins*100:.1f}%)")
             print(f"   Total clipped: {pct_clipped:.1f}%")
@@ -34398,12 +34398,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
             ax.set_title('Dipole Orientation Density Map', 
                         fontweight='bold', fontsize=title_fontsize)
         
-        # ✅ Add colorbar using standard method with custom parameters
+        # Add colorbar using standard method with custom parameters
         width_fraction = float(colorbar_width.strip('%')) / 100
         
         cbar = plt.colorbar(im, ax=ax, pad=colorbar_pad, fraction=width_fraction, aspect=20)
         
-        # ✅ Rescale colorbar to thousands - KEEP ORIGINAL LABEL
+        # Rescale colorbar to thousands - KEEP ORIGINAL LABEL
         if pct_clipped > 0:
             cbar.set_label('Count Density (×10³) [clipped]', fontsize=label_fontsize)
         else:
@@ -34436,7 +34436,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 filename = f'dipole_orientation_heatmap_dpi{dpi}_cmap_{cmap}{scale_suffix}.png'
             
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Dipole orientation heatmap saved: {filename} (dpi={dpi})")
+            print(f"Dipole orientation heatmap saved: {filename} (dpi={dpi})")
         
         plt.show()
         
@@ -34451,8 +34451,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
         print(f"  Colorbar padding: {colorbar_pad}")
         print(f"  Colorbar scale: {vmin_calc:.1f} to {vmax_calc:.1f}")
         if pct_clipped > 0:
-            print(f"  ⚠️  {pct_clipped:.1f}% of data clipped")
-        print(f"  Cache: {'✓ Used' if use_cache and cache_exists else '✗ Not used'}")
+            print(f"  Warning: {pct_clipped:.1f}% of data clipped")
+        print(f"  Cache: {'Used' if use_cache and cache_exists else 'Not used'}")
         print(f"  Note: 90° indicates random orientation")
         print(f"        <90° indicates preferential alignment")
         print(f"        >90° indicates preferential anti-alignment")
@@ -34658,14 +34658,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         _use_cache = use_cache
 
         if _use_cache and cache_exists:
-            print(f"📦 Loading dipole data from cache: {cache_filename}")
+            print(f"Loading dipole data from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename)
                 z_pos  = cache_data['z_positions']
                 angles = cache_data['dipole_angles']
-                print(f"✓ Loaded {len(z_pos):,} data points from cache")
+                print(f"Loaded {len(z_pos):,} data points from cache")
             except Exception as e:
-                print(f"⚠ Error loading cache: {e}")
+                print(f"Warning: Error loading cache: {e}")
                 print("  Computing from scratch...")
                 _use_cache = False
 
@@ -34869,17 +34869,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if vmin is None and vmax is None and colorbar_percentile is not None:
             vmin_calc = np.percentile(H, colorbar_percentile[0])
             vmax_calc = np.percentile(H, colorbar_percentile[1])
-            print(f"📊 Percentile colorbar clip: "
+            print(f"Percentile colorbar clip: "
                   f"{colorbar_percentile[0]}th={vmin_calc:.1f}, "
                   f"{colorbar_percentile[1]}th={vmax_calc:.1f}")
         elif vmin is not None or vmax is not None:
             vmin_calc = vmin if vmin is not None else H.min()
             vmax_calc = vmax if vmax is not None else H.max()
-            print(f"🎯 Manual colorbar limits: vmin={vmin_calc:.1f}, vmax={vmax_calc:.1f}")
+            print(f"Manual colorbar limits: vmin={vmin_calc:.1f}, vmax={vmax_calc:.1f}")
         else:
             vmin_calc = H.min()
             vmax_calc = H.max()
-            print(f"📈 Full data range: {vmin_calc:.1f} to {vmax_calc:.1f}")
+            print(f"Full data range: {vmin_calc:.1f} to {vmax_calc:.1f}")
 
         n_clipped_high = np.sum(H > vmax_calc)
         pct_clipped    = n_clipped_high / H.size * 100
@@ -34950,7 +34950,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                          zorder=0, linewidth=0)
 
             if _unmapped:
-                print(f"⚠ Ion types using default colours: {_unmapped}")
+                print(f"Warning: Ion types using default colours: {_unmapped}")
 
             ax_ions.set_ylabel(ylabel_ion, fontsize=label_fontsize)
             ax_ions.tick_params(axis='y', labelsize=tick_fontsize)
@@ -34990,7 +34990,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             f'_cmap_{cmap}{_scale}{_sym}.png')
             plt.savefig(filename, dpi=dpi, bbox_inches='tight',
                         transparent=transparent)
-            print(f"✓ Composite figure saved: {filename} (dpi={dpi})")
+            print(f"Composite figure saved: {filename} (dpi={dpi})")
 
         if show:
             plt.show()
@@ -35116,7 +35116,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             # 🆕 COMBINED FIGURE SAVE CONTROL
     #                             save_combined_figure=False,
                                 
-    #                             # 🔄 EXISTING PARAMETERS (keep all existing)
+    #                             # EXISTING PARAMETERS (keep all existing)
     #                             subplot_wspace=0.3, subplot_hspace=0.4, 
     #                             origin='lower', interpolation='bilinear', aspect='equal', 
     #                             show_colorbar=True, filename=None, 
@@ -35188,7 +35188,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if water dipole orientation data exists
     #     if not hasattr(self.analysis.results, 'water_dipole_xy'):
-    #         print("❌ No water dipole orientation XY data found!")
+    #         print("No water dipole orientation XY data found!")
     #         print("   Please run calculate_water_dipole_orientation_xy() first")
     #         return None
         
@@ -35196,13 +35196,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if the required keys exist
     #     if 'z_slices' not in dipole_data:
-    #         print("❌ Missing required key 'z_slices' in dipole data!")
+    #         print("Missing required key 'z_slices' in dipole data!")
     #         return None
         
     #     z_slices = dipole_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in water_dipole_xy")
+    #         print("No z-slice data available in water_dipole_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -35220,26 +35220,26 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting dipole orientation for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting dipole orientation for {len(z_indices_to_plot)} z-slices")
         
-    #     # ✅ Use manual vmin/vmax if provided (takes priority over original vmin/vmax)
+    #     # Use manual vmin/vmax if provided (takes priority over original vmin/vmax)
     #     vmin_calc = vmin_manual if vmin_manual is not None else vmin
     #     vmax_calc = vmax_manual if vmax_manual is not None else vmax
         
     #     if vmin_manual is not None or vmax_manual is not None:
-    #         print(f"🎯 Using manual colorbar limits:")
+    #         print(f"Using manual colorbar limits:")
     #         print(f"   vmin = {vmin_calc}°")
     #         print(f"   vmax = {vmax_calc}°")
         
-    #     # ✅ LOAD CLAY ATOMS FOR OVERLAY (reuse working approach)
+    #     # LOAD CLAY ATOMS FOR OVERLAY (reuse working approach)
     #     si_positions = None
     #     mgo_positions = None
         
     #     if show_clay_spatial:
-    #         print("🧱 Loading clay atom positions for overlay...")
+    #         print("Loading clay atom positions for overlay...")
     #         try:
     #             # Get Si atoms
     #             si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
@@ -35248,7 +35248,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 if self.analysis.center_box:
     #                     box_center_z = self.analysis.universe.dimensions[2] / 2
     #                     si_positions[:, 2] -= box_center_z
-    #                 print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                 print(f"Found {len(si_atoms)} Si atoms")
                 
     #             # Get Mg atoms
     #             mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -35257,13 +35257,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 if self.analysis.center_box:
     #                     box_center_z = self.analysis.universe.dimensions[2] / 2
     #                     mgo_positions[:, 2] -= box_center_z
-    #                 print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                 print(f"Found {len(mgo_atoms)} Mg atoms")
                     
     #         except Exception as e:
-    #             print(f"⚠️ Error loading clay atoms: {e}")
+    #             print(f"Warning: Error loading clay atoms: {e}")
     #             show_clay_spatial = False
         
-    #     # ✅ FUNCTION TO CREATE SINGLE DIPOLE PLOT WITH CLAY OVERLAY
+    #     # FUNCTION TO CREATE SINGLE DIPOLE PLOT WITH CLAY OVERLAY
     #     def create_single_dipole_plot(ax, dipole_grid, x_centers, y_centers, z_center, plot_index, 
     #                                 title_fs=title_fontsize, label_fs=label_fontsize, tick_fs=tick_fontsize):
     #         """Helper function to create a single dipole plot with clay overlay"""
@@ -35277,9 +35277,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     origin=origin, interpolation=interpolation, aspect=aspect,
     #                     extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
             
-    #         # ✅ CLAY OVERLAY using same approach as plot_water_spatial_xy
+    #         # CLAY OVERLAY using same approach as plot_water_spatial_xy
     #         if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
-    #             print(f"  🎨 Adding clay overlay for z={z_center:.1f}Å...")
+    #             print(f"  Adding clay overlay for z={z_center:.1f}Å...")
                 
     #             clay_z_tolerance = clay_analysis_params.get('clay_z_tolerance', 2.0) if clay_analysis_params else 2.0
     #             is_positive_slice = z_center >= 0
@@ -35311,7 +35311,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                     color=si_color, alpha=si_alpha, 
     #                                     linewidth=si_linewidth, zorder=2)
                         
-    #                     print(f"    ✓ Added {len(si_xy)} Si atoms with connections")
+    #                     print(f"    Added {len(si_xy)} Si atoms with connections")
                 
     #             # Overlay Mg atoms
     #             if mgo_positions is not None:
@@ -35344,7 +35344,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             linewidths=0.5, alpha=0.8, zorder=3,
     #                             label=f'Mg atoms ({len(mgo_xy)})' if plot_index == 0 else "")
                         
-    #                     print(f"    ✓ Added {len(mgo_xy)} Mg atoms with VdW circles")
+    #                     print(f"    Added {len(mgo_xy)} Mg atoms with VdW circles")
             
     #         # Add title
     #         if show_title:
@@ -35381,9 +35381,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         return im
         
-    #     # ✅ SAVE AND/OR SHOW INDIVIDUAL FIGURES (same logic as clay method)
+    #     # SAVE AND/OR SHOW INDIVIDUAL FIGURES (same logic as clay method)
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         # 🆕 FOR HORIZONTAL DISPLAY: Auto-calculate display figsize (COPIED FROM OLDX4)
     #         if show_individual_figures and len(z_indices_to_plot) > 1:
@@ -35397,7 +35397,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             display_label_fontsize = min(label_fontsize, max(8, label_fontsize - len(z_indices_to_plot) + 1))
     #             display_tick_fontsize = min(tick_fontsize, max(6, tick_fontsize - len(z_indices_to_plot) + 1))
                 
-    #             print(f"  🖥️  Display layout: {len(z_indices_to_plot)} figures horizontal")
+    #             print(f"   Display layout: {len(z_indices_to_plot)} figures horizontal")
     #             print(f"     Display figsize: {display_figsize}")
     #             print(f"     Display fonts: title={display_title_fontsize}, label={display_label_fontsize}, tick={display_tick_fontsize}")
                 
@@ -35412,7 +35412,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 z_center = z_slice_data['z_center']
                     
     #                 if 'grid' not in z_slice_data:
-    #                     print(f"    ⚠️ No dipole orientation grid for z-slice {z_idx}")
+    #                     print(f"    Warning: No dipole orientation grid for z-slice {z_idx}")
     #                     continue
                     
     #                 dipole_grid = z_slice_data['grid']
@@ -35447,14 +35447,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get dipole data
     #             if 'grid' not in z_slice_data:
-    #                 print(f"    ⚠️ No dipole orientation grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No dipole orientation grid for z-slice {z_idx}")
     #                 continue
                 
     #             dipole_grid = z_slice_data['grid']
     #             x_centers = z_slice_data['x_centers']
     #             y_centers = z_slice_data['y_centers']
                 
-    #             # ✅ CREATE SINGLE FIGURE WITH ORIGINAL SETTINGS FOR SAVING
+    #             # CREATE SINGLE FIGURE WITH ORIGINAL SETTINGS FOR SAVING
     #             fig_single, ax_single = plt.subplots(figsize=individual_figsize, dpi=dpi)
                 
     #             im = create_single_dipole_plot(ax_single, dipole_grid, x_centers, y_centers, z_center, idx)
@@ -35475,7 +35475,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 clay_suffix = '_with_clay' if show_clay_spatial else ''
     #                 individual_filename = f'water_dipole_orientation_xy_z{z_center:.1f}A_individual{clay_suffix}.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure (only if not showing horizontal layout)
     #             if show_individual_figures and len(z_indices_to_plot) == 1:
@@ -35483,9 +35483,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             else:
     #                 plt.close(fig_single)
         
-    #     # ✅ CREATE COMBINED FIGURE (same logic as clay method)
+    #     # CREATE COMBINED FIGURE (same logic as clay method)
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         # Create figure
     #         n_plots = len(z_indices_to_plot)
@@ -35541,13 +35541,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             clay_suffix = '_with_clay' if show_clay_spatial else ''
     #             combined_filename = f'water_dipole_orientation_xy_COMBINED{clay_suffix}.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
     #         print("Skipping combined figure (show_combined_figure=False)")
         
-    #     # ✅ SUMMARY (same style as clay method)
+    #     # SUMMARY (same style as clay method)
     #     print(f"\n=== Water Dipole Orientation XY Summary ===")
     #     print(f"  Z-slices plotted: {len(z_indices_to_plot)}")
     #     print(f"  Available z-centers: {[f'{z:.1f}' for z in available_z_centers]}")
@@ -35560,7 +35560,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             print(f"  Data range: {np.min(first_slice['grid']):.1f}° to {np.max(first_slice['grid']):.1f}°")
         
     #     if show_clay_spatial:
-    #         print(f"  Clay overlay: ✓ Enabled (direct atom positions)")
+    #         print(f"  Clay overlay: Enabled (direct atom positions)")
     #         if si_positions is not None:
     #             print(f"  Total Si atoms available: {len(si_positions)}")
     #         if mgo_positions is not None:
@@ -35595,7 +35595,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             # 🆕 COMBINED FIGURE SAVE CONTROL
     #                             save_combined_figure=False,
                                 
-    #                             # 🔄 EXISTING PARAMETERS (unchanged)
+    #                             # EXISTING PARAMETERS (unchanged)
     #                             title_fontsize=14, label_fontsize=12, tick_fontsize=10, 
     #                             colorbar_label_fontsize=11, legend_fontsize=10, 
     #                             grid_alpha=0.3, subplot_wspace=0.3, subplot_hspace=0.4, 
@@ -35610,7 +35610,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if water dipole orientation data exists
     #     if not hasattr(self.analysis.results, 'water_dipole_xy'):
-    #         print("❌ No water dipole orientation XY data found!")
+    #         print("No water dipole orientation XY data found!")
     #         print("   Please run calculate_water_dipole_orientation_xy() first")
     #         return None
         
@@ -35618,13 +35618,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if the required keys exist
     #     if 'z_slices' not in dipole_data:
-    #         print("❌ Missing required key 'z_slices' in dipole data!")
+    #         print("Missing required key 'z_slices' in dipole data!")
     #         return None
         
     #     z_slices = dipole_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in water_dipole_xy")
+    #         print("No z-slice data available in water_dipole_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -35642,26 +35642,26 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting dipole orientation for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting dipole orientation for {len(z_indices_to_plot)} z-slices")
         
     #     # 🆕 Apply manual colorbar limits if provided (takes priority over original vmin/vmax)
     #     vmin_actual = vmin_manual if vmin_manual is not None else vmin
     #     vmax_actual = vmax_manual if vmax_manual is not None else vmax
         
     #     if vmin_manual is not None or vmax_manual is not None:
-    #         print(f"🎯 Using manual colorbar limits:")
+    #         print(f"Using manual colorbar limits:")
     #         print(f"   vmin = {vmin_actual}°")
     #         print(f"   vmax = {vmax_actual}°")
         
-    #     # ✅ FIXED APPROACH: Use direct atom positions instead of complex clay data structures
+    #     # Use direct atom positions instead of complex clay data structures
     #     si_positions = None
     #     mgo_positions = None
         
     #     if show_clay_spatial:
-    #         print("🧱 Loading clay atom positions for direct overlay (FIXED approach)...")
+    #         print("Loading clay atom positions for direct overlay (FIXED approach)...")
     #         try:
     #             # Get Si atoms directly from universe
     #             si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
@@ -35680,7 +35680,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
     #                         box_center_y = self.analysis.universe.dimensions[1] / 2
     #                         si_positions[:, 1] -= box_center_y
-    #                 print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                 print(f"Found {len(si_atoms)} Si atoms")
                 
     #             # Get Mg atoms directly from universe
     #             mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -35699,13 +35699,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
     #                         box_center_y = self.analysis.universe.dimensions[1] / 2
     #                         mgo_positions[:, 1] -= box_center_y
-    #                 print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                 print(f"Found {len(mgo_atoms)} Mg atoms")
                     
     #         except Exception as e:
-    #             print(f"⚠️ Error loading clay atoms: {e}")
+    #             print(f"Warning: Error loading clay atoms: {e}")
     #             show_clay_spatial = False
         
-    #     # ✅ DEFINE CLAY OVERLAY FUNCTIONS AT METHOD LEVEL (so they're available to both individual and combined)
+    #     # DEFINE CLAY OVERLAY FUNCTIONS AT METHOD LEVEL (so they're available to both individual and combined)
     #     def add_vdw_mg_atoms_fixed(ax, mg_positions_all, z_center, mg_params):
     #         """Add VdW-scaled Mg atoms using direct atom positions with visual clipping"""
     #         if mg_positions_all is None or len(mg_positions_all) == 0:
@@ -35738,11 +35738,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_mg_radius = 0.72
     #         scaled_radius = base_mg_radius * mg_vdw_scaling
             
-    #         # ✅ GET AXIS LIMITS FOR CLIPPING
+    #         # GET AXIS LIMITS FOR CLIPPING
     #         x_min, x_max = ax.get_xlim()
     #         y_min, y_max = ax.get_ylim()
             
-    #         print(f"   🟢 Adding {len(mg_positions)} Mg atoms (VdW radius: {scaled_radius:.2f}Å, color: {mgo_color})")
+    #         print(f"   Adding {len(mg_positions)} Mg atoms (VdW radius: {scaled_radius:.2f}Å, color: {mgo_color})")
     #         print(f"      Clipping to axis bounds: X=[{x_min:.1f}, {x_max:.1f}], Y=[{y_min:.1f}, {y_max:.1f}]")
             
     #         clipped_count = 0
@@ -35775,12 +35775,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     actual_alpha = alpha + np.random.normal(0, 0.05)
     #                     actual_alpha = np.clip(actual_alpha, 0.05, 1.0)
                         
-    #                     # ✅ CREATE CIRCLE WITH ORIGINAL SIZE
+    #                     # CREATE CIRCLE WITH ORIGINAL SIZE
     #                     circle = plt.Circle((x, y), final_radius, 
     #                                     color=mgo_color, alpha=actual_alpha,
     #                                     zorder=5+i)
                         
-    #                     # ✅ APPLY VISUAL CLIPPING
+    #                     # APPLY VISUAL CLIPPING
     #                     circle.set_clip_box(ax.bbox)
     #                     ax.add_patch(circle)
                         
@@ -35799,7 +35799,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 color=mgo_color, alpha=fade_alpha_max,
     #                                 zorder=10)
                     
-    #                 # ✅ APPLY VISUAL CLIPPING
+    #                 # APPLY VISUAL CLIPPING
     #                 circle.set_clip_box(ax.bbox)
     #                 ax.add_patch(circle)
                     
@@ -35848,16 +35848,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         si_positions = si_positions_all[final_mask]
             
-    #         # ✅ GET AXIS LIMITS FOR CLIPPING
+    #         # GET AXIS LIMITS FOR CLIPPING
     #         x_min, x_max = ax.get_xlim()
     #         y_min, y_max = ax.get_ylim()
             
-    #         print(f"   🟠 Adding Si network: {len(si_positions)} atoms, threshold: {si_connection_threshold:.1f}Å")
+    #         print(f"   Adding Si network: {len(si_positions)} atoms, threshold: {si_connection_threshold:.1f}Å")
     #         print(f"      Clipping to axis bounds: X=[{x_min:.1f}, {x_max:.1f}], Y=[{y_min:.1f}, {y_max:.1f}]")
             
     #         si_array = si_positions[:, :2]  # Only XY coordinates
             
-    #         # ✅ CLIP SI ATOM POSITIONS TO AXIS BOUNDS
+    #         # CLIP SI ATOM POSITIONS TO AXIS BOUNDS
     #         # Filter Si atoms that are within or near the plot boundaries
     #         si_visible_mask = (
     #             (si_array[:, 0] >= x_min - si_connection_threshold) & 
@@ -35888,7 +35888,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     x_coords = [si_array_clipped[i][0], si_array_clipped[j][0]]
     #                     y_coords = [si_array_clipped[i][1], si_array_clipped[j][1]]
                         
-    #                     # ✅ CHECK IF CONNECTION LINE INTERSECTS WITH PLOT AREA
+    #                     # CHECK IF CONNECTION LINE INTERSECTS WITH PLOT AREA
     #                     line_x_min, line_x_max = min(x_coords), max(x_coords)
     #                     line_y_min, line_y_max = min(y_coords), max(y_coords)
                         
@@ -35908,7 +35908,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         if extends_beyond:
     #                             connections_clipped += 1
                             
-    #                         # ✅ CREATE LINE WITH VISUAL CLIPPING
+    #                         # CREATE LINE WITH VISUAL CLIPPING
     #                         if si_connection_style == 'lines':
     #                             line = ax.plot(x_coords, y_coords, 
     #                                 color=si_color, alpha=si_connection_alpha,
@@ -35924,7 +35924,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 linewidth=si_connection_linewidth, 
     #                                 linestyle=':', zorder=3)[0]
                             
-    #                         # ✅ APPLY VISUAL CLIPPING TO LINE
+    #                         # APPLY VISUAL CLIPPING TO LINE
     #                         line.set_clip_box(ax.bbox)
                             
     #                         # Add visual indicator for clipped connections (optional)
@@ -35941,7 +35941,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if connections_clipped > 0:
     #             print(f"     → {connections_clipped} connections extend beyond boundaries (visually clipped)")
             
-    #         # ✅ OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
+    #         # OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
     #         if show_hexagonal_pattern:
     #             # Filter Si centers to only those within plot bounds (with small margin for visibility)
     #             margin = 0.5  # Small margin to include atoms near edges
@@ -35960,7 +35960,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         marker='o', edgecolors='black', linewidth=0.5,
     #                         zorder=4, )
                     
-    #                 # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+    #                 # APPLY VISUAL CLIPPING TO SCATTER POINTS
     #                 scatter.set_clip_box(ax.bbox)
                     
     #                 centers_filtered = len(si_array_clipped) - len(si_centers_visible)
@@ -35969,7 +35969,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 SAVE AND/OR SHOW INDIVIDUAL FIGURES
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             z_slice_data = z_slices[z_idx]
@@ -35979,14 +35979,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get dipole data
     #             if 'grid' not in z_slice_data:
-    #                 print(f"    ⚠️ No dipole orientation grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No dipole orientation grid for z-slice {z_idx}")
     #                 continue
                 
     #             dipole_grid = z_slice_data['grid']
     #             x_centers = z_slice_data['x_centers']
     #             y_centers = z_slice_data['y_centers']
                 
-    #             # ✅ CREATE SINGLE FIGURE
+    #             # CREATE SINGLE FIGURE
     #             fig_single, ax_single = plt.subplots(figsize=individual_figsize, dpi=dpi)
                 
     #             # Create extent for imshow
@@ -35998,13 +35998,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         origin=origin, interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # ✅ FIX: EXPLICITLY SET AXIS LIMITS BEFORE CLAY OVERLAY
+    #             # EXPLICITLY SET AXIS LIMITS BEFORE CLAY OVERLAY
     #             ax_single.set_xlim(x_extent[0], x_extent[1])
     #             ax_single.set_ylim(y_extent[0], y_extent[1])
                 
-    #             # ✅ FIXED: Add clay visualization using clipping functions (same as original)
+    #             # Add clay visualization using clipping functions (same as original)
     #             if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
-    #                 print(f"    🎨 Adding clay visualization for z={z_center:.1f}Å...")
+    #                 print(f"    Adding clay visualization for z={z_center:.1f}Å...")
                     
     #                 # Set default parameters if not provided
     #                 if clay_analysis_params is None:
@@ -36023,8 +36023,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         'clay_z_tolerance': 5.0
     #                     }
                     
-    #                 # ✅ NOW THE CLIPPING FUNCTIONS WILL GET THE CORRECT AXIS LIMITS
-    #                 print(f"    ✅ Axis limits set: X=[{ax_single.get_xlim()[0]:.1f}, {ax_single.get_xlim()[1]:.1f}], Y=[{ax_single.get_ylim()[0]:.1f}, {ax_single.get_ylim()[1]:.1f}]")
+    #                 # NOW THE CLIPPING FUNCTIONS WILL GET THE CORRECT AXIS LIMITS
+    #                 print(f"    Axis limits set: X=[{ax_single.get_xlim()[0]:.1f}, {ax_single.get_xlim()[1]:.1f}], Y=[{ax_single.get_ylim()[0]:.1f}, {ax_single.get_ylim()[1]:.1f}]")
                     
     #                 # Use the clay overlay functions defined above
     #                 if mgo_positions is not None:
@@ -36080,7 +36080,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if save_individual_figures:
     #                 individual_filename = f'water_dipole_orientation_xy_z{z_center:.1f}A_individual.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -36090,7 +36090,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 CREATE COMBINED FIGURE (only if requested)
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         # Create figure (YOUR ORIGINAL CODE)
     #         n_plots = len(z_indices_to_plot)
@@ -36113,7 +36113,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get dipole data
     #             if 'grid' not in z_slice_data:
-    #                 print(f"⚠️ No dipole orientation grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No dipole orientation grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 ax.set_title(f'z = {z_center:.2f} Å')
@@ -36132,9 +36132,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         origin=origin, interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                             
-    #             # ✅ FIXED: Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
+    #             # Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
     #             if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
-    #                 print(f"\n🎨 Adding clay visualization for z={z_center:.1f}Å (WITH CLIPPING)...")
+    #                 print(f"\nAdding clay visualization for z={z_center:.1f}Å (WITH CLIPPING)...")
                     
     #                 # Set default parameters if not provided
     #                 if clay_analysis_params is None:
@@ -36153,7 +36153,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         'clay_z_tolerance': 5.0
     #                     }
                     
-    #                 # ✅ SET EXPLICIT CLIPPING BOUNDARIES
+    #                 # SET EXPLICIT CLIPPING BOUNDARIES
     #                 # Option 1: Use a smaller region within the dipole extent for clipping
     #                 clip_margin = 0.0  # Margin from edges where clipping should occur
     #                 ax.set_xlim(x_extent[0] + clip_margin, x_extent[1] - clip_margin)
@@ -36163,7 +36163,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 # ax.set_xlim(10, 45)  # Set your desired X boundaries
     #                 # ax.set_ylim(10, 45)  # Set your desired Y boundaries
                     
-    #                 print(f"   ✅ Set clipping boundaries: X=[{ax.get_xlim()[0]:.1f}, {ax.get_xlim()[1]:.1f}], Y=[{ax.get_ylim()[0]:.1f}, {ax.get_ylim()[1]:.1f}]")
+    #                 print(f"   Set clipping boundaries: X=[{ax.get_xlim()[0]:.1f}, {ax.get_xlim()[1]:.1f}], Y=[{ax.get_ylim()[0]:.1f}, {ax.get_ylim()[1]:.1f}]")
                     
     #                 # Now call the clipping functions with the new boundaries
     #                 if mgo_positions is not None:
@@ -36172,7 +36172,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 if si_positions is not None:
     #                     add_si_network_fixed(ax, si_positions, z_center, clay_analysis_params)
                     
-    #                 # ✅ RESTORE ORIGINAL EXTENT if you want to show the full dipole data
+    #                 # RESTORE ORIGINAL EXTENT if you want to show the full dipole data
     #                 # (Comment out if you want to keep the clipped view)
     #                 ax.set_xlim(x_extent[0], x_extent[1])
     #                 ax.set_ylim(y_extent[0], y_extent[1])        
@@ -36229,7 +36229,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if save_combined_figure:
     #             combined_filename = f'water_dipole_orientation_xy_COMBINED.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -36250,9 +36250,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Only save if we created a combined figure
     #         if show_combined_figure:
     #             plt.savefig(filename_full, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved (deprecated): {filename_full}")
+    #             print(f"Saved (deprecated): {filename_full}")
         
-    #     # ✅ ENHANCED SUMMARY with new parameter details
+    #     # SUMMARY with new parameter details
     #     print(f"\n=== ENHANCED Water Dipole Orientation XY Summary ===")
     #     print(f"  Z-slices plotted: {len(z_indices_to_plot)}")
     #     print(f"  Available z-centers: {[f'{z:.1f}' for z in available_z_centers]}")
@@ -36264,35 +36264,35 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             print(f"  Grid dimensions: {grid_shape[1]} × {grid_shape[0]}")
     #             print(f"  Data range: {np.min(first_slice['grid']):.1f}° to {np.max(first_slice['grid']):.1f}°")
         
-    #     print(f"\n📄 Figure Control:")
+    #     print(f"\nFigure Control:")
     #     print(f"  Individual figures: {'Saved' if save_individual_figures else 'Not saved'} | {'Shown' if show_individual_figures else 'Not shown'}")
     #     print(f"  Combined figure: {'Created' if show_combined_figure else 'Not created'} | {'Saved' if save_combined_figure else 'Not saved'}")
     #     print(f"  Individual figsize: {individual_figsize}")
     #     print(f"  Combined figsize: {figsize}")
         
     #     if show_clay_spatial:
-    #         print(f"\n🧱 Clay Visualization Summary (FIXED APPROACH):")
-    #         print(f"  ✅ Method: Direct atom positions (WORKING)")
-    #         print(f"  ✅ Coordinate alignment: AUTO-APPLIED")
+    #         print(f"\nClay Visualization Summary (FIXED APPROACH):")
+    #         print(f"  Method: Direct atom positions (WORKING)")
+    #         print(f"  Coordinate alignment: AUTO-APPLIED")
     #         if clay_analysis_params:
-    #             print(f"  ✅ Mg VdW scaling: {clay_analysis_params.get('mg_vdw_scaling', 2.0)}x")
-    #             print(f"  ✅ Mg color: {clay_analysis_params.get('mgo_color', 'green')}")
-    #             print(f"  ✅ Mg radial fade: {clay_analysis_params.get('mgo_radial_fade', True)}")
-    #             print(f"  ✅ Si network threshold: {clay_analysis_params.get('si_connection_threshold', 5.0)}Å")
-    #             print(f"  ✅ Si color: {clay_analysis_params.get('si_color', 'orange')}")
-    #             print(f"  ✅ Si connection style: {clay_analysis_params.get('si_connection_style', 'lines')}")
+    #             print(f"  Mg VdW scaling: {clay_analysis_params.get('mg_vdw_scaling', 2.0)}x")
+    #             print(f"  Mg color: {clay_analysis_params.get('mgo_color', 'green')}")
+    #             print(f"  Mg radial fade: {clay_analysis_params.get('mgo_radial_fade', True)}")
+    #             print(f"  Si network threshold: {clay_analysis_params.get('si_connection_threshold', 5.0)}Å")
+    #             print(f"  Si color: {clay_analysis_params.get('si_color', 'orange')}")
+    #             print(f"  Si connection style: {clay_analysis_params.get('si_connection_style', 'lines')}")
             
     #         # Count atoms processed
     #         if si_positions is not None:
-    #             print(f"  ✅ Total Si atoms available: {len(si_positions)}")
+    #             print(f"  Total Si atoms available: {len(si_positions)}")
     #         if mgo_positions is not None:
-    #             print(f"  ✅ Total Mg atoms available: {len(mgo_positions)}")
+    #             print(f"  Total Mg atoms available: {len(mgo_positions)}")
         
-    #     print(f"\n🎨 Plot Settings:")
+    #     print(f"\nPlot Settings:")
     #     print(f"  Colormap: {cmap}")
     #     print(f"  Color range: {vmin_actual}° to {vmax_actual}°")
     #     if vmin_manual is not None or vmax_manual is not None:
-    #         print(f"  ✓ Manual colorbar limits applied")
+    #         print(f"  Manual colorbar limits applied")
     #     print(f"  Figure DPI: {dpi}")
     #     print(f"  Note: 0° = dipoles aligned with +z")
     #     print(f"        90° = random orientation") 
@@ -36353,7 +36353,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 mg_contour_linewidth=1.0,
                                 mg_contour_levels=5,
                                 
-                                # 🔄 EXISTING PARAMETERS (unchanged)
+                                # EXISTING PARAMETERS (unchanged)
                                 title_fontsize=14, title_fontweight='bold',
                                 label_fontsize=12, label_fontweight='normal',
                                 colorbar_label_fontweight='normal',
@@ -36386,7 +36386,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Check if water dipole orientation data exists
         if not hasattr(self.analysis.results, 'water_dipole_xy'):
-            print("❌ No water dipole orientation XY data found!")
+            print("No water dipole orientation XY data found!")
             print("   Please run calculate_water_dipole_orientation_xy() first")
             return None
         
@@ -36394,13 +36394,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Check if the required keys exist
         if 'z_slices' not in dipole_data:
-            print("❌ Missing required key 'z_slices' in dipole data!")
+            print("Missing required key 'z_slices' in dipole data!")
             return None
         
         z_slices = dipole_data['z_slices']
         
         if not z_slices:
-            print("❌ No z-slice data available in water_dipole_xy")
+            print("No z-slice data available in water_dipole_xy")
             return None
         
         # Get available z-centers from the slices
@@ -36418,10 +36418,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
         z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
         if not z_indices_to_plot:
-            print("❌ No valid z-indices to plot!")
+            print("No valid z-indices to plot!")
             return None
         
-        print(f"\n🎨 Plotting dipole orientation for {len(z_indices_to_plot)} z-slices")
+        print(f"\nPlotting dipole orientation for {len(z_indices_to_plot)} z-slices")
         
         # 🆕 REGION-SPECIFIC COLORBAR LOGIC
         def get_colorbar_limits_for_z(z_center):
@@ -36450,12 +36450,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
             vmax_actual = vmax_manual if vmax_manual is not None else vmax
             return (vmin_actual, vmax_actual)
         
-        # ✅ FIXED APPROACH: Use direct atom positions instead of complex clay data structures
+        # Use direct atom positions instead of complex clay data structures
         si_positions = None
         mgo_positions = None
         
         if show_clay_spatial or show_clay_atoms or show_mgo:
-            print("🧱 Loading clay atom positions for direct overlay (FIXED approach)...")
+            print("Loading clay atom positions for direct overlay (FIXED approach)...")
             try:
                 # Get Si atoms directly from universe (with Sit/SIT support)
                 if show_clay_atoms:
@@ -36475,11 +36475,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
                                 box_center_y = self.analysis.universe.dimensions[1] / 2
                                 si_positions[:, 1] -= box_center_y
-                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        print(f"Found {len(si_atoms)} Si atoms")
                         
                         # 🆕 AVERAGED SI POSITIONS: displacement-based average with PBC wrapping
                         if si_average_positions and len(si_atoms) > 0:
-                            print(f"🔄 Computing averaged Si positions across {len(self.analysis.universe.trajectory)} frames...")
+                            print(f"Computing averaged Si positions across {len(self.analysis.universe.trajectory)} frames...")
                             try:
                                 # Reference = last frame (most equilibrated)
                                 self.analysis.universe.trajectory[-1]
@@ -36517,11 +36517,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     if (np.min(y_centers_s) < 0) and (np.max(y_centers_s) > 0):
                                         si_positions[:, 1] -= ref_box_xy[1] / 2
 
-                                print(f"✓ Averaged Si positions from {n_frames_used} frames (reference: last frame)")
+                                print(f"Averaged Si positions from {n_frames_used} frames (reference: last frame)")
                                 print(f"  XY range after centering: x=[{si_positions[:,0].min():.1f}, {si_positions[:,0].max():.1f}]"
                                       f"  y=[{si_positions[:,1].min():.1f}, {si_positions[:,1].max():.1f}]")
                             except Exception as e_avg:
-                                print(f"⚠️ Averaging failed ({e_avg}), falling back to single frame")
+                                print(f"Warning: Averaging failed ({e_avg}), falling back to single frame")
                 
                 # Get Mg atoms directly from universe
                 if show_mgo:
@@ -36541,7 +36541,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
                                 box_center_y = self.analysis.universe.dimensions[1] / 2
                                 mgo_positions[:, 1] -= box_center_y
-                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                        print(f"Found {len(mgo_atoms)} Mg atoms")
 
                 # Load bridging-oxygen (Ob) atoms when requested
                 ob_positions = None
@@ -36558,12 +36558,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 ob_positions[:, 0] -= self.analysis.universe.dimensions[0] / 2
                             if (np.min(_fs['y_centers']) < 0) and (np.max(_fs['y_centers']) > 0):
                                 ob_positions[:, 1] -= self.analysis.universe.dimensions[1] / 2
-                        print(f"✓ Found {len(ob_atoms)} Ob atoms for ob_connection_mode")
+                        print(f"Found {len(ob_atoms)} Ob atoms for ob_connection_mode")
                     else:
-                        print("⚠️ ob_connection_mode != 'none' but no Ob atoms found — check atom name")
+                        print("Warning: ob_connection_mode != 'none' but no Ob atoms found — check atom name")
                     
             except Exception as e:
-                print(f"⚠️ Error loading clay atoms: {e}")
+                print(f"Warning: Error loading clay atoms: {e}")
                 show_clay_atoms = False
                 show_mgo = False
         
@@ -36575,7 +36575,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         clay_contour_data = None
         if overlay_clay_contours:
             if clay_contour_results is None:
-                print("🧮 Calculating clay contours for overlay...")
+                print("Calculating clay contours for overlay...")
                 try:
                     clay_contour_data = self.analysis.calculate_clay_spatial_distribution_xy(
                         z_slice_centers=available_z_centers,
@@ -36587,7 +36587,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         return_format='grids'
                     )
                 except Exception as e:
-                    print(f"⚠️ Error calculating clay contours: {e}")
+                    print(f"Warning: Error calculating clay contours: {e}")
                     overlay_clay_contours = False
             else:
                 clay_contour_data = clay_contour_results
@@ -36618,7 +36618,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 alpha=contour_params.get('mg_contour_alpha', 0.6),
                                 linewidths=contour_params.get('mg_contour_linewidth', 1.0))
         
-        # ✅ DEFINE CLAY OVERLAY FUNCTIONS AT METHOD LEVEL (so they're available to both individual and combined)
+        # DEFINE CLAY OVERLAY FUNCTIONS AT METHOD LEVEL (so they're available to both individual and combined)
         def add_vdw_mg_atoms_fixed(ax, mg_positions_all, z_center, mg_params):
             """Add VdW-scaled Mg atoms using direct atom positions with visual clipping"""
             if mg_positions_all is None or len(mg_positions_all) == 0:
@@ -36652,7 +36652,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             base_mg_radius = 0.72
             scaled_radius = base_mg_radius * mg_vdw_scaling
             
-            # ✅ GET AXIS LIMITS FOR CLIPPING
+            # GET AXIS LIMITS FOR CLIPPING
             x_min, x_max = ax.get_xlim()
             y_min, y_max = ax.get_ylim()
             
@@ -36677,12 +36677,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         actual_alpha = alpha + np.random.normal(0, 0.05)
                         actual_alpha = np.clip(actual_alpha, 0.05, 1.0)
                         
-                        # ✅ CREATE CIRCLE WITH ORIGINAL SIZE
+                        # CREATE CIRCLE WITH ORIGINAL SIZE
                         circle = plt.Circle((x, y), final_radius, 
                                         color=mgo_color, alpha=actual_alpha,
                                         zorder=5+i)
                         
-                        # ✅ APPLY VISUAL CLIPPING
+                        # APPLY VISUAL CLIPPING
                         circle.set_clip_box(ax.bbox)
                         ax.add_patch(circle)
                 else:
@@ -36691,7 +36691,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     color=mgo_color, alpha=fade_alpha_max,
                                     zorder=10)
                     
-                    # ✅ APPLY VISUAL CLIPPING
+                    # APPLY VISUAL CLIPPING
                     circle.set_clip_box(ax.bbox)
                     ax.add_patch(circle)
 
@@ -36725,13 +36725,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             si_positions = si_positions_all[final_mask]
             
-            # ✅ GET AXIS LIMITS FOR CLIPPING
+            # GET AXIS LIMITS FOR CLIPPING
             x_min, x_max = ax.get_xlim()
             y_min, y_max = ax.get_ylim()
             
             si_array = si_positions[:, :2]  # Only XY coordinates
             
-            # ✅ CLIP SI ATOM POSITIONS TO AXIS BOUNDS
+            # CLIP SI ATOM POSITIONS TO AXIS BOUNDS
             # Filter Si atoms that are within or near the plot boundaries
             si_visible_mask = (
                 (si_array[:, 0] >= x_min - si_connection_threshold) & 
@@ -36816,7 +36816,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         line.set_clip_box(ax.bbox)
                         line.set_clip_on(True)
             
-            # ✅ OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
+            # OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
             if show_hexagonal_pattern:
                 # Filter Si centers to only those within plot bounds (with small margin for visibility)
                 margin = 0.5  # Small margin to include atoms near edges
@@ -36835,7 +36835,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             marker='o', edgecolors='black', linewidth=0.5,
                             zorder=4, )
                     
-                    # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+                    # APPLY VISUAL CLIPPING TO SCATTER POINTS
                     scatter.set_clip_box(ax.bbox)
 
             # ── Ob (bridging-oxygen) CONNECTION MODE ─────────────────────────────
@@ -36885,7 +36885,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # 🆕 SAVE AND/OR SHOW INDIVIDUAL FIGURES
         if save_individual_figures or show_individual_figures:
-            print(f"📄 Processing individual figures...")
+            print(f"Processing individual figures...")
             
             for idx, z_idx in enumerate(z_indices_to_plot):
                 z_slice_data = z_slices[z_idx]
@@ -36895,7 +36895,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Get dipole data
                 if 'grid' not in z_slice_data:
-                    print(f"    ⚠️ No dipole orientation grid for z-slice {z_idx}")
+                    print(f"    Warning: No dipole orientation grid for z-slice {z_idx}")
                     continue
                 
                 dipole_grid = z_slice_data['grid']
@@ -36905,7 +36905,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # 🆕 GET REGION-SPECIFIC COLORBAR LIMITS
                 vmin_actual, vmax_actual = get_colorbar_limits_for_z(z_center)
                 
-                # ✅ CREATE SINGLE FIGURE
+                # CREATE SINGLE FIGURE
                 fig_single, ax_single = plt.subplots(figsize=individual_figsize, dpi=dpi)
                 
                 # Create extent for imshow
@@ -36917,7 +36917,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             origin=origin, interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # ✅ FIXED: Add clay visualization using clipping functions (same as original)
+                # Add clay visualization using clipping functions (same as original)
                 if (show_clay_spatial or show_clay_atoms or show_mgo) and (si_positions is not None or mgo_positions is not None):
                     # Set default parameters if not provided
                     if clay_analysis_params is None:
@@ -36955,7 +36955,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if show_clay_atoms and si_positions is not None:
                         add_si_network_fixed(ax_single, si_positions, z_center, final_clay_params)
                     
-                    # ✅ Restore axis limits so extended bonds/atoms don't expand the plot area
+                    # Restore axis limits so extended bonds/atoms don't expand the plot area
                     ax_single.set_xlim(x_extent[0], x_extent[1])
                     ax_single.set_ylim(y_extent[0], y_extent[1])
                 
@@ -37020,7 +37020,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if save_individual_figures:
                     individual_filename = f'water_dipole_orientation_xy_z{z_center:.1f}A_individual.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"    ✅ Saved: {individual_filename}")
+                    print(f"    Saved: {individual_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -37031,7 +37031,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # 🆕 CREATE COMBINED FIGURE (only if requested)
         fig = None  # Ensure defined even if show_combined_figure=False
         if show_combined_figure:
-            print(f"📊 Creating combined figure...")
+            print(f"Creating combined figure...")
 
             _cdpi = combined_dpi if combined_dpi is not None else dpi
 
@@ -37053,7 +37053,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if page_idx == 0 and any(p is not None for p in [vmin_positive, vmax_positive,
                                                    vmin_negative, vmax_negative,
                                                    vmin_zero, vmax_zero]):
-                        print("⚠ combined_weaved=True uses a uniform colorbar — "
+                        print("Warning: combined_weaved=True uses a uniform colorbar — "
                               "region-specific vmin/vmax (positive/negative/zero) are ignored")
                     _vmin_w = vmin_manual if vmin_manual is not None else vmin
                     _vmax_w = vmax_manual if vmax_manual is not None else vmax
@@ -37094,7 +37094,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
                     # Get dipole data
                     if 'grid' not in z_slice_data:
-                        print(f"⚠️ No dipole orientation grid for z-slice {z_idx} (z={z_center:.2f})")
+                        print(f"Warning: No dipole orientation grid for z-slice {z_idx} (z={z_center:.2f})")
                         ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å',
                             ha='center', va='center', transform=ax.transAxes)
                         ax.set_title(f'z = {z_center:.2f} Å')
@@ -37120,7 +37120,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                     _last_im = im
 
-                    # ✅ FIXED: Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
+                    # Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
                     if (show_clay_spatial or show_clay_atoms or show_mgo) and (si_positions is not None or mgo_positions is not None):
                         # Set default parameters if not provided  
                         if clay_analysis_params is None:
@@ -37145,7 +37145,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         # Merge: clay_analysis_params takes precedence over defaults
                         final_clay_params = {**clay_params_defaults, **clay_analysis_params}
 
-                        # ✅ SET EXPLICIT CLIPPING BOUNDARIES
+                        # SET EXPLICIT CLIPPING BOUNDARIES
                         clip_margin = 0.0
                         ax.set_xlim(x_extent[0] + clip_margin, x_extent[1] - clip_margin)
                         ax.set_ylim(y_extent[0] + clip_margin, y_extent[1] - clip_margin)
@@ -37156,7 +37156,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if show_clay_atoms and si_positions is not None:
                             add_si_network_fixed(ax, si_positions, z_center, final_clay_params)
 
-                        # ✅ RESTORE ORIGINAL EXTENT
+                        # RESTORE ORIGINAL EXTENT
                         ax.set_xlim(x_extent[0], x_extent[1])
                         ax.set_ylim(y_extent[0], y_extent[1])
 
@@ -37273,7 +37273,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         _save_fn = (f'water_dipole_orientation_xy_COMBINED{_sfx}'
                                     f'_page{page_idx + 1}of{n_pages}.png')
                     plt.savefig(_save_fn, dpi=_cdpi, bbox_inches='tight')
-                    print(f"✅ Saved: {_save_fn}")
+                    print(f"Saved: {_save_fn}")
 
                 plt.show()
                 plt.close(fig)
@@ -37297,7 +37297,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Only save if we created a combined figure
             if show_combined_figure:
                 plt.savefig(filename_full, dpi=dpi, bbox_inches='tight')
-                print(f"✅ Saved (deprecated): {filename_full}")
+                print(f"Saved (deprecated): {filename_full}")
         
         return fig
 
@@ -37327,7 +37327,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                             # 🆕 COMBINED FIGURE SAVE CONTROL
     #                             save_combined_figure=False,
                                 
-    #                             # 🔄 EXISTING PARAMETERS (unchanged)
+    #                             # EXISTING PARAMETERS (unchanged)
     #                             title_fontsize=14, label_fontsize=12, tick_fontsize=10, 
     #                             colorbar_label_fontsize=11, legend_fontsize=10, 
     #                             grid_alpha=0.3, subplot_wspace=0.3, subplot_hspace=0.4, 
@@ -37342,7 +37342,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if water dipole orientation data exists
     #     if not hasattr(self.analysis.results, 'water_dipole_xy'):
-    #         print("❌ No water dipole orientation XY data found!")
+    #         print("No water dipole orientation XY data found!")
     #         print("   Please run calculate_water_dipole_orientation_xy() first")
     #         return None
         
@@ -37350,13 +37350,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Check if the required keys exist
     #     if 'z_slices' not in dipole_data:
-    #         print("❌ Missing required key 'z_slices' in dipole data!")
+    #         print("Missing required key 'z_slices' in dipole data!")
     #         return None
         
     #     z_slices = dipole_data['z_slices']
         
     #     if not z_slices:
-    #         print("❌ No z-slice data available in water_dipole_xy")
+    #         print("No z-slice data available in water_dipole_xy")
     #         return None
         
     #     # Get available z-centers from the slices
@@ -37374,10 +37374,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     z_indices_to_plot = [i for i in z_indices_to_plot if 0 <= i < len(available_z_centers)]
         
     #     if not z_indices_to_plot:
-    #         print("❌ No valid z-indices to plot!")
+    #         print("No valid z-indices to plot!")
     #         return None
         
-    #     print(f"\n🎨 Plotting dipole orientation for {len(z_indices_to_plot)} z-slices")
+    #     print(f"\nPlotting dipole orientation for {len(z_indices_to_plot)} z-slices")
         
     #     # 🆕 REGION-SPECIFIC COLORBAR LOGIC
     #     def get_colorbar_limits_for_z(z_center):
@@ -37406,12 +37406,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         vmax_actual = vmax_manual if vmax_manual is not None else vmax
     #         return (vmin_actual, vmax_actual)
         
-    #     # ✅ FIXED APPROACH: Use direct atom positions instead of complex clay data structures
+    #     # Use direct atom positions instead of complex clay data structures
     #     si_positions = None
     #     mgo_positions = None
         
     #     if show_clay_spatial:
-    #         print("🧱 Loading clay atom positions for direct overlay (FIXED approach)...")
+    #         print("Loading clay atom positions for direct overlay (FIXED approach)...")
     #         try:
     #             # Get Si atoms directly from universe
     #             si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
@@ -37430,7 +37430,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
     #                         box_center_y = self.analysis.universe.dimensions[1] / 2
     #                         si_positions[:, 1] -= box_center_y
-    #                 print(f"✓ Found {len(si_atoms)} Si atoms")
+    #                 print(f"Found {len(si_atoms)} Si atoms")
                 
     #             # Get Mg atoms directly from universe
     #             mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
@@ -37449,13 +37449,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
     #                         box_center_y = self.analysis.universe.dimensions[1] / 2
     #                         mgo_positions[:, 1] -= box_center_y
-    #                 print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+    #                 print(f"Found {len(mgo_atoms)} Mg atoms")
                     
     #         except Exception as e:
-    #             print(f"⚠️ Error loading clay atoms: {e}")
+    #             print(f"Warning: Error loading clay atoms: {e}")
     #             show_clay_spatial = False
         
-    #     # ✅ DEFINE CLAY OVERLAY FUNCTIONS AT METHOD LEVEL (so they're available to both individual and combined)
+    #     # DEFINE CLAY OVERLAY FUNCTIONS AT METHOD LEVEL (so they're available to both individual and combined)
     #     def add_vdw_mg_atoms_fixed(ax, mg_positions_all, z_center, mg_params):
     #         """Add VdW-scaled Mg atoms using direct atom positions with visual clipping"""
     #         if mg_positions_all is None or len(mg_positions_all) == 0:
@@ -37489,7 +37489,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         base_mg_radius = 0.72
     #         scaled_radius = base_mg_radius * mg_vdw_scaling
             
-    #         # ✅ GET AXIS LIMITS FOR CLIPPING
+    #         # GET AXIS LIMITS FOR CLIPPING
     #         x_min, x_max = ax.get_xlim()
     #         y_min, y_max = ax.get_ylim()
             
@@ -37514,12 +37514,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     actual_alpha = alpha + np.random.normal(0, 0.05)
     #                     actual_alpha = np.clip(actual_alpha, 0.05, 1.0)
                         
-    #                     # ✅ CREATE CIRCLE WITH ORIGINAL SIZE
+    #                     # CREATE CIRCLE WITH ORIGINAL SIZE
     #                     circle = plt.Circle((x, y), final_radius, 
     #                                     color=mgo_color, alpha=actual_alpha,
     #                                     zorder=5+i)
                         
-    #                     # ✅ APPLY VISUAL CLIPPING
+    #                     # APPLY VISUAL CLIPPING
     #                     circle.set_clip_box(ax.bbox)
     #                     ax.add_patch(circle)
     #             else:
@@ -37528,7 +37528,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 color=mgo_color, alpha=fade_alpha_max,
     #                                 zorder=10)
                     
-    #                 # ✅ APPLY VISUAL CLIPPING
+    #                 # APPLY VISUAL CLIPPING
     #                 circle.set_clip_box(ax.bbox)
     #                 ax.add_patch(circle)
 
@@ -37562,13 +37562,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
     #         si_positions = si_positions_all[final_mask]
             
-    #         # ✅ GET AXIS LIMITS FOR CLIPPING
+    #         # GET AXIS LIMITS FOR CLIPPING
     #         x_min, x_max = ax.get_xlim()
     #         y_min, y_max = ax.get_ylim()
             
     #         si_array = si_positions[:, :2]  # Only XY coordinates
             
-    #         # ✅ CLIP SI ATOM POSITIONS TO AXIS BOUNDS
+    #         # CLIP SI ATOM POSITIONS TO AXIS BOUNDS
     #         # Filter Si atoms that are within or near the plot boundaries
     #         si_visible_mask = (
     #             (si_array[:, 0] >= x_min - si_connection_threshold) & 
@@ -37591,7 +37591,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     x_coords = [si_array_clipped[i][0], si_array_clipped[j][0]]
     #                     y_coords = [si_array_clipped[i][1], si_array_clipped[j][1]]
                         
-    #                     # ✅ CHECK IF CONNECTION LINE INTERSECTS WITH PLOT AREA
+    #                     # CHECK IF CONNECTION LINE INTERSECTS WITH PLOT AREA
     #                     line_x_min, line_x_max = min(x_coords), max(x_coords)
     #                     line_y_min, line_y_max = min(y_coords), max(y_coords)
                         
@@ -37602,7 +37602,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     )
                         
     #                     if line_in_bounds:
-    #                         # ✅ CREATE LINE WITH VISUAL CLIPPING
+    #                         # CREATE LINE WITH VISUAL CLIPPING
     #                         if si_connection_style == 'lines':
     #                             line = ax.plot(x_coords, y_coords, 
     #                                 color=si_color, alpha=si_connection_alpha,
@@ -37618,10 +37618,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                                 linewidth=si_connection_linewidth, 
     #                                 linestyle=':', zorder=3)[0]
                             
-    #                         # ✅ APPLY VISUAL CLIPPING TO LINE
+    #                         # APPLY VISUAL CLIPPING TO LINE
     #                         line.set_clip_box(ax.bbox)
             
-    #         # ✅ OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
+    #         # OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
     #         if show_hexagonal_pattern:
     #             # Filter Si centers to only those within plot bounds (with small margin for visibility)
     #             margin = 0.5  # Small margin to include atoms near edges
@@ -37640,12 +37640,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         marker='o', edgecolors='black', linewidth=0.5,
     #                         zorder=4, )
                     
-    #                 # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
+    #                 # APPLY VISUAL CLIPPING TO SCATTER POINTS
     #                 scatter.set_clip_box(ax.bbox)
         
     #     # 🆕 SAVE AND/OR SHOW INDIVIDUAL FIGURES
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"📄 Processing individual figures...")
+    #         print(f"Processing individual figures...")
             
     #         for idx, z_idx in enumerate(z_indices_to_plot):
     #             z_slice_data = z_slices[z_idx]
@@ -37655,7 +37655,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get dipole data
     #             if 'grid' not in z_slice_data:
-    #                 print(f"    ⚠️ No dipole orientation grid for z-slice {z_idx}")
+    #                 print(f"    Warning: No dipole orientation grid for z-slice {z_idx}")
     #                 continue
                 
     #             dipole_grid = z_slice_data['grid']
@@ -37665,7 +37665,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # 🆕 GET REGION-SPECIFIC COLORBAR LIMITS
     #             vmin_actual, vmax_actual = get_colorbar_limits_for_z(z_center)
                 
-    #             # ✅ CREATE SINGLE FIGURE
+    #             # CREATE SINGLE FIGURE
     #             fig_single, ax_single = plt.subplots(figsize=individual_figsize, dpi=dpi)
                 
     #             # Create extent for imshow
@@ -37677,11 +37677,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         origin=origin, interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-    #             # ✅ FIX: EXPLICITLY SET AXIS LIMITS BEFORE CLAY OVERLAY
+    #             # EXPLICITLY SET AXIS LIMITS BEFORE CLAY OVERLAY
     #             ax_single.set_xlim(x_extent[0], x_extent[1])
     #             ax_single.set_ylim(y_extent[0], y_extent[1])
                 
-    #             # ✅ FIXED: Add clay visualization using clipping functions (same as original)
+    #             # Add clay visualization using clipping functions (same as original)
     #             if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
     #                 # Set default parameters if not provided
     #                 if clay_analysis_params is None:
@@ -37755,7 +37755,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             if save_individual_figures:
     #                 individual_filename = f'water_dipole_orientation_xy_z{z_center:.1f}A_individual.png'
     #                 plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-    #                 print(f"    ✅ Saved: {individual_filename}")
+    #                 print(f"    Saved: {individual_filename}")
                 
     #             # Show individual figure
     #             if show_individual_figures:
@@ -37765,7 +37765,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 CREATE COMBINED FIGURE (only if requested)
     #     if show_combined_figure:
-    #         print(f"📊 Creating combined figure...")
+    #         print(f"Creating combined figure...")
             
     #         # Create figure (YOUR ORIGINAL CODE)
     #         n_plots = len(z_indices_to_plot)
@@ -37788,7 +37788,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Get dipole data
     #             if 'grid' not in z_slice_data:
-    #                 print(f"⚠️ No dipole orientation grid for z-slice {z_idx} (z={z_center:.2f})")
+    #                 print(f"Warning: No dipole orientation grid for z-slice {z_idx} (z={z_center:.2f})")
     #                 ax.text(0.5, 0.5, f'No data for z={z_center:.2f}Å', 
     #                     ha='center', va='center', transform=ax.transAxes)
     #                 ax.set_title(f'z = {z_center:.2f} Å')
@@ -37810,7 +37810,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         origin=origin, interpolation=interpolation, aspect=aspect,
     #                         extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                             
-    #             # ✅ FIXED: Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
+    #             # Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
     #             if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
     #                 # Set default parameters if not provided
     #                 if clay_analysis_params is None:
@@ -37829,7 +37829,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                         'clay_z_tolerance': 5.0
     #                     }
                     
-    #                 # ✅ SET EXPLICIT CLIPPING BOUNDARIES
+    #                 # SET EXPLICIT CLIPPING BOUNDARIES
     #                 # Option 1: Use a smaller region within the dipole extent for clipping
     #                 clip_margin = 0.0  # Margin from edges where clipping should occur
     #                 ax.set_xlim(x_extent[0] + clip_margin, x_extent[1] - clip_margin)
@@ -37842,7 +37842,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 if si_positions is not None:
     #                     add_si_network_fixed(ax, si_positions, z_center, clay_analysis_params)
                     
-    #                 # ✅ RESTORE ORIGINAL EXTENT if you want to show the full dipole data
+    #                 # RESTORE ORIGINAL EXTENT if you want to show the full dipole data
     #                 # (Comment out if you want to keep the clipped view)
     #                 ax.set_xlim(x_extent[0], x_extent[1])
     #                 ax.set_ylim(y_extent[0], y_extent[1])        
@@ -37900,7 +37900,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if save_combined_figure:
     #             combined_filename = f'water_dipole_orientation_xy_COMBINED.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved combined: {combined_filename}")
+    #             print(f"Saved combined: {combined_filename}")
             
     #         plt.show()
     #     else:
@@ -37921,7 +37921,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         # Only save if we created a combined figure
     #         if show_combined_figure:
     #             plt.savefig(filename_full, dpi=dpi, bbox_inches='tight')
-    #             print(f"✅ Saved (deprecated): {filename_full}")
+    #             print(f"Saved (deprecated): {filename_full}")
         
     #     return fig
 
@@ -37951,7 +37951,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             clay_line_alpha=0.5,
                             individual_figsize=(8, 7),
                             
-                            # NEW: Grid line parameters
+                            # Grid line parameters
                             show_grid_lines=True,           # Enable/disable grid lines
                             grid_line_weight=0.5,           # Grid line thickness
                             grid_line_alpha=0.3,            # Grid line transparency
@@ -38072,24 +38072,24 @@ class ZDirectionalPlotter(PublicationExportMixin):
         cache_exists = os.path.exists(cache_filename)
         
         if use_cache and cache_exists:
-            print(f"📦 Loading water spatial XY data from cache: {cache_filename}")
+            print(f"Loading water spatial XY data from cache: {cache_filename}")
             try:
                 cache_data = np.load(cache_filename, allow_pickle=True)
                 xy_grids = cache_data['xy_grids'].item()
-                print(f"✓ Loaded {len(xy_grids)} z-slices from cache")
+                print(f"Loaded {len(xy_grids)} z-slices from cache")
             except Exception as e:
-                print(f"⚠ Error loading cache: {e}")
+                print(f"Warning: Error loading cache: {e}")
                 print("  Using current data...")
                 use_cache = False
         
         if not use_cache or not cache_exists:
             if use_cache:
-                print(f"💾 Saving water spatial XY data to cache: {cache_filename}")
+                print(f"Saving water spatial XY data to cache: {cache_filename}")
                 try:
                     np.savez(cache_filename, xy_grids=xy_grids)
-                    print(f"✓ Cache saved with {len(xy_grids)} z-slices")
+                    print(f"Cache saved with {len(xy_grids)} z-slices")
                 except Exception as e:
-                    print(f"⚠ Warning: Could not save cache: {e}")
+                    print(f"Warning: Could not save cache: {e}")
         
         # Determine which slices to plot
         if z_slices is None:
@@ -38113,19 +38113,19 @@ class ZDirectionalPlotter(PublicationExportMixin):
             all_data = np.concatenate([v.flatten() for v in all_heatmaps])
             vmin_calc = np.percentile(all_data, colorbar_percentile[0])
             vmax_calc = np.percentile(all_data, colorbar_percentile[1])
-            print(f"📊 Using percentile clipping: {colorbar_percentile}")
+            print(f"Using percentile clipping: {colorbar_percentile}")
             print(f"   vmin = {vmin_calc:.4f} ({colorbar_percentile[0]}th percentile)")
             print(f"   vmax = {vmax_calc:.4f} ({colorbar_percentile[1]}th percentile)")
         elif vmin is not None or vmax is not None:
             vmin_calc = vmin if vmin is not None else np.min([np.min(v) for v in all_heatmaps])
             vmax_calc = vmax if vmax is not None else np.max([np.max(v) for v in all_heatmaps])
-            print(f"🎯 Using manual colorbar limits:")
+            print(f"Using manual colorbar limits:")
             print(f"   vmin = {vmin_calc:.4f}")
             print(f"   vmax = {vmax_calc:.4f}")
         else:
             vmin_calc = np.min([np.min(v) for v in all_heatmaps])
             vmax_calc = np.max([np.max(v) for v in all_heatmaps])
-            print(f"📈 Using full data range: {vmin_calc:.4f} to {vmax_calc:.4f}")
+            print(f"Using full data range: {vmin_calc:.4f} to {vmax_calc:.4f}")
         
         # GET CLAY ATOM POSITIONS
         si_positions = None
@@ -38230,7 +38230,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             return im
         
-        # ✅ SAVE AND/OR SHOW INDIVIDUAL FIGURES WITH CORRECT FIGSIZE
+        # SAVE AND/OR SHOW INDIVIDUAL FIGURES WITH CORRECT FIGSIZE
         if save_individual_figures or show_individual_figures:
             print(f"\n{'='*70}")
             if save_individual_figures:
@@ -38243,7 +38243,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 grid_data = all_heatmaps[idx]
                 z_center = z_slice_centers[z_idx]
                 
-                # ✅ CREATE SINGLE FIGURE WITH CORRECT FIGSIZE
+                # CREATE SINGLE FIGURE WITH CORRECT FIGSIZE
                 fig_single, ax_single = plt.subplots(figsize=individual_figsize)
                 
                 im = create_single_water_plot(ax_single, grid_data, z_idx, z_center)
@@ -38268,7 +38268,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     smooth_str = f'_sigma{sigma:.1f}' if sigma is not None and sigma > 0 else ''
                     individual_filename = f'water_spatial_xy_{mode}_z{z_center:.1f}{scale_suffix}{smooth_str}_dpi{dpi}.png'
                     plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"✓ Saved: {individual_filename}")
+                    print(f"Saved: {individual_filename}")
                 
                 # Show if requested
                 if show_individual_figures:
@@ -38406,7 +38406,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     f'{scale_suffix}{smooth_str}'
                                     f'_page{page_idx + 1}of{n_pages}_dpi{dpi}.png')
                     plt.savefig(_save_fn, dpi=_cdpi, bbox_inches='tight')
-                    print(f"✓ Saved: {_save_fn}")
+                    print(f"Saved: {_save_fn}")
 
                 plt.show()
                 plt.close(fig)
@@ -38564,7 +38564,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print(f"No valid ion pairs found. Available: {list(rdf_data.keys())}")
             return
         
-        print(f"\n🎨 Plotting RDF vs z for {len(pairs_to_plot)} ion pairs")
+        print(f"\nPlotting RDF vs z for {len(pairs_to_plot)} ion pairs")
         
         # Set default radii dictionaries if not provided
         if ion_solvation_radii is None:
@@ -38719,7 +38719,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Process individual figures if requested
         if save_individual_figures or show_individual_figures:
-            print(f"  📄 Processing individual figures...")
+            print(f"  Processing individual figures...")
             
             for idx, pair in enumerate(pairs_to_plot):
                 print(f"    Individual figure {idx + 1}/{len(pairs_to_plot)}: {pair}")
@@ -38777,9 +38777,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         fig_ind.savefig(individual_filename, dpi=dpi, bbox_inches='tight', 
                                        pad_inches=0.2, facecolor='white')
                         figures_saved.append(individual_filename)
-                        print(f"      💾 Saved: {individual_filename}")
+                        print(f"      Saved: {individual_filename}")
                     except Exception as e:
-                        print(f"      ⚠️ Error saving {individual_filename}: {e}")
+                        print(f"      Warning: Error saving {individual_filename}: {e}")
                 
                 # Store individual figure info
                 individual_results.append({
@@ -38793,13 +38793,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if show_individual_figures:
                     plt.show()
                     figures_displayed.append(f"{pair}_individual")
-                    print(f"      🖼️ Displayed individual figure for {pair}")
+                    print(f"      Displayed individual figure for {pair}")
                 else:
                     plt.close(fig_ind)
         
         # Create combined figure if requested
         if show_combined_figure or save_combined_figure:
-            print(f"  📊 Creating combined figure...")
+            print(f"  Creating combined figure...")
             
             # Create subplots
             n_pairs = len(pairs_to_plot)
@@ -38871,21 +38871,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 try:
                     fig.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                     figures_saved.append(filename)
-                    print(f"  💾 Saved combined: {filename}")
+                    print(f"  Saved combined: {filename}")
                 except Exception as e:
-                    print(f"  ⚠️ Error saving combined figure: {e}")
+                    print(f"  Warning: Error saving combined figure: {e}")
             
             # Show combined figure
             if show_combined_figure:
                 plt.show()
                 figures_displayed.append("combined")
-                print(f"  🖼️ Displayed combined figure")
+                print(f"  Displayed combined figure")
             else:
                 plt.close(fig)
         
         # Legacy save_plots behavior (deprecated but maintained for backward compatibility)
         elif save_plots and not save_individual_figures and not save_combined_figure:
-            print("  ⚠️ save_plots is deprecated. Use save_individual_figures and save_combined_figure instead.")
+            print("  Warning: save_plots is deprecated. Use save_individual_figures and save_combined_figure instead.")
             if filename is None:
                 filename = 'rdf_vs_z.png'
             
@@ -38944,7 +38944,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             plt.show()
         
         # Print summary
-        print(f"\n✅ Plot generation complete!")
+        print(f"\nPlot generation complete!")
         print(f"  Plot settings:")
         print(f"    Colormap: {cmap}")
         print(f"    Orientation: {'z (horizontal) vs r (vertical)' if swap_axes else 'r (horizontal) vs z (vertical)'}")
@@ -39160,14 +39160,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if pair in rdf_data:
                 valid_pairs.append(pair)
             else:
-                print(f"⚠️ Ion pair '{pair}' not found in RDF data (skipping)")
+                print(f"Warning: Ion pair '{pair}' not found in RDF data (skipping)")
         
         if not valid_pairs:
             print(f"No valid ion pairs found. Available: {list(rdf_data.keys())}")
             return
         
         ion_pairs_to_plot = valid_pairs
-        print(f"\n🎨 Plotting RDF curves for {len(ion_pairs_to_plot)} ion pair(s)")
+        print(f"\nPlotting RDF curves for {len(ion_pairs_to_plot)} ion pair(s)")
         
         # Helper function to resolve per-pair parameters (dict or single value)
         def resolve_param(param, pair_name):
@@ -39263,7 +39263,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Process individual figures if requested or if only one pair
         if save_individual_figures or show_individual_figures or (len(ion_pairs_to_plot) == 1 and not (save_combined_figure or show_combined_figure)):
-            print(f"  📄 Processing individual figures...")
+            print(f"  Processing individual figures...")
             
             for idx, pair in enumerate(ion_pairs_to_plot):
                 print(f"    Figure {idx + 1}/{len(ion_pairs_to_plot)}: {pair}")
@@ -39598,7 +39598,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     else:
                         plt.savefig(ind_filename, dpi=dpi, facecolor='white')
                     figures_saved.append(ind_filename)
-                    print(f"      💾 Saved: {ind_filename}")
+                    print(f"      Saved: {ind_filename}")
                 
                 individual_figures.append({'pair': pair, 'figure': fig})
                 
@@ -39619,7 +39619,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Create combined figure if multiple pairs and requested
         if len(ion_pairs_to_plot) > 1 and (save_combined_figure or show_combined_figure):
-            print(f"  📊 Creating combined figure with {len(ion_pairs_to_plot)} ion pairs...")
+            print(f"  Creating combined figure with {len(ion_pairs_to_plot)} ion pairs...")
             
             n_pairs = len(ion_pairs_to_plot)
             n_cols = min(3, n_pairs)
@@ -39957,7 +39957,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Don't use bbox_inches='tight' - it removes margins and crops labels
                     plt.savefig(combined_filename, dpi=dpi, facecolor='white')
                 figures_saved.append(combined_filename)
-                print(f"  💾 Saved combined: {combined_filename}")
+                print(f"  Saved combined: {combined_filename}")
             
             # Show combined figure
             if show_combined_figure:
@@ -39982,9 +39982,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Don't use bbox_inches='tight' - it removes margins and crops labels
                 plt.savefig(filename, dpi=dpi, facecolor='white')
                 figures_saved.append(filename)
-                print(f"✓ Plot saved: {filename}")
+                print(f"Plot saved: {filename}")
         
-        print(f"\n✅ RDF curves plotting complete!")
+        print(f"\nRDF curves plotting complete!")
         print(f"  Processed {len(ion_pairs_to_plot)} ion pair(s)")
         if figures_saved:
             print(f"  Saved {len(figures_saved)} figure(s)")
@@ -40160,7 +40160,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     stretch_colorbar=True,
                         
     #                     # MG LAYER COMBINATION CONTROL
-    #                     combine_mg_layers=True,     # NEW: Combine Mg atoms from both clay layers
+    #                     Combine_mg_layers=True,     # Combine Mg atoms from both clay layers
                         
     #                     # EXISTING PARAMETERS
     #                     figsize=(15, 10), dpi=300, save_plots=True,
@@ -40168,7 +40168,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     """
     #     Create standalone clay atom plots with independent colorbar control for Mg and Si.
         
-    #     NEW PARAMETER:
+
     #     stretch_colorbar : bool, default=True
     #         If True, applies intelligent colorbar mapping:
     #         - When data max < vmax: STRETCHES the colorbar (fills entire range)
@@ -40181,7 +40181,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     """
     #     from mpl_toolkits.axes_grid1 import make_axes_locatable
         
-    #     print(f"🎨 Creating clay atom plots with independent colorbar control...")
+    #     print(f"Creating clay atom plots with independent colorbar control...")
         
     #     # Set default z-slice centers if not provided
     #     if z_slice_centers is None:
@@ -40189,7 +40189,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Calculate clay spatial distribution if not provided
     #     if clay_results is None:
-    #         print(f"  📊 Calculating clay spatial distribution...")
+    #         print(f"  Calculating clay spatial distribution...")
     #         clay_results = self.analysis.calculate_clay_spatial_distribution_xy(
     #             z_slice_centers=z_slice_centers,
     #             z_slice_width=z_slice_width,
@@ -40202,7 +40202,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         )
             
     #         if not clay_results or not clay_results.get('z_slices'):
-    #             print(f"  ❌ No clay data available for plotting")
+    #             print(f"  No clay data available for plotting")
     #             return {}
         
     #     # Use provided colorbar limits directly
@@ -40222,7 +40222,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         data_min = np.nanmin(grid_data)
     #         data_max = np.nanmax(grid_data)
             
-    #         print(f"    🎯 Processing {element_name}:")
+    #         print(f"    Processing {element_name}:")
     #         print(f"       Original range: {data_min:.3f} to {data_max:.3f}")
     #         print(f"       Target range: {vmin} to {vmax}")
             
@@ -40238,7 +40238,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 grid_processed.flat[1] = vmax  # Set one pixel to maximum
                 
     #             print(f"       Final range: {np.min(grid_processed):.3f} to {np.max(grid_processed):.3f}")
-    #             print(f"       ✅ Final range matches target: [{vmin}, {vmax}]")
+    #             print(f"       Final range matches target: [{vmin}, {vmax}]")
     #             return grid_processed
             
     #         else:
@@ -40271,7 +40271,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 normalized_excess = np.log(1 + excess_data) / np.log(1 + max_excess)
     #                 compressed_data[compress_mask] = linear_boundary + normalized_excess * (vmax - linear_boundary)
                 
-    #             # CRITICAL: Ensure exact vmin and vmax values exist in the data
+    #             # Ensure exact vmin and vmax values exist in the data
     #             if np.nanmin(compressed_data) > vmin:
     #                 compressed_data.flat[0] = vmin
     #             if np.nanmax(compressed_data) < vmax:
@@ -40280,7 +40280,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             print(f"       Final range: {np.nanmin(compressed_data):.3f} to {np.nanmax(compressed_data):.3f}")
     #             print(f"       Linear region: {vmin:.3f} to {linear_boundary:.3f} (maps data: {data_min:.3f} to {vmax:.3f})")
     #             print(f"       Compressed region: {linear_boundary:.3f} to {vmax:.3f} (maps data: {vmax:.3f} to {data_max:.3f})")
-    #             print(f"       ✅ Final range matches target: [{vmin}, {vmax}]")
+    #             print(f"       Final range matches target: [{vmin}, {vmax}]")
                 
     #             return compressed_data
         
@@ -40298,21 +40298,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         'mg_layers_combined': combine_mg_layers  # Track if Mg layers are combined
     #     }
         
-    #     print(f"  📈 Creating plots for {plot_info['n_slices']} z-slices...")
+    #     print(f"  Creating plots for {plot_info['n_slices']} z-slices...")
     #     if stretch_colorbar and (mg_vmin_calc is not None or mg_vmax_calc is not None or 
     #                             si_vmin_calc is not None or si_vmax_calc is not None):
-    #         print(f"  🎯 Colorbar stretching/compression: ENABLED")
+    #         print(f"  Colorbar stretching/compression: ENABLED")
     #     else:
-    #         print(f"  🎯 Colorbar stretching/compression: DISABLED")
+    #         print(f"  Colorbar stretching/compression: DISABLED")
         
     #     if combine_mg_layers:
-    #         print(f"  🔗 Mg layer combination: ENABLED (showing Mg from both clay layers)")
+    #         print(f"  Mg layer combination: ENABLED (showing Mg from both clay layers)")
     #     else:
-    #         print(f"  🔗 Mg layer combination: DISABLED (separating Mg by layer)")
+    #         print(f"  Mg layer combination: DISABLED (separating Mg by layer)")
         
     #     # INDIVIDUAL FIGURES PROCESSING WITH CONSISTENT SCALES
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"  📄 Processing individual figures with CONSISTENT colorbar scales...")
+    #         print(f"  Processing individual figures with CONSISTENT colorbar scales...")
             
     #         for slice_idx, slice_data in enumerate(clay_results['z_slices']):
     #             z_center = slice_data['z_center']
@@ -40321,7 +40321,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Check if we have grid data
     #             if 'mg_grid' not in slice_data or 'si_grid' not in slice_data:
-    #                 print(f"      ⚠️ No grid data available for z = {z_center:.1f} Å")
+    #                 print(f"      Warning: No grid data available for z = {z_center:.1f} Å")
     #                 continue
                 
     #             # Extract grid data
@@ -40376,7 +40376,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     mg_filename = f'{filename_prefix}_z{z_center:.1f}A_Mg{layer_suffix}_individual.png'
     #                     plt.savefig(mg_filename, dpi=dpi, bbox_inches='tight')
     #                     plot_info['individual_filenames']['mg'].append(mg_filename)
-    #                     print(f"        ✅ Saved Mg: {mg_filename}")
+    #                     print(f"        Saved Mg: {mg_filename}")
                     
     #                 # Show individual Mg plot
     #                 if show_individual_figures:
@@ -40417,7 +40417,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     si_filename = f'{filename_prefix}_z{z_center:.1f}A_Si_individual.png'
     #                     plt.savefig(si_filename, dpi=dpi, bbox_inches='tight')
     #                     plot_info['individual_filenames']['si'].append(si_filename)
-    #                     print(f"        ✅ Saved Si: {si_filename}")
+    #                     print(f"        Saved Si: {si_filename}")
                     
     #                 # Show individual Si plot
     #                 if show_individual_figures:
@@ -40427,7 +40427,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # COMBINED FIGURE PROCESSING WITH CONSISTENT SCALES
     #     if show_combined_figure:
-    #         print(f"  📊 Creating combined figure with consistent scales...")
+    #         print(f"  Creating combined figure with consistent scales...")
     #         self._create_clay_summary_plot(clay_results, mg_cmap, si_cmap, levels,
     #                                     figsize, dpi, save_plots, filename_prefix,
     #                                     title_fontsize, label_fontsize, tick_fontsize,
@@ -40441,9 +40441,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             layer_suffix = "_combined" if combine_mg_layers else ""
     #             combined_filename = f'{filename_prefix}{layer_suffix}_combined.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✓ Combined clay atoms plot saved as: {combined_filename}")
+    #             print(f"Combined clay atoms plot saved as: {combined_filename}")
         
-    #     print(f"  ✅ Clay atom plotting complete!")
+    #     print(f"  Clay atom plotting complete!")
         
     #     return plot_info
 
@@ -40484,9 +40484,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         stretch_colorbar=True,
                         
                         # MG LAYER COMBINATION CONTROL
-                        combine_mg_layers=True,     # NEW: Combine Mg atoms from both clay layers
+                        combine_mg_layers=True,     # Combine Mg atoms from both clay layers
                         
-                        # NEW: CONTOUR LINE CONTROL
+                        # CONTOUR LINE CONTROL
                         show_contour_lines=False,           # Enable/disable contour lines
                         show_contour_fill=True,             # Enable/disable filled contours
                         contour_line_color='white',         # Line color
@@ -40530,7 +40530,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         """
         from mpl_toolkits.axes_grid1 import make_axes_locatable
         
-        print(f"🎨 Creating clay atom plots with independent colorbar control...")
+        print(f"Creating clay atom plots with independent colorbar control...")
         
         # Set default z-slice centers if not provided
         if z_slice_centers is None:
@@ -40538,7 +40538,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Calculate clay spatial distribution if not provided
         if clay_results is None:
-            print(f"  📊 Calculating clay spatial distribution...")
+            print(f"  Calculating clay spatial distribution...")
             clay_results = self.analysis.calculate_clay_spatial_distribution_xy(
                 z_slice_centers=z_slice_centers,
                 z_slice_width=z_slice_width,
@@ -40551,7 +40551,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             )
             
             if not clay_results or not clay_results.get('z_slices'):
-                print(f"  ❌ No clay data available for plotting")
+                print(f"  No clay data available for plotting")
                 return {}
         
         # Use provided colorbar limits directly
@@ -40571,7 +40571,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             data_min = np.nanmin(grid_data)
             data_max = np.nanmax(grid_data)
             
-            print(f"    🎯 Processing {element_name}:")
+            print(f"    Processing {element_name}:")
             print(f"       Original range: {data_min:.3f} to {data_max:.3f}")
             print(f"       Target range: {vmin} to {vmax}")
             
@@ -40587,7 +40587,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     grid_processed.flat[1] = vmax  # Set one pixel to maximum
                 
                 print(f"       Final range: {np.min(grid_processed):.3f} to {np.max(grid_processed):.3f}")
-                print(f"       ✅ Final range matches target: [{vmin}, {vmax}]")
+                print(f"       Final range matches target: [{vmin}, {vmax}]")
                 return grid_processed
             
             else:
@@ -40620,7 +40620,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     normalized_excess = np.log(1 + excess_data) / np.log(1 + max_excess)
                     compressed_data[compress_mask] = linear_boundary + normalized_excess * (vmax - linear_boundary)
                 
-                # CRITICAL: Ensure exact vmin and vmax values exist in the data
+                # Ensure exact vmin and vmax values exist in the data
                 if np.nanmin(compressed_data) > vmin:
                     compressed_data.flat[0] = vmin
                 if np.nanmax(compressed_data) < vmax:
@@ -40629,11 +40629,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 print(f"       Final range: {np.nanmin(compressed_data):.3f} to {np.nanmax(compressed_data):.3f}")
                 print(f"       Linear region: {vmin:.3f} to {linear_boundary:.3f} (maps data: {data_min:.3f} to {vmax:.3f})")
                 print(f"       Compressed region: {linear_boundary:.3f} to {vmax:.3f} (maps data: {vmax:.3f} to {data_max:.3f})")
-                print(f"       ✅ Final range matches target: [{vmin}, {vmax}]")
+                print(f"       Final range matches target: [{vmin}, {vmax}]")
                 
                 return compressed_data
         
-        # NEW: CONTOUR PLOTTING HELPER FUNCTION
+        # CONTOUR PLOTTING HELPER FUNCTION
         def plot_contours(ax, X, Y, grid_data, vmin_val, vmax_val, cmap_val, element_name):
             """
             Plot contours (filled and/or lines) based on settings
@@ -40681,27 +40681,27 @@ class ZDirectionalPlotter(PublicationExportMixin):
             }
         }
         
-        print(f"  📈 Creating plots for {plot_info['n_slices']} z-slices...")
+        print(f"  Creating plots for {plot_info['n_slices']} z-slices...")
         if stretch_colorbar and (mg_vmin_calc is not None or mg_vmax_calc is not None or 
                                 si_vmin_calc is not None or si_vmax_calc is not None):
-            print(f"  🎯 Colorbar stretching/compression: ENABLED")
+            print(f"  Colorbar stretching/compression: ENABLED")
         else:
-            print(f"  🎯 Colorbar stretching/compression: DISABLED")
+            print(f"  Colorbar stretching/compression: DISABLED")
         
         if combine_mg_layers:
-            print(f"  🔗 Mg layer combination: ENABLED (showing Mg from both clay layers)")
+            print(f"  Mg layer combination: ENABLED (showing Mg from both clay layers)")
         else:
-            print(f"  🔗 Mg layer combination: DISABLED (separating Mg by layer)")
+            print(f"  Mg layer combination: DISABLED (separating Mg by layer)")
         
-        # NEW: Print contour settings
+        # Print contour settings
         if show_contour_lines:
-            print(f"  📏 Contour lines: ENABLED (color={contour_line_color}, α={contour_line_alpha})")
+            print(f"  Contour lines: ENABLED (color={contour_line_color}, α={contour_line_alpha})")
         if not show_contour_fill:
-            print(f"  🔲 Contour fill: DISABLED (lines-only mode)")
+            print(f"  Contour fill: DISABLED (lines-only mode)")
         
         # INDIVIDUAL FIGURES PROCESSING WITH CONSISTENT SCALES
         if save_individual_figures or show_individual_figures:
-            print(f"  📄 Processing individual figures with CONSISTENT colorbar scales...")
+            print(f"  Processing individual figures with CONSISTENT colorbar scales...")
             
             for slice_idx, slice_data in enumerate(clay_results['z_slices']):
                 z_center = slice_data['z_center']
@@ -40710,7 +40710,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 # Check if we have grid data
                 if 'mg_grid' not in slice_data or 'si_grid' not in slice_data:
-                    print(f"      ⚠️ No grid data available for z = {z_center:.1f} Å")
+                    print(f"      Warning: No grid data available for z = {z_center:.1f} Å")
                     continue
                 
                 # Extract grid data
@@ -40734,7 +40734,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if np.max(mg_grid_original) > 0:  # Check original data for existence
                     fig_mg, ax_mg = plt.subplots(figsize=individual_figsize)
                     
-                    # NEW: Use contour plotting function
+                    # Use contour plotting function
                     im_mg = plot_contours(ax_mg, X, Y, mg_grid, mg_vmin_calc, mg_vmax_calc, mg_cmap, 'Mg')
                     
                     if show_title:
@@ -40766,7 +40766,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         mg_filename = f'{filename_prefix}_z{z_center:.1f}A_Mg{layer_suffix}{contour_suffix}_individual.png'
                         plt.savefig(mg_filename, dpi=dpi, bbox_inches='tight')
                         plot_info['individual_filenames']['mg'].append(mg_filename)
-                        print(f"        ✅ Saved Mg: {mg_filename}")
+                        print(f"        Saved Mg: {mg_filename}")
                     
                     # Show individual Mg plot
                     if show_individual_figures:
@@ -40778,7 +40778,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if np.max(si_grid_original) > 0:  # Check original data for existence
                     fig_si, ax_si = plt.subplots(figsize=individual_figsize)
                     
-                    # NEW: Use contour plotting function
+                    # Use contour plotting function
                     im_si = plot_contours(ax_si, X, Y, si_grid, si_vmin_calc, si_vmax_calc, si_cmap, 'Si')
                     
                     if show_title:
@@ -40808,7 +40808,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         si_filename = f'{filename_prefix}_z{z_center:.1f}A_Si{contour_suffix}_individual.png'
                         plt.savefig(si_filename, dpi=dpi, bbox_inches='tight')
                         plot_info['individual_filenames']['si'].append(si_filename)
-                        print(f"        ✅ Saved Si: {si_filename}")
+                        print(f"        Saved Si: {si_filename}")
                     
                     # Show individual Si plot
                     if show_individual_figures:
@@ -40818,7 +40818,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # COMBINED FIGURE PROCESSING WITH CONSISTENT SCALES
         if show_combined_figure:
-            print(f"  📊 Creating combined figure with consistent scales...")
+            print(f"  Creating combined figure with consistent scales...")
             self._create_clay_summary_plot(clay_results, mg_cmap, si_cmap, levels,
                                         figsize, dpi, save_plots, filename_prefix,
                                         title_fontsize, label_fontsize, tick_fontsize,
@@ -40827,7 +40827,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                         mg_vmin_calc, mg_vmax_calc,    
                                         si_vmin_calc, si_vmax_calc,   
                                         stretch_colorbar,
-                                        # NEW: Pass contour parameters
+                                        # Pass contour parameters
                                         show_contour_lines, show_contour_fill,
                                         contour_line_color, contour_line_alpha,
                                         contour_line_width, contour_levels, contour_line_style,
@@ -40838,9 +40838,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 contour_suffix = "_lines" if show_contour_lines and not show_contour_fill else ""
                 combined_filename = f'{filename_prefix}{layer_suffix}{contour_suffix}_combined.png'
                 plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                print(f"✓ Combined clay atoms plot saved as: {combined_filename}")
+                print(f"Combined clay atoms plot saved as: {combined_filename}")
         
-        print(f"  ✅ Clay atom plotting complete!")
+        print(f"  Clay atom plotting complete!")
         
         return plot_info
 
@@ -40851,7 +40851,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 colorbar_pad, colorbar_width, 
                                 mg_vmin, mg_vmax, si_vmin, si_vmax,
                                 stretch_colorbar=True,
-                                # NEW: Contour parameters
+                                # Contour parameters
                                 show_contour_lines=False, show_contour_fill=True,
                                 contour_line_color='white', contour_line_alpha=0.3,
                                 contour_line_width=0.5, contour_levels='auto', contour_line_style='-',
@@ -40885,7 +40885,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             return grid_stretched
         
-        # NEW: CONTOUR PLOTTING HELPER FUNCTION
+        # CONTOUR PLOTTING HELPER FUNCTION
         def plot_contours(ax, X, Y, grid_data, vmin_val, vmax_val, cmap_val, element_name):
             """
             Plot contours (filled and/or lines) based on settings
@@ -40988,9 +40988,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 mg_ax = axes[0, slice_col]
                 si_ax = axes[1, slice_col]
             
-            # 🎯 PLOT MG (TOP ROW) WITH INDEPENDENT SCALE - FIXED
+            # PLOT MG (TOP ROW) WITH INDEPENDENT SCALE - FIXED
             if np.max(mg_grid_original) > 0:  # Check original data for existence
-                # NEW: Use contour plotting function
+                # Use contour plotting function
                 im1 = plot_contours(mg_ax, X, Y, mg_grid, mg_vmin, mg_vmax, mg_cmap, 'Mg')
                 
                 # Add colorbar for Mg with consistent scale (only if filled contours are shown)
@@ -41022,9 +41022,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if show_grid:
                 mg_ax.grid(True, alpha=grid_alpha)
             
-            # 🎯 PLOT SI (BOTTOM ROW) WITH INDEPENDENT SCALE - FIXED
+            # PLOT SI (BOTTOM ROW) WITH INDEPENDENT SCALE - FIXED
             if np.max(si_grid_original) > 0:  # Check original data for existence
-                # NEW: Use contour plotting function
+                # Use contour plotting function
                 im2 = plot_contours(si_ax, X, Y, si_grid, si_vmin, si_vmax, si_cmap, 'Si')
                 
                 # Add colorbar for Si with consistent scale (only if filled contours are shown)
@@ -41105,7 +41105,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         from mpl_toolkits.axes_grid1 import make_axes_locatable
         
         print(f"\n{'='*80}")
-        print(f"🔍 DEBUGGING COLORBAR CLIPPING STEP BY STEP")
+        print(f"DEBUGGING COLORBAR CLIPPING STEP BY STEP")
         print(f"{'='*80}")
         
         # Get clay data for testing
@@ -41120,7 +41120,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         )
         
         if not clay_results or not clay_results.get('z_slices'):
-            print("❌ No clay data available")
+            print("No clay data available")
             return
         
         slice_data = clay_results['z_slices'][0]
@@ -41132,7 +41132,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Test parameters
         si_vmin, si_vmax = 0, 36
         
-        print(f"\n1️⃣ ORIGINAL DATA ANALYSIS:")
+        print(f"\n1⃣ ORIGINAL DATA ANALYSIS:")
         print(f"   Si grid shape: {si_grid_original.shape}")
         print(f"   Si grid dtype: {si_grid_original.dtype}")
         print(f"   Si data range: {np.min(si_grid_original):.6f} to {np.max(si_grid_original):.6f}")
@@ -41180,7 +41180,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         fig, axes = plt.subplots(2, 3, figsize=(18, 12))
         axes = axes.flatten()
         
-        print(f"\n2️⃣ TESTING DIFFERENT APPROACHES:")
+        print(f"\n2⃣ TESTING DIFFERENT APPROACHES:")
         
         for idx, (approach_name, process_func) in enumerate(approaches):
             if idx >= len(axes):
@@ -41210,9 +41210,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 vmax_match = abs(actual_vmax - si_vmax) < 1e-6
                 
                 if vmin_match and vmax_match:
-                    print(f"     ✅ SUCCESS: Colorbar limits match target exactly!")
+                    print(f"     SUCCESS: Colorbar limits match target exactly!")
                 else:
-                    print(f"     ❌ MISMATCH: vmin_match={vmin_match}, vmax_match={vmax_match}")
+                    print(f"     MISMATCH: vmin_match={vmin_match}, vmax_match={vmax_match}")
                 
                 # Add colorbar
                 divider = make_axes_locatable(ax)
@@ -41225,7 +41225,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 cbar.set_ticklabels([f'{t:.0f}' for t in ticks])
                 
             except Exception as e:
-                print(f"     ❌ ERROR: {e}")
+                print(f"     ERROR: {e}")
                 ax.text(0.5, 0.5, f'ERROR\n{e}', ha='center', va='center', 
                     transform=ax.transAxes, fontsize=10, 
                     bbox=dict(boxstyle='round', facecolor='red', alpha=0.3))
@@ -41240,7 +41240,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         plt.tight_layout()
         plt.show()
         
-        print(f"\n3️⃣ DETAILED CONTOURF ANALYSIS:")
+        print(f"\n3⃣ DETAILED CONTOURF ANALYSIS:")
         
         # Test what happens with contourf specifically
         test_data = np.clip(si_grid_original, si_vmin, si_vmax)
@@ -41286,12 +41286,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         plt.tight_layout()
         plt.show()
         
-        print(f"\n4️⃣ MATPLOTLIB VERSION & SETTINGS CHECK:")
+        print(f"\n4⃣ MATPLOTLIB VERSION & SETTINGS CHECK:")
         print(f"   Matplotlib version: {plt.matplotlib.__version__}")
         print(f"   Backend: {plt.get_backend()}")
         
         # Test with different parameters
-        print(f"\n5️⃣ PARAMETER SENSITIVITY TEST:")
+        print(f"\n5⃣ PARAMETER SENSITIVITY TEST:")
         
         for test_levels in [10, 20, 50]:
             for test_extend in ['neither', 'both', 'min', 'max']:
@@ -41303,17 +41303,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     actual_range = im.get_clim()
                     range_match = abs(actual_range[0] - si_vmin) < 1e-6 and abs(actual_range[1] - si_vmax) < 1e-6
                     
-                    print(f"   levels={test_levels}, extend='{test_extend}': {actual_range} -> {'✅' if range_match else '❌'}")
+                    print(f"   levels={test_levels}, extend='{test_extend}': {actual_range} -> {'' if range_match else ''}")
                     plt.close(fig)
                     
                     if range_match:
-                        print(f"     🎯 WORKING COMBINATION: levels={test_levels}, extend='{test_extend}'")
+                        print(f"     WORKING COMBINATION: levels={test_levels}, extend='{test_extend}'")
                         
                 except Exception as e:
                     print(f"   levels={test_levels}, extend='{test_extend}': ERROR - {e}")
         
         print(f"\n{'='*80}")
-        print(f"🔍 DEBUG COMPLETE")
+        print(f"DEBUG COMPLETE")
         print(f"{'='*80}\n")
 
 
@@ -41343,12 +41343,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     # 🆕 INDEPENDENT COLORBAR CONTROL
     #                     colorbar_pad=0.02,
     #                     colorbar_width='4%', 
-    #                     mg_vmin=None,      # 🎯 SEPARATE Mg min
-    #                     mg_vmax=None,      # 🎯 SEPARATE Mg max
-    #                     si_vmin=None,      # 🎯 SEPARATE Si min  
-    #                     si_vmax=None,      # 🎯 SEPARATE Si max
+    #                     mg_vmin=None,      # SEPARATE Mg min
+    #                     mg_vmax=None,      # SEPARATE Mg max
+    #                     si_vmin=None,      # SEPARATE Si min
+    #                     si_vmax=None,      # SEPARATE Si max
                         
-    #                     # 🔄 EXISTING PARAMETERS (unchanged)
+    #                     # EXISTING PARAMETERS (unchanged)
     #                     figsize=(15, 10), dpi=300, save_plots=True,
     #                     filename_prefix='clay_atoms_xy', show_plots=True):
     #     """
@@ -41358,7 +41358,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #     import matplotlib.pyplot as plt
     #     from mpl_toolkits.axes_grid1 import make_axes_locatable
         
-    #     print(f"🎨 Creating clay atom plots with independent colorbar control...")
+    #     print(f"Creating clay atom plots with independent colorbar control...")
         
     #     # Set default z-slice centers if not provided
     #     if z_slice_centers is None:
@@ -41366,7 +41366,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # Calculate clay spatial distribution if not provided
     #     if clay_results is None:
-    #         print(f"  📊 Calculating clay spatial distribution...")
+    #         print(f"  Calculating clay spatial distribution...")
     #         clay_results = self.z_analysis.calculate_clay_spatial_distribution_xy(
     #             z_slice_centers=z_slice_centers,
     #             z_slice_width=z_slice_width,
@@ -41378,10 +41378,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         )
             
     #         if not clay_results or not clay_results.get('z_slices'):
-    #             print(f"  ❌ No clay data available for plotting")
+    #             print(f"  No clay data available for plotting")
     #             return {}
         
-    #     # 🎯 USE PROVIDED COLORBAR LIMITS DIRECTLY
+    #     # USE PROVIDED COLORBAR LIMITS DIRECTLY
     #     mg_vmin_calc = mg_vmin
     #     mg_vmax_calc = mg_vmax
     #     si_vmin_calc = si_vmin
@@ -41399,11 +41399,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         'si_scale': (si_vmin_calc, si_vmax_calc)
     #     }
         
-    #     print(f"  📈 Creating plots for {plot_info['n_slices']} z-slices...")
+    #     print(f"  Creating plots for {plot_info['n_slices']} z-slices...")
         
     #     # 🆕 INDIVIDUAL FIGURES PROCESSING WITH CONSISTENT SCALES
     #     if save_individual_figures or show_individual_figures:
-    #         print(f"  📄 Processing individual figures with CONSISTENT colorbar scales...")
+    #         print(f"  Processing individual figures with CONSISTENT colorbar scales...")
             
     #         for slice_idx, slice_data in enumerate(clay_results['z_slices']):
     #             z_center = slice_data['z_center']
@@ -41412,7 +41412,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
     #             # Check if we have grid data
     #             if 'mg_grid' not in slice_data or 'si_grid' not in slice_data:
-    #                 print(f"      ⚠️ No grid data available for z = {z_center:.1f} Å")
+    #                 print(f"      Warning: No grid data available for z = {z_center:.1f} Å")
     #                 continue
                 
     #             # Extract grid data
@@ -41424,11 +41424,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             # Create meshgrid
     #             X, Y = np.meshgrid(x_centers, y_centers)
                 
-    #             # 🎯 CREATE SEPARATE Mg FIGURE WITH CONSISTENT SCALE
+    #             # CREATE SEPARATE Mg FIGURE WITH CONSISTENT SCALE
     #             if np.max(mg_grid) > 0:
     #                 fig_mg, ax_mg = plt.subplots(figsize=individual_figsize)
                     
-    #                 # 🎯 USE CONSISTENT MG SCALE
+    #                 # USE CONSISTENT MG SCALE
     #                 im_mg = ax_mg.contourf(X, Y, mg_grid, levels=levels, cmap=mg_cmap,
     #                                     vmin=mg_vmin_calc, vmax=mg_vmax_calc)
                     
@@ -41457,7 +41457,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     mg_filename = f'{filename_prefix}_z{z_center:.1f}A_Mg_individual.png'
     #                     plt.savefig(mg_filename, dpi=dpi, bbox_inches='tight')
     #                     plot_info['individual_filenames']['mg'].append(mg_filename)
-    #                     print(f"        ✅ Saved Mg: {mg_filename}")
+    #                     print(f"        Saved Mg: {mg_filename}")
                     
     #                 # Show individual Mg plot
     #                 if show_individual_figures:
@@ -41465,11 +41465,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                 else:
     #                     plt.close(fig_mg)
                 
-    #             # 🎯 CREATE SEPARATE Si FIGURE WITH CONSISTENT SCALE
+    #             # CREATE SEPARATE Si FIGURE WITH CONSISTENT SCALE
     #             if np.max(si_grid) > 0:
     #                 fig_si, ax_si = plt.subplots(figsize=individual_figsize)
                     
-    #                 # 🎯 USE CONSISTENT SI SCALE
+    #                 # USE CONSISTENT SI SCALE
     #                 im_si = ax_si.contourf(X, Y, si_grid, levels=levels, cmap=si_cmap,
     #                                     vmin=si_vmin_calc, vmax=si_vmax_calc)
                     
@@ -41498,7 +41498,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #                     si_filename = f'{filename_prefix}_z{z_center:.1f}A_Si_individual.png'
     #                     plt.savefig(si_filename, dpi=dpi, bbox_inches='tight')
     #                     plot_info['individual_filenames']['si'].append(si_filename)
-    #                     print(f"        ✅ Saved Si: {si_filename}")
+    #                     print(f"        Saved Si: {si_filename}")
                     
     #                 # Show individual Si plot
     #                 if show_individual_figures:
@@ -41508,21 +41508,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
     #     # 🆕 COMBINED FIGURE PROCESSING WITH CONSISTENT SCALES
     #     if show_combined_figure:
-    #         print(f"  📊 Creating combined figure with consistent scales...")
+    #         print(f"  Creating combined figure with consistent scales...")
     #         self._create_clay_summary_plot(clay_results, mg_cmap, si_cmap, levels,
     #                                     figsize, dpi, save_plots, filename_prefix,
     #                                     title_fontsize, label_fontsize, tick_fontsize,
     #                                     show_title, show_grid, grid_alpha, show_legend,
     #                                     colorbar_pad, colorbar_width, 
-    #                                     mg_vmin_calc, mg_vmax_calc,    # 🎯 Pass Mg limits
-    #                                     si_vmin_calc, si_vmax_calc)   # 🎯 Pass Si limits
+    #                                     mg_vmin_calc, mg_vmax_calc,    # Pass Mg limits
+    #                                     si_vmin_calc, si_vmax_calc)   # Pass Si limits
             
     #         if save_combined_figure:
     #             combined_filename = f'{filename_prefix}_combined.png'
     #             plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-    #             print(f"✓ Combined clay atoms plot saved as: {combined_filename}")
+    #             print(f"Combined clay atoms plot saved as: {combined_filename}")
         
-    #     print(f"  ✅ Clay atom plotting complete!")
+    #     print(f"  Clay atom plotting complete!")
         
     #     return plot_info
 
@@ -41611,7 +41611,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #             mg_ax = axes[0, slice_col]
     #             si_ax = axes[1, slice_col]
             
-    #         # 🎯 PLOT MG (TOP ROW) WITH INDEPENDENT SCALE
+    #         # PLOT MG (TOP ROW) WITH INDEPENDENT SCALE
     #         if np.max(mg_grid) > 0:
     #             im1 = mg_ax.contourf(X, Y, mg_grid, levels=levels, cmap=mg_cmap,
     #                                 vmin=mg_vmin, vmax=mg_vmax)
@@ -41644,7 +41644,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     #         if show_grid:
     #             mg_ax.grid(True, alpha=grid_alpha)
             
-    #         # 🎯 PLOT SI (BOTTOM ROW) WITH INDEPENDENT SCALE
+    #         # PLOT SI (BOTTOM ROW) WITH INDEPENDENT SCALE
     #         if np.max(si_grid) > 0:
     #             im2 = si_ax.contourf(X, Y, si_grid, levels=levels, cmap=si_cmap,
     #                                 vmin=si_vmin, vmax=si_vmax)
@@ -42234,7 +42234,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 suffix = f'_symmetrized_{symmetrize_method}' if symmetrize else ''
                 filename_indiv = f'solvation_shell_comparison_{ion}{suffix}.png'
                 fig_individual.savefig(filename_indiv, dpi=dpi, bbox_inches='tight', facecolor='white')
-                print(f"✓ Individual plot saved: {filename_indiv}")
+                print(f"Individual plot saved: {filename_indiv}")
                 plt.close(fig_individual)
         
         # Apply tight layout to combined figure
@@ -42246,7 +42246,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             suffix = f'_symmetrized_{symmetrize_method}' if symmetrize else ''
             filename_combined = filename or f'solvation_shell_comparison_{"_".join(ions_to_plot)}{suffix}.png'
             fig_combined.savefig(filename_combined, dpi=dpi, bbox_inches='tight', facecolor='white')
-            print(f"✓ Combined plot saved: {filename_combined}")
+            print(f"Combined plot saved: {filename_combined}")
         
         if show_combined_figure:
             plt.figure(fig_combined.number)
@@ -42268,7 +42268,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     suffix = f'_symmetrized_{symmetrize_method}' if symmetrize else ''
                     filename_indiv = f'solvation_shell_comparison_{ion}{suffix}.png'
                     fig_indiv.savefig(filename_indiv, dpi=dpi, bbox_inches='tight', facecolor='white')
-                    print(f"✓ Individual plot saved: {filename_indiv}")
+                    print(f"Individual plot saved: {filename_indiv}")
                 
                 # Show or close individual figure
                 if show_individual_figures:
@@ -42544,7 +42544,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             try:
                 sym_results = self.analysis.symmetrize_profiles(method=method)
                 
-                # FIX: Access directly from sym_results, not under 'profiles' key
+                # Access directly from sym_results, not under 'profiles' key
                 if profile_type in sym_results:
                     sym_profile = sym_results[profile_type]
                     sym_z = sym_results['z_centers']
@@ -42710,7 +42710,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         # Print summary
         print(f"\nAsymmetry Analysis Summary:")
         for name, value in asymmetries.items():
-            status = "✓ Good" if value < 5 else ("⚠ Acceptable" if value < 10 else "✗ High")
+            status = "Good" if value < 5 else ("Warning: Acceptable" if value < 10 else "High")
             print(f"  {name}: {value:.2f}% - {status}")
 
     def quick_export_manuscript(self, plot_method_name, base_filename=None, **plot_kwargs):
@@ -42822,7 +42822,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print(f"            Filename: {filename}")
             
             if not hasattr(self, method_name):
-                print(f"   ✗ Error: Method '{method_name}' not found. Skipping...")
+                print(f"   Error: Method '{method_name}' not found. Skipping...")
                 continue
             
             try:
@@ -42839,7 +42839,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 plt.close()
                 
             except Exception as e:
-                print(f"   ✗ Error processing {method_name}: {e}")
+                print(f"   Error processing {method_name}: {e}")
                 plt.close()
         
         print(f"\n{'='*70}")
@@ -42855,14 +42855,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
         """
         
         print(f"\n{'='*80}")
-        print(f"🔍 DEBUGGING WATER DIPOLE CLAY OVERLAY MISMATCH")
+        print(f"DEBUGGING WATER DIPOLE CLAY OVERLAY MISMATCH")
         print(f"{'='*80}")
         
-        # ✅ 1. CHECK WATER DIPOLE DATA STRUCTURE
-        print(f"\n1️⃣ WATER DIPOLE DATA STRUCTURE:")
+        # 1. CHECK WATER DIPOLE DATA STRUCTURE
+        print(f"\n1⃣ WATER DIPOLE DATA STRUCTURE:")
         if hasattr(self.analysis.results, 'water_dipole_xy'):
             dipole_data = self.analysis.results.water_dipole_xy
-            print(f"   ✓ Water dipole data found")
+            print(f"   Water dipole data found")
             print(f"   Keys: {list(dipole_data.keys())}")
             
             if 'z_slices' in dipole_data:
@@ -42878,11 +42878,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if 'grid' in sample_slice:
                         print(f"   Sample grid shape: {sample_slice['grid'].shape}")
         else:
-            print(f"   ❌ No water dipole data found")
+            print(f"   No water dipole data found")
             return
         
-        # ✅ 2. CHECK CLAY DATA STRUCTURE (what the plotting method expects)
-        print(f"\n2️⃣ EXPECTED CLAY DATA STRUCTURE (by plotting method):")
+        # 2. CHECK CLAY DATA STRUCTURE (what the plotting method expects)
+        print(f"\n2⃣ EXPECTED CLAY DATA STRUCTURE (by plotting method):")
         print(f"   Expected structure:")
         print(f"   clay_data = {{")
         print(f"       'z_slices': [")
@@ -42905,12 +42905,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
         print(f"       ]")
         print(f"   }}")
         
-        # ✅ 3. CHECK ACTUAL CLAY DATA STRUCTURE
-        print(f"\n3️⃣ ACTUAL CLAY DATA STRUCTURE:")
+        # 3. CHECK ACTUAL CLAY DATA STRUCTURE
+        print(f"\n3⃣ ACTUAL CLAY DATA STRUCTURE:")
         
         if hasattr(self.analysis.results, 'clay_spatial_xy'):
             clay_data = self.analysis.results.clay_spatial_xy
-            print(f"   ✓ Clay spatial data found")
+            print(f"   Clay spatial data found")
             print(f"   Type: {type(clay_data)}")
             print(f"   Keys: {list(clay_data.keys())}")
             
@@ -42947,12 +42947,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             elif isinstance(value, (int, float)):
                                 print(f"     Value: {value}")
                         else:
-                            print(f"   {key}: ❌ MISSING")
+                            print(f"   {key}: MISSING")
         else:
-            print(f"   ❌ No clay spatial data found")
+            print(f"   No clay spatial data found")
         
-        # ✅ 4. IDENTIFY THE SPECIFIC MISMATCH
-        print(f"\n4️⃣ MISMATCH ANALYSIS:")
+        # 4. IDENTIFY THE SPECIFIC MISMATCH
+        print(f"\n4⃣ MISMATCH ANALYSIS:")
         
         if hasattr(self.analysis.results, 'clay_spatial_xy'):
             clay_data = self.analysis.results.clay_spatial_xy
@@ -42960,34 +42960,34 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if 'z_slices' in clay_data and len(clay_data['z_slices']) > 0:
                 sample_clay_slice = clay_data['z_slices'][0]
                 
-                print(f"   🔍 CHECKING MG_FOOTPRINTS:")
+                print(f"   CHECKING MG_FOOTPRINTS:")
                 if 'mg_footprints' in sample_clay_slice:
                     mg_footprints = sample_clay_slice['mg_footprints']
                     print(f"     Actual type: {type(mg_footprints)}")
                     print(f"     Expected: List of dicts with 'circles' key")
                     
                     if isinstance(mg_footprints, np.ndarray):
-                        print(f"     ❌ MISMATCH: Expected list of footprint dicts, got numpy array")
-                        print(f"     ❌ The plotting method tries to iterate: for footprint in mg_footprints:")
-                        print(f"     ❌ Then access: footprint['circles']")
-                        print(f"     ❌ But mg_footprints is a 2D grid, not a list of dicts!")
+                        print(f"     MISMATCH: Expected list of footprint dicts, got numpy array")
+                        print(f"     The plotting method tries to iterate: for footprint in mg_footprints:")
+                        print(f"     Then access: footprint['circles']")
+                        print(f"     But mg_footprints is a 2D grid, not a list of dicts!")
                     elif isinstance(mg_footprints, list):
                         if len(mg_footprints) > 0:
                             print(f"     First element type: {type(mg_footprints[0])}")
                             if isinstance(mg_footprints[0], dict):
                                 if 'circles' in mg_footprints[0]:
-                                    print(f"     ✓ Structure matches expectation")
+                                    print(f"     Structure matches expectation")
                                 else:
-                                    print(f"     ❌ MISMATCH: Missing 'circles' key in footprint dict")
+                                    print(f"     MISMATCH: Missing 'circles' key in footprint dict")
                                     print(f"     Available keys: {list(mg_footprints[0].keys())}")
                             else:
-                                print(f"     ❌ MISMATCH: Expected dict, got {type(mg_footprints[0])}")
+                                print(f"     MISMATCH: Expected dict, got {type(mg_footprints[0])}")
                         else:
-                            print(f"     ⚠️ Empty list")
+                            print(f"     Warning: Empty list")
                 else:
-                    print(f"     ❌ MISSING: mg_footprints key not found")
+                    print(f"     MISSING: mg_footprints key not found")
                 
-                print(f"\n   🔍 CHECKING SI_CONNECTIONS:")
+                print(f"\n   CHECKING SI_CONNECTIONS:")
                 if 'si_connections' in sample_clay_slice:
                     si_connections = sample_clay_slice['si_connections']
                     print(f"     Actual type: {type(si_connections)}")
@@ -43000,21 +43000,21 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 expected_keys = ['start', 'end', 'style', 'color', 'alpha', 'linewidth', 'zorder']
                                 missing_keys = [k for k in expected_keys if k not in si_connections[0]]
                                 if not missing_keys:
-                                    print(f"     ✓ Structure matches expectation")
+                                    print(f"     Structure matches expectation")
                                 else:
-                                    print(f"     ❌ MISMATCH: Missing keys: {missing_keys}")
+                                    print(f"     MISMATCH: Missing keys: {missing_keys}")
                                     print(f"     Available keys: {list(si_connections[0].keys())}")
                             else:
-                                print(f"     ❌ MISMATCH: Expected dict, got {type(si_connections[0])}")
+                                print(f"     MISMATCH: Expected dict, got {type(si_connections[0])}")
                                 print(f"     First element: {si_connections[0]}")
                         else:
-                            print(f"     ⚠️ Empty list")
+                            print(f"     Warning: Empty list")
                     else:
-                        print(f"     ❌ MISMATCH: Expected list, got {type(si_connections)}")
+                        print(f"     MISMATCH: Expected list, got {type(si_connections)}")
                 else:
-                    print(f"     ❌ MISSING: si_connections key not found")
+                    print(f"     MISSING: si_connections key not found")
                 
-                print(f"\n   🔍 CHECKING SI_CENTERS:")
+                print(f"\n   CHECKING SI_CENTERS:")
                 if 'si_centers' in sample_clay_slice:
                     si_centers = sample_clay_slice['si_centers']
                     print(f"     Actual type: {type(si_centers)}")
@@ -43027,25 +43027,25 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 expected_keys = ['x', 'y', 'size', 'color', 'alpha', 'marker', 'edgecolor', 'linewidth', 'zorder']
                                 missing_keys = [k for k in expected_keys if k not in si_centers[0]]
                                 if not missing_keys:
-                                    print(f"     ✓ Structure matches expectation")
+                                    print(f"     Structure matches expectation")
                                 else:
-                                    print(f"     ❌ MISMATCH: Missing keys: {missing_keys}")
+                                    print(f"     MISMATCH: Missing keys: {missing_keys}")
                                     print(f"     Available keys: {list(si_centers[0].keys())}")
                             else:
-                                print(f"     ❌ MISMATCH: Expected dict, got {type(si_centers[0])}")
+                                print(f"     MISMATCH: Expected dict, got {type(si_centers[0])}")
                         else:
-                            print(f"     ⚠️ Empty list")
+                            print(f"     Warning: Empty list")
                     else:
-                        print(f"     ❌ MISMATCH: Expected list, got {type(si_centers)}")
+                        print(f"     MISMATCH: Expected list, got {type(si_centers)}")
                 else:
-                    print(f"     ❌ MISSING: si_centers key not found")
+                    print(f"     MISSING: si_centers key not found")
         
-        # ✅ 5. SOLUTION RECOMMENDATION
-        print(f"\n5️⃣ SOLUTION RECOMMENDATION:")
-        print(f"   🎯 ROOT CAUSE: The plotting method expects individual atom/connection objects")
+        # 5. SOLUTION RECOMMENDATION
+        print(f"\n5⃣ SOLUTION RECOMMENDATION:")
+        print(f"   ROOT CAUSE: The plotting method expects individual atom/connection objects")
         print(f"      but the clay analysis function returns 2D grids")
         print(f"   ")
-        print(f"   ✅ SOLUTION OPTIONS:")
+        print(f"   SOLUTION OPTIONS:")
         print(f"   ")
         print(f"   Option 1: MODIFY CLAY ANALYSIS FUNCTION")
         print(f"   - Change clay analysis to return individual atom dictionaries")
@@ -43063,8 +43063,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
         print(f"   - Convert grid-based clay data to object-based format")
         print(f"   - Bridge between analysis function and plotting expectations")
         
-        # ✅ 6. WORKING EXAMPLE FROM WATER_SPATIAL_XY
-        print(f"\n6️⃣ WORKING CLAY OVERLAY EXAMPLE (from plot_water_spatial_xy):")
+        # 6. WORKING EXAMPLE FROM WATER_SPATIAL_XY
+        print(f"\n6⃣ WORKING CLAY OVERLAY EXAMPLE (from plot_water_spatial_xy):")
         print(f"   # This approach WORKS:")
         print(f"   si_atoms = self.analysis.universe.select_atoms('name Si')")
         print(f"   si_positions = si_atoms.positions")
@@ -43081,7 +43081,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         print(f"   ax.scatter(mgo_xy[:, 0], mgo_xy[:, 1], ...)")
         
         print(f"\n{'='*80}")
-        print(f"🔍 DEBUG COMPLETE - MISMATCH IDENTIFIED")
+        print(f"DEBUG COMPLETE - MISMATCH IDENTIFIED")
         print(f"{'='*80}\n")
         
         return {
@@ -43127,10 +43127,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Use the first ion type's PMF volume
                 first_ion = ion_types[0]
                 adapted_results['pmf_volume'] = volume_results['pmf_volumes'][first_ion]['pmf_volume']
-                print(f"✅ Using PMF volume for ion type: {first_ion}")
+                print(f"Using PMF volume for ion type: {first_ion}")
                 if len(ion_types) > 1:
-                    print(f"📊 Available ion types: {ion_types}")
-                    print("💡 To plot other ion types, call this method separately for each ion")
+                    print(f"Available ion types: {ion_types}")
+                    print("To plot other ion types, call this method separately for each ion")
             else:
                 raise ValueError("No ion types found in pmf_volumes")
         else:
@@ -43158,13 +43158,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print("No volume results provided")
             return
             
-        print("🎨 Creating enhanced 3D PMF volume plots with controllable slice positions...")
+        print("Creating enhanced 3D PMF volume plots with controllable slice positions...")
         
         # AUTOMATIC FIX: Adapt volume_results structure if needed
         try:
             volume_results = self._adapt_volume_results_structure(volume_results)
         except Exception as e:
-            print(f"❌ Error adapting volume results structure: {e}")
+            print(f"Error adapting volume results structure: {e}")
             return
         
         # Extract data
@@ -43467,7 +43467,7 @@ Generated: {current_time}"""
         try:
             from scipy.spatial import Voronoi, cKDTree
         except ImportError:
-            print("  ⚠  scipy not available — cannot detect ditrigonal cavities")
+            print("  Warning: scipy not available — cannot detect ditrigonal cavities")
             return np.empty((0, 2))
 
         if len(si_xy) < 4:
@@ -43481,7 +43481,7 @@ Generated: {current_time}"""
         try:
             vor = Voronoi(si_tiled)
         except Exception as exc:
-            print(f"  ⚠  Voronoi failed: {exc}")
+            print(f"  Warning: Voronoi failed: {exc}")
             return np.empty((0, 2))
 
         verts = vor.vertices
@@ -43668,7 +43668,7 @@ Generated: {current_time}"""
         plt.tight_layout()
         if save_path is not None:
             plt.savefig(save_path, dpi=dpi, bbox_inches='tight')
-            print(f"✅ Saved schematic: {save_path}")
+            print(f"Saved schematic: {save_path}")
         return fig, ax
 
     # ================================================================
@@ -44096,7 +44096,7 @@ Generated: {current_time}"""
             z0  = float(sl_data.get('z_center', 0.0))
 
             if xc is None or yc is None:
-                print("  ⚠  Slice dict missing x_centers / y_centers.")
+                print("  Warning: Slice dict missing x_centers / y_centers.")
                 emp = np.empty((0, 3))
                 return emp, emp, emp, emp, np.empty(0)
 
@@ -44106,7 +44106,7 @@ Generated: {current_time}"""
                            'vector_z' in sl_data)
 
             if not has_grid and not has_vectors:
-                print("  ⚠  Slice dict has neither 'grid' nor 'vector_x/y/z'. "
+                print("  Warning: Slice dict has neither 'grid' nor 'vector_x/y/z'. "
                       f"Keys present: {list(sl_data.keys())}")
                 emp = np.empty((0, 3))
                 return emp, emp, emp, emp, np.empty(0)
@@ -44382,7 +44382,7 @@ Generated: {current_time}"""
         if mode in ('cavity', 'both'):
             print("\n--- CAVITY MODE ---")
             if not has_dipole_xy:
-                print("  ⚠  No water_dipole_xy results; run "
+                print("  Warning: No water_dipole_xy results; run "
                       "calculate_water_dipole_orientation_xy() first.")
             else:
                 z_slices_data = self.analysis.results.water_dipole_xy['z_slices']
@@ -44390,7 +44390,7 @@ Generated: {current_time}"""
                 use_idx   = z_indices if z_indices is not None else avail
 
                 if not use_idx:
-                    print("  ⚠  No z-slices available for cavity mode.")
+                    print("  Warning: No z-slices available for cavity mode.")
                 else:
                     # Identify z-centres for bottom/top/both surfaces.
                     # Bottom = most-negative z_center; top = most-positive.
@@ -44436,7 +44436,7 @@ Generated: {current_time}"""
                                   f"candidates ({label}).")
                         else:
                             cavities_xy = np.empty((0, 2))
-                            print("  ⚠  Too few Si atoms — using box-centre fallback.")
+                            print("  Warning: Too few Si atoms — using box-centre fallback.")
                         if len(cavities_xy) == 0:
                             cavities_xy = np.array([[box_x / 2.0, box_y / 2.0]])
                         i0  = min(cavity_index, len(cavities_xy) - 1)
@@ -44504,7 +44504,7 @@ Generated: {current_time}"""
                     if save_path is not None:
                         sp = save_path.replace('.png', '') + '_cavity.png'
                         plt.savefig(sp, dpi=dpi, bbox_inches='tight')
-                        print(f"  ✅ Saved: {sp}")
+                        print(f"  Saved: {sp}")
                     result_cavity = (fig_cav, axes_cav)
 
         # ==============================================================
@@ -44514,7 +44514,7 @@ Generated: {current_time}"""
         if mode in ('slices', 'both'):
             print("\n--- SLICES MODE ---")
             if not has_dipole_xy:
-                print("  ⚠  No water_dipole_xy results; run "
+                print("  Warning: No water_dipole_xy results; run "
                       "calculate_water_dipole_orientation_xy() first.")
             else:
                 z_slices_data = self.analysis.results.water_dipole_xy['z_slices']
@@ -44522,7 +44522,7 @@ Generated: {current_time}"""
                 use_idx = z_indices if z_indices is not None else avail
 
                 if not use_idx:
-                    print("  ⚠  No z-slices to render.")
+                    print("  Warning: No z-slices to render.")
                 else:
                     n_pan = len(use_idx)
                     ncols = min(3, n_pan)
@@ -44606,7 +44606,7 @@ Generated: {current_time}"""
                     if save_path is not None:
                         sp = save_path.replace('.png', '') + '_slices.png'
                         plt.savefig(sp, dpi=dpi, bbox_inches='tight')
-                        print(f"  ✅ Saved: {sp}")
+                        print(f"  Saved: {sp}")
                     result_slices = (fig_sl, axes_sl)
 
         # ---- return --------------------------------------------------

@@ -298,11 +298,11 @@ class ClayOrganicIonWaterAnalysisPlotter:
             
             # If filtering removed everything, warn user
             if not filtered_dict:
-                print("⚠️  Warning: skip_individual_atoms=True removed all RDFs!")
+                print("Warning: skip_individual_atoms=True removed all RDFs!")
                 print("   Set skip_individual_atoms=False to plot all RDFs.")
                 filtered_dict = rdf_dict  # Use original dict as fallback
             elif len(filtered_dict) < len(rdf_dict):
-                print(f"📊 Filtered: {len(filtered_dict)} grouped RDFs (skipped {len(rdf_dict) - len(filtered_dict)} individual atoms)")
+                print(f"Filtered: {len(filtered_dict)} grouped RDFs (skipped {len(rdf_dict) - len(filtered_dict)} individual atoms)")
             
             rdf_dict = filtered_dict
         
@@ -385,7 +385,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 bins = rdf_results['bins']
                 rdf = rdf_results['rdf']
             else:
-                print(f"⚠ Warning: Skipping '{label}' - invalid RDF format")
+                print(f"Warning: Skipping '{label}' - invalid RDF format")
                 continue
             
             # Get styling for this curve
@@ -463,7 +463,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -590,7 +590,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         # Determine what to plot based on mode
         if plot_mode == 'grouped':
             plot_dict = grouped_rdfs
-            print(f"📊 Plotting {len(plot_dict)} grouped RDFs")
+            print(f"Plotting {len(plot_dict)} grouped RDFs")
             
             # Process group_colors, clay_linestyles, and group_alphas for grouped mode
             if group_colors:
@@ -659,13 +659,13 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 plt.savefig(original_filename, dpi=original_dpi, 
                            bbox_inches=original_bbox_inches,
                            transparent=original_transparent_bg)
-                print(f"✓ Figure saved: {original_filename}")
+                print(f"Figure saved: {original_filename}")
             
             return fig, ax
         
         elif plot_mode == 'individual':
             plot_dict = individual_rdfs
-            print(f"📊 Plotting {len(plot_dict)} individual atom RDFs")
+            print(f"Plotting {len(plot_dict)} individual atom RDFs")
             
             # Generate color gradients for each functional group
             if group_colors is None:
@@ -725,7 +725,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         elif plot_mode == 'both':
             # Plot both individual + grouped with special styling
-            print(f"📊 Plotting {len(individual_rdfs)} individual + {len(grouped_rdfs)} grouped RDFs")
+            print(f"Plotting {len(individual_rdfs)} individual + {len(grouped_rdfs)} grouped RDFs")
             
             # Create combined dictionary with metadata for special styling
             plot_dict = {**individual_rdfs, **grouped_rdfs}
@@ -852,7 +852,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 plt.savefig(original_filename, dpi=original_dpi, 
                            bbox_inches=original_bbox_inches,
                            transparent=original_transparent_bg)
-                print(f"✓ Figure saved: {original_filename}")
+                print(f"Figure saved: {original_filename}")
             
             return fig, ax
         
@@ -1847,7 +1847,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-            print(f"✓ Ion competitive adsorption plot saved: {filename}")
+            print(f"Ion competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, ax
@@ -2199,7 +2199,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-            print(f"✓ Organic competitive adsorption plot saved: {filename}")
+            print(f"Organic competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, ax
@@ -2466,7 +2466,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                     ind_filename = f"{base_name}_{ion_name}.{ext}"
                     fig_ind.savefig(ind_filename, dpi=dpi, bbox_inches=bbox_inches, 
                                    transparent=transparent_bg)
-                    print(f"✓ Individual figure saved: {ind_filename}")
+                    print(f"Individual figure saved: {ind_filename}")
                 
                 # Show or close
                 if show_individual_figures:
@@ -2558,7 +2558,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         # (save_fig is now only for backward compatibility when save_combined_figure is not used)
         if save_combined_figure:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-            print(f"✓ Ion competitive time series plot saved: {filename}")
+            print(f"Ion competitive time series plot saved: {filename}")
         
         # Show combined figure
         if show_combined_figure:
@@ -2785,7 +2785,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption plot saved: {filename}")
+            print(f"Competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, axes
@@ -2895,7 +2895,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption plot saved: {filename}")
+            print(f"Competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, axes
@@ -2957,7 +2957,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption heatmap saved: {filename}")
+            print(f"Competitive adsorption heatmap saved: {filename}")
         
         plt.show()
         return fig, (ax1, ax2)
@@ -3005,7 +3005,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption time series saved: {filename}")
+            print(f"Competitive adsorption time series saved: {filename}")
         
         plt.show()
         return fig, axes
@@ -5115,7 +5115,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         print("="*80)
         print("2D CLAY STRUCTURE VISUALIZATION")
         print("="*80)
-        print(f"\n📦 Box: {box_x:.2f} × {box_y:.2f} × {box_z:.2f} Å³")
+        print(f"\nBox: {box_x:.2f} × {box_y:.2f} × {box_z:.2f} Å³")
         
         # Get all clay atoms
         all_clay = u.select_atoms("resname MMT")
@@ -5155,13 +5155,13 @@ class ClayOrganicIonWaterAnalysisPlotter:
             names_bottom[bottom_keep]
         ])
         
-        print(f"🧱 Total atoms (unwrapped): {len(positions_complete)}")
+        print(f"Total atoms (unwrapped): {len(positions_complete)}")
         print(f"   Z-range: {np.min(positions_complete[:, 2]):+.2f} to {np.max(positions_complete[:, 2]):+.2f} Å")
         
         # If show_atoms not specified, show all clay atom types
         if show_atoms is None:
             show_atoms = np.unique(names_complete).tolist()
-            print(f"📋 Showing all clay atom types: {show_atoms}")
+            print(f"Showing all clay atom types: {show_atoms}")
         
         # Default colors and sizes
         if atom_colors is None:
@@ -5197,7 +5197,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         for ax, current_view in zip(axes, views_to_plot):
             if current_view == 'top':
                 # TOP VIEW: xy-plane (looking down z-axis)
-                print(f"\n🎯 {surface.upper()} surface view (xy-plane)")
+                print(f"\n{surface.upper()} surface view (xy-plane)")
                 
                 # Determine surface center
                 if surface == 'top':
@@ -5245,7 +5245,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 
             else:  # side view
                 # SIDE VIEW: xz-plane (looking along y-axis) - see both surfaces
-                print(f"\n🎯 SIDE view (xz-plane) - both surfaces")
+                print(f"\nSIDE view (xz-plane) - both surfaces")
                 
                 pos_region = positions_complete
                 names_region = names_complete
@@ -5290,7 +5290,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plot:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"\n📸 Plot saved: {filename}")
+            print(f"\nPlot saved: {filename}")
         
         print("\n" + "="*80)
         
@@ -5319,7 +5319,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         """
         from scipy.spatial import distance_matrix
         
-        print(f"\n🔷 Drawing coordination polyhedra...")
+        print(f"\nDrawing coordination polyhedra...")
         
         # Define coordination criteria
         tetra_cutoff = 2.0  # Si-O distance (Å)
@@ -5467,7 +5467,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         box_x, box_y, box_z = u.dimensions[0], u.dimensions[1], u.dimensions[2]
         box_center = box_z / 2
         
-        print(f"\n📦 Box: {box_x:.2f} × {box_y:.2f} × {box_z:.2f} Å³")
+        print(f"\nBox: {box_x:.2f} × {box_y:.2f} × {box_z:.2f} Å³")
         
         # Get all clay atoms
         all_clay = u.select_atoms("resname MMT")
@@ -5507,19 +5507,19 @@ class ClayOrganicIonWaterAnalysisPlotter:
             names_bottom[bottom_keep]
         ])
         
-        print(f"🧱 Total atoms (unwrapped): {len(positions_complete)}")
+        print(f"Total atoms (unwrapped): {len(positions_complete)}")
         print(f"   Z-range: {np.min(positions_complete[:, 2]):+.2f} to {np.max(positions_complete[:, 2]):+.2f} Å")
         
         # Determine surface center(s) to render
         if surface == 'top':
             surface_centers = [box_z/2 - 3]  # Top surface around +26 Å
-            print(f"\n🎯 Rendering TOP surface region")
+            print(f"\nRendering TOP surface region")
         elif surface == 'bottom':
             surface_centers = [-box_z/2 + 3]  # Bottom surface around -26 Å
-            print(f"\n🎯 Rendering BOTTOM surface region")
+            print(f"\nRendering BOTTOM surface region")
         elif surface == 'both':
             surface_centers = [box_z/2 - 3, -box_z/2 + 3]
-            print(f"\n🎯 Rendering BOTH surfaces")
+            print(f"\nRendering BOTH surfaces")
         else:
             raise ValueError("surface must be 'top', 'bottom', or 'both'")
         
@@ -5623,7 +5623,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         # Show or save
         if save_screenshot:
             pl.screenshot(screenshot_filename)
-            print(f"\n📸 Screenshot saved: {screenshot_filename}")
+            print(f"\nScreenshot saved: {screenshot_filename}")
         
         print("\n" + "="*80)
         
@@ -5839,7 +5839,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         use_ions = ion_types is not None
         
         if use_organic and use_ions:
-            print("❌ Cannot specify both ion_types and functional_groups!")
+            print("Cannot specify both ion_types and functional_groups!")
             print("   Use either ion_types= for ion binding data OR functional_groups= for organic binding data")
             return None
         
@@ -5852,21 +5852,21 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 use_organic = True
                 functional_groups = 'all'
             else:
-                print("❌ No cavity binding data found!")
+                print("No cavity binding data found!")
                 print("   Please run analyze_cavity_ion_binding() or analyze_cavity_organic_binding() first")
                 return None
         
         # Get the appropriate data source
         if use_organic:
             if 'cavity_organic_binding' not in self.analysis.results:
-                print("❌ No cavity organic binding data found!")
+                print("No cavity organic binding data found!")
                 print("   Please run analyze_cavity_organic_binding(compute_xy_spatial=True) first")
                 return None
             
             cavity_results = self.analysis.results['cavity_organic_binding']
             
             if 'functional_group_data' not in cavity_results:
-                print("❌ Missing 'functional_group_data' in cavity results!")
+                print("Missing 'functional_group_data' in cavity results!")
                 return None
             
             species_data = cavity_results['functional_group_data']
@@ -5875,14 +5875,14 @@ class ClayOrganicIonWaterAnalysisPlotter:
             
         else:  # use_ions
             if 'cavity_ion_binding' not in self.analysis.results:
-                print("❌ No cavity ion binding data found!")
+                print("No cavity ion binding data found!")
                 print("   Please run analyze_cavity_ion_binding(compute_xy_spatial=True) first")
                 return None
             
             cavity_results = self.analysis.results['cavity_ion_binding']
             
             if 'ion_data' not in cavity_results:
-                print("❌ Missing 'ion_data' in cavity results!")
+                print("Missing 'ion_data' in cavity results!")
                 return None
             
             species_data = cavity_results['ion_data']
@@ -5893,7 +5893,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         available_species = list(species_data.keys())
         
         if not available_species:
-            print(f"❌ No {species_display_name} data available!")
+            print(f"No {species_display_name} data available!")
             return None
         
         # Get the species list from appropriate parameter
@@ -5907,7 +5907,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
             species_to_plot = [s for s in species_input if s in available_species]
         
         if not species_to_plot:
-            print(f"❌ No valid {species_display_name} found! Available: {available_species}")
+            print(f"No valid {species_display_name} found! Available: {available_species}")
             return None
         
         print(f"\nPlotting cavity {'organic' if use_organic else 'ion'} binding spatial distribution ({plot_mode})")
@@ -6179,7 +6179,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
             si_atom_pos = si_positions[final_mask]
             scaled_radius = BASE_SI_RADIUS * si_vdw_scaling
             
-            print(f"       🔷 Adding {len(si_atom_pos)} Si atoms (radius: {scaled_radius:.2f}Å)")
+            print(f"       Adding {len(si_atom_pos)} Si atoms (radius: {scaled_radius:.2f}Å)")
             
             for si in si_atom_pos:
                 x, y = si[0], si[1]
@@ -6372,7 +6372,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                                  linewidths=mg_contour_linewidth)
                     print(f"        Added clay contours")
                 except Exception as e:
-                    print(f"        ❌ Error adding contours: {e}")
+                    print(f"        Error adding contours: {e}")
         
         def add_cavity_centers_overlay(ax, cavity_centers_xy, is_3d=False):
             """Add cavity center positions"""
@@ -6995,7 +6995,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 if save_combined_figure:
                     combined_filename = f'cavity_occupancy_combined_{plot_mode}_{grid_type}.png'
                     combined_fig.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
-                    print(f"     💾 Saved combined: {combined_filename}")
+                    print(f"     Saved combined: {combined_filename}")
                 
                 if show_combined_figure:
                     plt.show()

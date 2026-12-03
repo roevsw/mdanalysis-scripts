@@ -295,11 +295,11 @@ class ClayOrganicIonWaterAnalysisPlotter:
             
             # If filtering removed everything, warn user
             if not filtered_dict:
-                print("⚠️  Warning: skip_individual_atoms=True removed all RDFs!")
+                print("Warning: skip_individual_atoms=True removed all RDFs!")
                 print("   Set skip_individual_atoms=False to plot all RDFs.")
                 filtered_dict = rdf_dict  # Use original dict as fallback
             elif len(filtered_dict) < len(rdf_dict):
-                print(f"📊 Filtered: {len(filtered_dict)} grouped RDFs (skipped {len(rdf_dict) - len(filtered_dict)} individual atoms)")
+                print(f"Filtered: {len(filtered_dict)} grouped RDFs (skipped {len(rdf_dict) - len(filtered_dict)} individual atoms)")
             
             rdf_dict = filtered_dict
         
@@ -378,7 +378,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 bins = rdf_results['bins']
                 rdf = rdf_results['rdf']
             else:
-                print(f"⚠ Warning: Skipping '{label}' - invalid RDF format")
+                print(f"Warning: Skipping '{label}' - invalid RDF format")
                 continue
             
             # Get styling for this curve
@@ -440,7 +440,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, 
                        transparent=transparent_bg)
-            print(f"✓ Figure saved: {filename}")
+            print(f"Figure saved: {filename}")
         
         return fig, ax
     
@@ -567,7 +567,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         # Determine what to plot based on mode
         if plot_mode == 'grouped':
             plot_dict = grouped_rdfs
-            print(f"📊 Plotting {len(plot_dict)} grouped RDFs")
+            print(f"Plotting {len(plot_dict)} grouped RDFs")
             
             # Process group_colors, clay_linestyles, and group_alphas for grouped mode
             if group_colors:
@@ -636,13 +636,13 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 plt.savefig(original_filename, dpi=original_dpi, 
                            bbox_inches=original_bbox_inches,
                            transparent=original_transparent_bg)
-                print(f"✓ Figure saved: {original_filename}")
+                print(f"Figure saved: {original_filename}")
             
             return fig, ax
         
         elif plot_mode == 'individual':
             plot_dict = individual_rdfs
-            print(f"📊 Plotting {len(plot_dict)} individual atom RDFs")
+            print(f"Plotting {len(plot_dict)} individual atom RDFs")
             
             # Generate color gradients for each functional group
             if group_colors is None:
@@ -702,7 +702,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         elif plot_mode == 'both':
             # Plot both individual + grouped with special styling
-            print(f"📊 Plotting {len(individual_rdfs)} individual + {len(grouped_rdfs)} grouped RDFs")
+            print(f"Plotting {len(individual_rdfs)} individual + {len(grouped_rdfs)} grouped RDFs")
             
             # Create combined dictionary with metadata for special styling
             plot_dict = {**individual_rdfs, **grouped_rdfs}
@@ -829,7 +829,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 plt.savefig(original_filename, dpi=original_dpi, 
                            bbox_inches=original_bbox_inches,
                            transparent=original_transparent_bg)
-                print(f"✓ Figure saved: {original_filename}")
+                print(f"Figure saved: {original_filename}")
             
             return fig, ax
         
@@ -1824,7 +1824,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-            print(f"✓ Ion competitive adsorption plot saved: {filename}")
+            print(f"Ion competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, ax
@@ -2110,7 +2110,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
             
             if save_fig:
                 plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-                print(f"✓ Organic competitive adsorption plot saved: {filename}")
+                print(f"Organic competitive adsorption plot saved: {filename}")
             
             plt.show()
             return fig, ax
@@ -2321,7 +2321,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_fig:
             plt.savefig(filename, dpi=dpi, bbox_inches=bbox_inches, transparent=transparent_bg)
-            print(f"✓ Ion competitive time series plot saved: {filename}")
+            print(f"Ion competitive time series plot saved: {filename}")
         
         plt.show()
         return fig, ax
@@ -2541,7 +2541,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption plot saved: {filename}")
+            print(f"Competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, axes
@@ -2651,7 +2651,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption plot saved: {filename}")
+            print(f"Competitive adsorption plot saved: {filename}")
         
         plt.show()
         return fig, axes
@@ -2713,7 +2713,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption heatmap saved: {filename}")
+            print(f"Competitive adsorption heatmap saved: {filename}")
         
         plt.show()
         return fig, (ax1, ax2)
@@ -2761,7 +2761,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
         
         if save_plots:
             plt.savefig(filename, dpi=dpi, bbox_inches='tight')
-            print(f"✓ Competitive adsorption time series saved: {filename}")
+            print(f"Competitive adsorption time series saved: {filename}")
         
         plt.show()
         return fig, axes

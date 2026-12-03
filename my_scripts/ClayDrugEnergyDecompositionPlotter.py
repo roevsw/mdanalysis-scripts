@@ -169,7 +169,7 @@ class ClayDrugEnergyDecompositionPlotter:
                     fname = (f'{self.output_dir}/{compound}_{system.replace(" ","_")}'
                              f'_decomp_{tag}.png')
                     plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-                    print(f'✓ Saved: {fname}')
+                    print(f'Saved: {fname}')
                 if show_individual_figures:
                     plt.show()
                 else:
@@ -200,7 +200,7 @@ class ClayDrugEnergyDecompositionPlotter:
                 fname = (f'{self.output_dir}/{compound}_{system.replace(" ","_")}'
                          f'_decomp_d.png')
                 plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-                print(f'✓ Saved: {fname}')
+                print(f'Saved: {fname}')
             if show_individual_figures:
                 plt.show()
             else:
@@ -250,7 +250,7 @@ class ClayDrugEnergyDecompositionPlotter:
         if save_combined_figure:
             fname = f'{self.output_dir}/{compound}_{system.replace(" ", "_")}_decomposition.png'
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         diff = np.abs(q_energy + lj_energy - total_energy)
         print(f'Validation: max|Q + LJ - Total| = {np.nanmax(diff):.10f} kJ/mol')
@@ -361,7 +361,7 @@ class ClayDrugEnergyDecompositionPlotter:
                 panel_data['Total'].append((dist_t, t_plot, color, linestyle, alpha, cutoff))
 
             except ValueError as e:
-                print(f'⚠️  Skipping {cutoff}: {e}')
+                print(f'Warning: Skipping {cutoff}: {e}')
 
         # Individual figures: one per panel (Q, LJ, Total), each with all cutoff curves
         if show_individual_figures or save_individual_figures:
@@ -386,7 +386,7 @@ class ClayDrugEnergyDecompositionPlotter:
                     fname_ind = (f'{self.output_dir}/{compound}_{system.replace(" ", "_")}_'
                                 f'cutoff_comparison_{key}.png')
                     plt.savefig(fname_ind, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-                    print(f'✓ Saved: {fname_ind}')
+                    print(f'Saved: {fname_ind}')
                 if show_individual_figures:
                     plt.show()
                 else:
@@ -408,7 +408,7 @@ class ClayDrugEnergyDecompositionPlotter:
         if save_combined_figure:
             fname = f'{self.output_dir}/{compound}_{system.replace(" ", "_")}_cutoff_comparison.png'
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         df_stats = pd.DataFrame(cutoff_stats)
         if not df_stats.empty:
@@ -504,7 +504,7 @@ class ClayDrugEnergyDecompositionPlotter:
                         linewidth=linewidth, label=cutoff, alpha=alpha)
                 plotted.append((dist_plot, total_plot, color, ls, alpha, cutoff))
             except ValueError as e:
-                print(f'⚠️  Skipping {cutoff}: {e}')
+                print(f'Warning: Skipping {cutoff}: {e}')
 
         if d001_line is not None:
             ax.axvline(d001_line, color='k', linestyle='--', linewidth=1.5, alpha=0.7)
@@ -567,7 +567,7 @@ class ClayDrugEnergyDecompositionPlotter:
         if save_combined_figure:
             fname = f'{self.output_dir}/{compound}_{system.replace(" ", "_")}_all_cutoffs_overlay.png'
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         plt.show()
         return fig, ax
@@ -727,7 +727,7 @@ class ClayDrugEnergyDecompositionPlotter:
         if save_combined_figure:
             fname = f'{self.output_dir}/{compound}_{system.replace(" ", "_")}_distance_profile.png'
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         stats = {
             'Q_min':     np.nanmin(q_focus),
@@ -839,7 +839,7 @@ class ClayDrugEnergyDecompositionPlotter:
             fname = (f'{self.output_dir}/{compound}_{system.replace(" ","_")}'
                      f'_percentage_bars.png')
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         print(f'\n=== Percentage Contribution Statistics (cutoff {cutoff}) ===')
         print(f'Average Q contribution:  {np.nanmean(q_pct):5.1f}%')
@@ -1028,7 +1028,7 @@ class ClayDrugEnergyDecompositionPlotter:
             fname = (f'{self.output_dir}/{compound}_{system.replace(" ","_")}'
                      f'_stacked_bars_line.png')
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         idx_min = np.nanargmin(total_energy)
         print(f'\n=== Stacked Bar Statistics (cutoff {cutoff}) ===')
@@ -1139,7 +1139,7 @@ class ClayDrugEnergyDecompositionPlotter:
             fname = (f'{results_dir}/{compound}_{system.replace(" ", "_")}'
                      f'_{cutoff.replace(" ", "")}_integration.csv')
             df_integration.to_csv(fname, index=False)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
 
         # ── Optional integration-region plot ──────────────────────────
         if show_plot or save_plot:
@@ -1229,7 +1229,7 @@ class ClayDrugEnergyDecompositionPlotter:
                               f'_{cutoff.replace(" ", "")}_integration_regions.png')
                 plt.savefig(fname_plot, dpi=self.dpi, bbox_inches='tight',
                             transparent=transparent_bg)
-                print(f'✓ Saved: {fname_plot}')
+                print(f'Saved: {fname_plot}')
             if show_plot:
                 plt.show()
             else:
@@ -1304,10 +1304,10 @@ class ClayDrugEnergyDecompositionPlotter:
             os.makedirs(results_dir, exist_ok=True)
             fname = f'{results_dir}/{compound}_{system.replace(" ", "_")}_summary.csv'
             df_summary.to_csv(fname, index=False)
-            print(f'\n✓ Saved: {fname}')
+            print(f'\nSaved: {fname}')
 
         print('\n' + '=' * 60)
-        print('✓ ANALYSIS COMPLETE')
+        print('ANALYSIS COMPLETE')
         print('=' * 60)
 
         return df_summary
@@ -1371,7 +1371,7 @@ class ClayDrugEnergyDecompositionPlotter:
                 axes[1].plot(dist_lj, lj_s,  color=color, linewidth=linewidth, label=system)
                 axes[2].plot(dist_t,  tot_s, color=color, linewidth=linewidth, label=system)
             except Exception as e:
-                print(f'⚠️  Skipping {system}: {e}')
+                print(f'Warning: Skipping {system}: {e}')
 
         for ax, ylabel, ptitle in zip(axes,
                 ['Q Energy (kJ/mol)', 'LJ Energy (kJ/mol)', 'Total Energy (kJ/mol)'],
@@ -1415,7 +1415,7 @@ class ClayDrugEnergyDecompositionPlotter:
                                  f'_system_comparison_{key}.png')
                     plt.savefig(fname_ind, dpi=self.dpi, bbox_inches='tight',
                                 transparent=transparent_bg)
-                    print(f'✓ Saved: {fname_ind}')
+                    print(f'Saved: {fname_ind}')
                 if show_individual_figures:
                     plt.show()
                 else:
@@ -1424,7 +1424,7 @@ class ClayDrugEnergyDecompositionPlotter:
             fname = (f'{self.output_dir}/{compound}_{cutoff.replace(" ", "")}'
                      f'_system_comparison.png')
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
         plt.show()
         return fig, axes
 
@@ -1496,7 +1496,7 @@ class ClayDrugEnergyDecompositionPlotter:
                     idx_min = np.nanargmin(total)
                     summary_rows.append((compound, np.nanmin(total), dist[idx_min]))
             except Exception as e:
-                print(f'⚠️  Skipping {compound}: {e}')
+                print(f'Warning: Skipping {compound}: {e}')
 
         for ax, ylabel, ptitle in zip(axes,
                 ['Q Energy (kJ/mol)', 'LJ Energy (kJ/mol)', 'Total Energy (kJ/mol)'],
@@ -1540,7 +1540,7 @@ class ClayDrugEnergyDecompositionPlotter:
                                  f'_compound_comparison_{key}.png')
                     plt.savefig(fname_ind, dpi=self.dpi, bbox_inches='tight',
                                 transparent=transparent_bg)
-                    print(f'✓ Saved: {fname_ind}')
+                    print(f'Saved: {fname_ind}')
                 if show_individual_figures:
                     plt.show()
                 else:
@@ -1549,7 +1549,7 @@ class ClayDrugEnergyDecompositionPlotter:
             fname = (f'{self.output_dir}/{system.replace(" ", "_")}_{cutoff.replace(" ", "")}'
                      f'_compound_comparison.png')
             plt.savefig(fname, dpi=self.dpi, bbox_inches='tight', transparent=transparent_bg)
-            print(f'✓ Saved: {fname}')
+            print(f'Saved: {fname}')
         plt.show()
 
         if print_summary and summary_rows:

@@ -1,3 +1,8 @@
+# Adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/utils/linear_algebra.py.
+# Changes by Rogers E. Swai.
+# See CREDITS.md in the repository root.
+
 # Holds functions for linear algebra operations
 
 import numpy as np

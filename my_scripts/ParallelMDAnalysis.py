@@ -1,3 +1,8 @@
+# Adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/utils/ParallelMDAnalysis.py.
+# Changes by Rogers E. Swai.
+# See CREDITS.md in the repository root.
+
 # ------------------------------------------------------------------------------------ #
 # COPIED FROM MDAnalysis v1.1.1
 # Changed AnalysisBase to ParallelAnalysisBase, which now includes a `multiprocessing`

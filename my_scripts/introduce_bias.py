@@ -1,3 +1,7 @@
+# Parts of this module are adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file examples/generate_initial_configs/generate_initial_configs.py.
+# See CREDITS.md in the repository root.
+
 # Script to slowly introduce the ion coordination bias (to prevent ions from entering hydration shell)
 
 import numpy as np

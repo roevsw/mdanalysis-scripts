@@ -1,3 +1,7 @@
+# Parts of this module are adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/equilibrium_analysis.py.
+# See CREDITS.md in the repository root.
+
 # Class to calculate RDFs, coordination numbers, and cutoffs
 
 import matplotlib.pyplot as plt

@@ -1,3 +1,8 @@
+# Adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/umbrella_analysis.py and other modules.
+# Changes by Rogers E. Swai.
+# See CREDITS.md in the repository root.
+
 # Hold functions and classes to analyze solvation shells
 
 import numpy as np

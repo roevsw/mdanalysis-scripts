@@ -35,7 +35,6 @@ MgC
 /rename.py
 
 # Excluded packages/dirs
-/solvation_shells/
 /Scripts/
 /Free_energy_extras/
 my_scripts/unused/

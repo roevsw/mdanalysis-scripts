@@ -1,3 +1,8 @@
+# Adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file examples/unbiased_MD/run_equilibrium_hydration.py.
+# Changes by Rogers E. Swai.
+# See CREDITS.md in the repository root.
+
 # Run standard MD analysis for solvation shells
 
 import MDAnalysis as mda

@@ -1,3 +1,7 @@
+# Copied unchanged from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file examples/calculate_discrete_FE/run_dehydration_FES.py.
+# See CREDITS.md in the repository root.
+
 # Script to run UmbrellaAnalysis to get a FES
 
 from solvation_shells_utils import *

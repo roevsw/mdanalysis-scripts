@@ -3,6 +3,8 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 from datetime import datetime
 import pickle
+import pandas as pd
+from typing import Tuple, Optional, List
 
 class SaltComparison:
     '''
@@ -43,6 +45,7 @@ class SaltComparison:
         '''
         self.salt_data = salt_data
         self.loaded_data = {}  # Will store: {salt_key: {conc_key: data}}
+        self.loaded_rdf_caches = {}  # Will store RDF cache data: {salt_key: {conc_key: {rdf_pair: data}}}
         # Instance-level cache: survives %autoreload 2 reloads because instance
         # __dict__ is preserved when the class is redefined by autoreload.
         if not hasattr(self, '_loaded_caches'):
@@ -160,6 +163,172 @@ class SaltComparison:
         
         print("\n" + "="*80)
         print(f"TOTAL LOADED: {sum(loaded_count.values())} concentrations across {len(loaded_count)} salts")
+        print("="*80)
+        
+        return loaded_count
+
+    def load_rdf_caches(self, filename_pattern='my_rdfs_cache.pkl'):
+        '''
+        Load RDF cache files for all salts and concentrations.
+        Stores data in self.loaded_rdf_caches for reuse without reloading.
+        
+        Parameters
+        ----------
+        filename_pattern : str
+            Filename pattern for RDF cache files.
+            Default: 'my_rdfs_cache.pkl'
+            Can use {conc} placeholder: 'rdfs_{conc}.pkl'
+        
+        Returns
+        -------
+        loaded_count : dict
+            Dictionary with count of loaded concentrations per salt
+        '''
+        # Initialize if needed (for instances created before this attribute existed)
+        if not hasattr(self, 'loaded_rdf_caches'):
+            self.loaded_rdf_caches = {}
+        
+        print("="*80)
+        print("LOADING RDF CACHE FILES")
+        print("="*80)
+        
+        loaded_count = {}
+        
+        for salt_key, salt_info in self.salt_data.items():
+            print(f"\n{salt_info['label']}:")
+            print("-"*40)
+            
+            self.loaded_rdf_caches[salt_key] = {}
+            loaded = 0
+            
+            for conc_key, conc_info in salt_info['concentrations'].items():
+                folder = Path(conc_info['folder'])
+                
+                # Generate filename from pattern
+                if '{conc}' in filename_pattern:
+                    filename = filename_pattern.replace('{conc}', conc_key)
+                else:
+                    filename = filename_pattern
+                
+                filepath = folder / filename
+                
+                if filepath.exists():
+                    try:
+                        with open(filepath, 'rb') as f:
+                            rdf_cache = pickle.load(f)
+                        
+                        # Validate it's an RDF cache (dict with RDF pair names as keys)
+                        if isinstance(rdf_cache, dict):
+                            self.loaded_rdf_caches[salt_key][conc_key] = rdf_cache
+                            loaded += 1
+                            
+                            # Show what RDFs are available
+                            rdf_pairs = [k for k in rdf_cache.keys() if rdf_cache[k] is not None]
+                            print(f"  ✓ {conc_info['label']}: {len(rdf_pairs)} RDFs ({', '.join(rdf_pairs[:3])}...)")
+                        else:
+                            print(f"  ✗ {conc_info['label']}: Invalid format (not a dict)")
+                    except Exception as e:
+                        print(f"  ✗ {conc_info['label']}: Error loading - {e}")
+                else:
+                    print(f"  ⊘ {conc_info['label']}: File not found")
+            
+            loaded_count[salt_key] = loaded
+            print(f"  Total loaded: {loaded}/{len(salt_info['concentrations'])}")
+        
+        print("\n" + "="*80)
+        print(f"TOTAL LOADED: {sum(loaded_count.values())} RDF caches across {len(loaded_count)} salts")
+        print("="*80)
+        
+        return loaded_count
+
+    def load_shell_boundaries(self, filename_pattern='ion_solvation_shells_by_type_cache.pkl'):
+        '''
+        Load shell boundary data from ion_solvation_shells_by_type cache files.
+        Merges boundary information with existing RDF cache data.
+        
+        Parameters
+        ----------
+        filename_pattern : str
+            Filename pattern for shell cache files.
+            Default: 'ion_solvation_shells_by_type_cache.pkl'
+        
+        Returns
+        -------
+        loaded_count : dict
+            Dictionary with count of loaded concentrations per salt
+        '''
+        # Initialize if needed
+        if not hasattr(self, 'loaded_rdf_caches'):
+            self.loaded_rdf_caches = {}
+        
+        print("="*80)
+        print("LOADING SHELL BOUNDARIES")
+        print("="*80)
+        
+        loaded_count = {}
+        
+        for salt_key, salt_info in self.salt_data.items():
+            print(f"\n{salt_info['label']}:")
+            print("-"*40)
+            
+            # Initialize if salt not in cache yet
+            if salt_key not in self.loaded_rdf_caches:
+                self.loaded_rdf_caches[salt_key] = {}
+            
+            loaded = 0
+            
+            for conc_key, conc_info in salt_info['concentrations'].items():
+                folder = Path(conc_info['folder'])
+                filepath = folder / filename_pattern
+                
+                if filepath.exists():
+                    try:
+                        with open(filepath, 'rb') as f:
+                            shell_cache = pickle.load(f)
+                        
+                        # Validate it's a shell cache (has 'cation_shells' or 'anion_shells')
+                        if isinstance(shell_cache, dict):
+                            ion_shells = {}
+                            
+                            # Extract all ion types and their boundaries
+                            if 'cation_shells' in shell_cache:
+                                for ion_type, ion_data in shell_cache['cation_shells'].items():
+                                    if isinstance(ion_data, dict) and 'data' in ion_data:
+                                        ion_shells[ion_type] = ion_data['data']
+                            
+                            if 'anion_shells' in shell_cache:
+                                for ion_type, ion_data in shell_cache['anion_shells'].items():
+                                    if isinstance(ion_data, dict) and 'data' in ion_data:
+                                        ion_shells[ion_type] = ion_data['data']
+                            
+                            if ion_shells:
+                                # Initialize concentration entry if needed
+                                if conc_key not in self.loaded_rdf_caches[salt_key]:
+                                    self.loaded_rdf_caches[salt_key][conc_key] = {}
+                                
+                                # Add shell boundaries to the cache
+                                if not isinstance(self.loaded_rdf_caches[salt_key][conc_key], dict):
+                                    self.loaded_rdf_caches[salt_key][conc_key] = {}
+                                
+                                self.loaded_rdf_caches[salt_key][conc_key]['_shell_boundaries'] = ion_shells
+                                
+                                loaded += 1
+                                ion_types = ', '.join(ion_shells.keys())
+                                print(f"  ✓ {conc_info['label']}: {len(ion_shells)} ions ({ion_types})")
+                            else:
+                                print(f"  ✗ {conc_info['label']}: No shell data found")
+                        else:
+                            print(f"  ✗ {conc_info['label']}: Invalid format (not a dict)")
+                    except Exception as e:
+                        print(f"  ✗ {conc_info['label']}: Error loading - {e}")
+                else:
+                    print(f"  ⊘ {conc_info['label']}: File not found")
+            
+            loaded_count[salt_key] = loaded
+            print(f"  Total loaded: {loaded}/{len(salt_info['concentrations'])}")
+        
+        print("\n" + "="*80)
+        print(f"TOTAL LOADED: {sum(loaded_count.values())} shell boundaries across {len(loaded_count)} salts")
         print("="*80)
         
         return loaded_count
@@ -799,12 +968,53 @@ class SaltComparison:
     def compare_rdfs_multi_concentration(self, ion_type, pair_type='ion_water',
                                         concentrations=None, salts=None,
                                         save_plot=True, save_log=True,
-                                        xlabel_fontsize=12, ylabel_fontsize=12,
-                                        title_fontsize=14, legend_fontsize=10,
-                                        tick_fontsize=10,
+                                        # --- layout ---
+                                        figsize=(12, 7),
+                                        dpi=300,
+                                        # --- typography (base) ---
+                                        font_size=12,
+                                        font_weight='normal',
+                                        # --- title ---
+                                        show_title=True,
+                                        title_fontsize=14,
+                                        title_fontweight='bold',
+                                        title=None,
+                                        # --- axis labels ---
+                                        xlabel='r (Å)',
+                                        ylabel='g(r)',
+                                        xlabel_fontsize=None,
+                                        ylabel_fontsize=None,
+                                        label_fontweight=None,
+                                        # --- ticks ---
+                                        tick_fontsize=None,
+                                        tick_fontweight=None,
+                                        # --- legend ---
+                                        show_legend=True,
+                                        legend_fontsize=None,
+                                        legend_fontweight=None,
+                                        legend_loc='best',
+                                        legend_ncol=1,
+                                        legend_bbox_to_anchor=None,
+                                        legend_frame_alpha=0.0,
+                                        # --- axis limits ---
+                                        xlim=None,
+                                        ylim=None,
+                                        # --- RDF lines ---
+                                        rdf_linewidth=2,
+                                        color_range=(0.35, 1.0),
+                                        linewidth_range=None,
+                                        # --- region fills ---
+                                        region_colors=None,
+                                        region_alpha=0.35,
+                                        show_region_labels=True,
+                                        region_label_fontsize=None,
+                                        region_label_fontweight='bold',
+                                        # --- grid ---
+                                        show_grid=False,
+                                        grid_alpha=0.3,
+                                        # --- boundaries ---
                                         shell_boundaries=None,
-                                        ion_pairing_boundaries=None,
-                                        alpha=0.35):
+                                        ion_pairing_boundaries=None):
         '''
         Compare RDFs across salts AND concentrations on the same plot.
         
@@ -822,24 +1032,71 @@ class SaltComparison:
             Whether to save the plot
         save_log : bool
             Whether to save analysis log
-        xlabel_fontsize : int
-            Font size for x-axis label, default=12
-        ylabel_fontsize : int
-            Font size for y-axis label, default=12
-        title_fontsize : int
-            Font size for title, default=14
-        legend_fontsize : int
-            Font size for legend, default=10
-        tick_fontsize : int
-            Font size for tick labels, default=10
+        figsize : tuple
+            Figure size (width, height), default=(12, 7)
+        dpi : int
+            Resolution for saved figure, default=300
+        font_size : float
+            Base font size used as fallback, default=12
+        font_weight : str
+            Base font weight, default='normal'
+        show_title : bool
+            Whether to show title, default=True
+        title_fontsize : float
+            Title font size, default=14
+        title_fontweight : str
+            Title font weight, default='bold'
+        title : str or None
+            Custom title string, None → auto-generated
+        xlabel : str
+            X-axis label, default='r (Å)'
+        ylabel : str
+            Y-axis label, default='g(r)'
+        xlabel_fontsize : float or None
+            X-axis label font size; None falls back to font_size
+        ylabel_fontsize : float or None
+            Y-axis label font size; None falls back to font_size
+        label_fontweight : str or None
+            Axis label font weight; None falls back to font_weight
+        tick_fontsize : float or None
+            Tick label font size; None falls back to font_size
+        tick_fontweight : str or None
+            Tick label font weight; None falls back to font_weight
+        show_legend : bool
+            Whether to show legend, default=True
+        legend_fontsize : float or None
+            Legend font size; None falls back to font_size
+        legend_fontweight : str or None
+            Legend font weight; None falls back to font_weight
+        legend_bbox_to_anchor : tuple or None
+            Legend anchor position, e.g. (1.0, 1.0)
+        legend_frame_alpha : float or None
+            Legend frame alpha
+        rdf_linewidth : float
+            Line width for RDF curves, default=2
+        region_colors : list or dict or None
+            Colors for CIP/SIP/DSIP/FI regions.
+            - list: ['lightcoral', 'lightblue', 'lightgreen', 'lightyellow']
+            - dict: {'CIP': 'lightcoral', 'SIP': 'lightblue', ...}
+            - None → ['lightcoral', 'lightblue', 'lightgreen', 'lightyellow']
+        region_alpha : float
+            Transparency for region fills, default=0.35
+        show_region_labels : bool
+            Whether to draw region labels (CIP/SIP/etc), default=True
+        region_label_fontsize : float or None
+            Font size for region labels; None falls back to font_size
+        region_label_fontweight : str
+            Font weight for region labels, default='bold'
+        show_grid : bool
+            Whether to show grid, default=False
+        grid_alpha : float
+            Grid transparency, default=0.3
         shell_boundaries : dict, optional
             For ion_water: Dictionary with shell boundaries
             Format: {'shell_1': (r_min, r_max), 'shell_2': (r_min, r_max), ...}
         ion_pairing_boundaries : dict, optional
             For ion_ion: Dictionary with ion pairing region boundaries
             Format: {'CIP': (r_min, r_max), 'SIP': (r_min, r_max), 'DSIP': (r_min, r_max)}
-        alpha : float
-            Transparency for shaded regions, default=0.35
         
         Returns
         -------
@@ -967,8 +1224,56 @@ class SaltComparison:
         
         log_lines.append("")
         
+        # ═══════════════════════════════════════════════════════════════════
+        # Font fallbacks
+        # ═══════════════════════════════════════════════════════════════════
+        _xlabel_fs = xlabel_fontsize if xlabel_fontsize is not None else font_size
+        _ylabel_fs = ylabel_fontsize if ylabel_fontsize is not None else font_size
+        _label_fw = label_fontweight if label_fontweight is not None else font_weight
+        _tick_fs = tick_fontsize if tick_fontsize is not None else font_size
+        _tick_fw = tick_fontweight if tick_fontweight is not None else font_weight
+        _legend_fs = legend_fontsize if legend_fontsize is not None else font_size
+        _legend_fw = legend_fontweight if legend_fontweight is not None else font_weight
+        _rlabel_fs = region_label_fontsize if region_label_fontsize is not None else font_size
+        
+        # Default region colors (matching replot_ion_pairing_after_modification)
+        _default_region_colors = ['lightcoral', 'lightblue', 'lightgreen', 'lightyellow']
+        
         # Plot RDFs
-        fig, ax = plt.subplots(figsize=(12, 7))
+        fig, ax = plt.subplots(figsize=figsize)
+        
+        # Ion-specific color mapping (matching EDL density comparison)
+        _DEFAULT_ION_COLORS = {
+            'Na': 'darkblue', 'NA': 'darkblue',
+            'K': 'purple',    'K+': 'purple',
+            'Mg': 'green',    'MG': 'green',
+            'Ca': 'orange',   'CA': 'orange',
+            'Cl': 'red',      'CL': 'red',
+        }
+        
+        # Determine base color from ion_type
+        base_color = _DEFAULT_ION_COLORS.get(ion_type, _DEFAULT_ION_COLORS.get(ion_type.upper(), 'dimgray'))
+        
+        # Color gradient function (EXACT copy from compare_edl_density_profiles)
+        import matplotlib.colors as mc
+        
+        def _gradient_from_base(base_color, n):
+            """White → base_color in n steps (light=low conc, dark=high conc)."""
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs  = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+        
+        def _linewidths(n):
+            """Return n linewidths: thin→thick = low→high concentration.
+            None in either bound falls back to rdf_linewidth."""
+            if linewidth_range is None:
+                return [rdf_linewidth] * max(n, 1)
+            lw_lo, lw_hi = linewidth_range
+            if lw_lo is None: lw_lo = rdf_linewidth
+            if lw_hi is None: lw_hi = rdf_linewidth
+            return list(np.linspace(lw_lo, lw_hi, max(n, 1)))
         
         # FIRST: Plot all RDF lines and determine x-axis range
         log_lines.append("RDF STATISTICS")
@@ -976,7 +1281,6 @@ class SaltComparison:
         log_lines.append(f"{'Salt':<15} {'Conc':<10} {'First Peak (Å)':<20} {'g(r) max':<15}")
         log_lines.append("-"*80)
         
-        line_styles = ['-', '--', '-.', ':']
         max_r = 0
         
         for salt_key in sorted(comparison_data.keys()):
@@ -984,10 +1288,17 @@ class SaltComparison:
                 continue
             
             salt_label = self.salt_data[salt_key]['label']
-            salt_color = self.salt_data[salt_key].get('color', None)
             
-            for i, conc_key in enumerate(sorted(comparison_data[salt_key].keys(),
-                                            key=lambda x: float(x.replace('M', '')))):
+            # Get concentrations sorted from low to high
+            sorted_concs = sorted(comparison_data[salt_key].keys(),
+                                key=lambda x: float(x.replace('M', '')))
+            n_concs = len(sorted_concs)
+            
+            # Generate color gradient: light → dark = low → high concentration
+            colors = _gradient_from_base(base_color, n_concs)
+            linewidths = _linewidths(n_concs)
+            
+            for i, conc_key in enumerate(sorted_concs):
                 rdf_info = comparison_data[salt_key][conc_key]
                 
                 r = rdf_info['r']
@@ -997,10 +1308,12 @@ class SaltComparison:
                 max_r = max(max_r, r[-1])
                 
                 label = f"{salt_label} {conc_key}"
-                linestyle = line_styles[i % len(line_styles)]
+                color = colors[i]
+                lw = linewidths[i]
                 
-                ax.plot(r, g_r, label=label, linewidth=2, 
-                    color=salt_color, linestyle=linestyle, zorder=10)
+                # All lines solid, use color gradient for concentration
+                ax.plot(r, g_r, label=label, linewidth=lw, 
+                    color=color, linestyle='-', zorder=10)
                 
                 first_peak_idx = np.argmax(g_r)
                 first_peak_r = r[first_peak_idx]
@@ -1081,15 +1394,17 @@ class SaltComparison:
                     r_min, r_max = bounds
                 
                 color = shell_colors[i]
-                ax.axvspan(r_min, r_max, alpha=alpha, color=color, zorder=0)
+                ax.axvspan(r_min, r_max, alpha=region_alpha, color=color, zorder=0)
                 
-                mid_point = (r_min + r_max) / 2
                 label_text = shell_name.replace('_', ' ').title()
-                
-                # ALL LABELS AT THE SAME Y LEVEL
-                ax.text(mid_point, label_y_position, label_text,
-                    ha='center', va='center', fontsize=10, fontweight='bold', 
-                    color='black', zorder=15)
+                _xlo_s = xlim[0] if xlim is not None else 0
+                _xhi_s = xlim[1] if xlim is not None else max_r
+                _vlo_s, _vhi_s = max(r_min, _xlo_s), min(r_max, _xhi_s)
+                if _vlo_s < _vhi_s:
+                    mid_point = (_vlo_s + _vhi_s) / 2
+                    ax.text(mid_point, label_y_position, label_text,
+                        ha='center', va='center', fontsize=_rlabel_fs, fontweight=region_label_fontweight,
+                        color='black', zorder=15)
                 
                 log_lines.append(f"  {shell_name}: {r_min:.2f} - {r_max:.2f} Å (color: {color})")
             
@@ -1099,27 +1414,41 @@ class SaltComparison:
                 bulk_start = last_bounds['r_max'] if isinstance(last_bounds, dict) else last_bounds[1]
                 
                 if bulk_start < max_r:
-                    ax.axvspan(bulk_start, max_r, alpha=alpha, color=bulk_color, zorder=0)
+                    ax.axvspan(bulk_start, max_r, alpha=region_alpha, color=bulk_color, zorder=0)
                     
-                    bulk_mid = (bulk_start + max_r) / 2
-                    
-                    # BULK LABEL AT SAME Y LEVEL
-                    ax.text(bulk_mid, label_y_position, 'Bulk',
-                        ha='center', va='center', fontsize=10, fontweight='bold', 
-                        color='black', zorder=15)
+                    if show_region_labels:
+                        _xhi_b = xlim[1] if xlim is not None else max_r
+                        _vlo_b = max(bulk_start, xlim[0] if xlim is not None else 0)
+                        _vhi_b = min(max_r, _xhi_b)
+                        if _vlo_b < _vhi_b:
+                            bulk_mid = (_vlo_b + _vhi_b) / 2
+                            ax.text(bulk_mid, label_y_position, 'Bulk',
+                                ha='center', va='center', fontsize=_rlabel_fs, fontweight=region_label_fontweight,
+                                color='black', zorder=15)
                     
                     log_lines.append(f"  Bulk: {bulk_start:.2f} - {max_r:.2f} Å (color: {bulk_color})")
             
             log_lines.append("")
         
         elif pair_type == 'ion_ion' and ion_pairing_boundaries is not None:
-            # DARKER colors with better contrast
-            region_colors = {
-                'CIP': '#FFB3B3',   # Darker coral red
-                'SIP': '#B3D9FF',   # Darker sky blue
-                'DSIP': '#B3FFB3',  # Darker mint green
-                'FI': '#E6E6E6'     # Darker light gray
-            }
+            # Region colors: use parameter or default to lightcoral, lightblue, lightgreen, lightyellow
+            if region_colors is None:
+                _region_map = {
+                    'CIP': _default_region_colors[0],   # lightcoral
+                    'SIP': _default_region_colors[1],   # lightblue
+                    'DSIP': _default_region_colors[2],  # lightgreen
+                    'FI': _default_region_colors[3]     # lightyellow
+                }
+            elif isinstance(region_colors, dict):
+                _region_map = region_colors
+            else:
+                # List format
+                _region_map = {
+                    'CIP': region_colors[0] if len(region_colors) > 0 else _default_region_colors[0],
+                    'SIP': region_colors[1] if len(region_colors) > 1 else _default_region_colors[1],
+                    'DSIP': region_colors[2] if len(region_colors) > 2 else _default_region_colors[2],
+                    'FI': region_colors[3] if len(region_colors) > 3 else _default_region_colors[3]
+                }
             
             log_lines.append("ION PAIRING REGION BOUNDARIES")
             log_lines.append("-"*80)
@@ -1141,15 +1470,18 @@ class SaltComparison:
             
             # Plot defined regions - ALL LABELS AT SAME Y LEVEL
             for region_name, r_min, r_max in defined_regions:
-                color = region_colors.get(region_name, '#F0F0F0')
-                ax.axvspan(r_min, r_max, alpha=alpha, color=color, zorder=0)
+                color = _region_map.get(region_name, _default_region_colors[0])
+                ax.axvspan(r_min, r_max, alpha=region_alpha, color=color, zorder=0)
                 
-                r_mid = (r_min + r_max) / 2
-                
-                # ALL LABELS AT THE SAME Y LEVEL
-                ax.text(r_mid, label_y_position, region_name,
-                    ha='center', va='center', fontsize=10, fontweight='bold',
-                    color='black', zorder=15)
+                if show_region_labels:
+                    _xlo_r = xlim[0] if xlim is not None else 0
+                    _xhi_r = xlim[1] if xlim is not None else max_r
+                    _vlo_r, _vhi_r = max(r_min, _xlo_r), min(r_max, _xhi_r)
+                    if _vlo_r < _vhi_r:
+                        r_mid = (_vlo_r + _vhi_r) / 2
+                        ax.text(r_mid, label_y_position, region_name,
+                            ha='center', va='center', fontsize=_rlabel_fs, fontweight=region_label_fontweight,
+                            color='black', zorder=15)
                 
                 log_lines.append(f"{region_name}: {r_min:.2f} - {r_max:.2f} Å")
             
@@ -1158,36 +1490,70 @@ class SaltComparison:
                 fi_start = defined_regions[-1][2]  # r_max of last region
                 
                 if fi_start < max_r:
-                    color = region_colors['FI']
-                    ax.axvspan(fi_start, max_r, alpha=alpha, color=color, zorder=0)
+                    color = _region_map['FI']
+                    ax.axvspan(fi_start, max_r, alpha=region_alpha, color=color, zorder=0)
                     
-                    fi_mid = (fi_start + max_r) / 2
-                    
-                    # FI LABEL AT SAME Y LEVEL
-                    ax.text(fi_mid, label_y_position, 'FI',
-                        ha='center', va='center', fontsize=10, fontweight='bold',
-                        color='black', zorder=15)
+                    if show_region_labels:
+                        _xhi_fi = xlim[1] if xlim is not None else max_r
+                        _vlo_fi = max(fi_start, xlim[0] if xlim is not None else 0)
+                        _vhi_fi = min(max_r, _xhi_fi)
+                        if _vlo_fi < _vhi_fi:
+                            fi_mid = (_vlo_fi + _vhi_fi) / 2
+                            ax.text(fi_mid, label_y_position, 'FI',
+                                ha='center', va='center', fontsize=_rlabel_fs, fontweight=region_label_fontweight,
+                                color='black', zorder=15)
                     
                     log_lines.append(f"FI: {fi_start:.2f} - {max_r:.2f} Å")
             
             log_lines.append("")
         
         # Customize plot
-        ax.set_xlabel('r (Å)', fontsize=xlabel_fontsize)
-        ax.set_ylabel('g(r)', fontsize=ylabel_fontsize)
+        ax.set_xlabel(xlabel, fontsize=_xlabel_fs, fontweight=_label_fw)
+        ax.set_ylabel(ylabel, fontsize=_ylabel_fs, fontweight=_label_fw)
         
-        if salts is not None:
-            salts_str = ', '.join([self.salt_data[s]['label'] for s in salts_to_compare])
-            ax.set_title(f'RDF Comparison: {ion_type} ({pair_type}) - Multiple Concentrations\n{salts_str}',
-                        fontsize=title_fontsize, fontweight='bold')
-        else:
-            ax.set_title(f'RDF Comparison: {ion_type} ({pair_type}) - Multiple Concentrations',
-                        fontsize=title_fontsize, fontweight='bold')
+        # Title
+        if show_title:
+            if title is None:
+                if salts is not None:
+                    salts_str = ', '.join([self.salt_data[s]['label'] for s in salts_to_compare])
+                    title = f'RDF Comparison: {ion_type} ({pair_type}) - Multiple Concentrations\n{salts_str}'
+                else:
+                    title = f'RDF Comparison: {ion_type} ({pair_type}) - Multiple Concentrations'
+            ax.set_title(title, fontsize=title_fontsize, fontweight=title_fontweight)
         
-        ax.legend(fontsize=legend_fontsize, frameon=False, loc='best')
-        ax.tick_params(axis='both', labelsize=tick_fontsize)
-        # REMOVED GRID
+        # Legend
+        if show_legend:
+            legend_kw = {
+                'fontsize':   _legend_fs,
+                'frameon':    legend_frame_alpha != 0.0,
+                'framealpha': legend_frame_alpha if legend_frame_alpha is not None else 0.0,
+                'loc':        legend_loc,
+                'ncol':       legend_ncol,
+            }
+            if legend_bbox_to_anchor is not None:
+                legend_kw['bbox_to_anchor'] = legend_bbox_to_anchor
+            leg = ax.legend(**legend_kw)
+            if _legend_fw != font_weight:
+                for text in leg.get_texts():
+                    text.set_fontweight(_legend_fw)
+        
+        # Tick labels
+        ax.tick_params(axis='both', labelsize=_tick_fs)
+        for label in ax.get_xticklabels() + ax.get_yticklabels():
+            label.set_fontweight(_tick_fw)
+        
+        # Grid
+        if show_grid:
+            ax.grid(True, alpha=grid_alpha)
+        
+        # Reference line at g(r)=1
         ax.axhline(y=1, color='black', linestyle='--', linewidth=1, alpha=0.5, zorder=5)
+        
+        # Axis limits
+        if xlim is not None:
+            ax.set_xlim(xlim)
+        if ylim is not None:
+            ax.set_ylim([v if v is not None else ax.get_ylim()[i] for i, v in enumerate(ylim)])
         
         plt.tight_layout()
         
@@ -1195,7 +1561,7 @@ class SaltComparison:
             conc_str = '_'.join(concentrations)
             salt_str = '_'.join(salts_to_compare) if salts else 'all'
             filename = f'salt_comparison_rdf_{ion_type}_{pair_type}_multi_{conc_str}_{salt_str}.png'
-            plt.savefig(filename, dpi=300, bbox_inches='tight')
+            plt.savefig(filename, dpi=dpi, bbox_inches='tight')
             log_lines.append("")
             log_lines.append(f"PLOT SAVED: {filename}")
             print(f"Plot saved: {filename}")
@@ -1211,6 +1577,1162 @@ class SaltComparison:
         plt.show()
         
         return comparison_data
+
+
+    def compare_rdfs_3d_multi_concentration(
+        self,
+        configs,
+        # ── pre-loaded data (pass to skip re-loading) ─────────────────────
+        rdf_data=None,          # {(salt, conc_key): {'r': ..., 'g_r': ...}}
+        # ── 3D layout ─────────────────────────────────────────────────────
+        figsize=(12, 7),
+        elevation=20,
+        azimuth=225,
+        box_aspect=None,
+        salt_x_spacing=5.0,
+        salt_order=None,        # list of salt names to control display order
+        invert_r_axis=False,    # True: r=0 at the back
+        # ── axis limits ───────────────────────────────────────────────────
+        xlim=None,              # (r_min, r_max) Å — Y axis
+        zlim=None,              # (z_min, z_max) — g(r) Z axis
+        ztick_spacing=None,
+        independent_z_scales=False,  # Normalize each salt to its own max
+        z_scale_target=None,         # Target max value after normalization (None = no scaling)
+        # ── RDF line styling ──────────────────────────────────────────────
+        rdf_linewidth=2.0,
+        linewidth_range=None,   # (lw_lo, lw_hi); None in either end → rdf_linewidth
+        color_range=(0.35, 1.0),
+        ion_colors=None,        # {ion: base_color}
+        line_alpha=0.9,
+        # ── region shading ────────────────────────────────────────────────
+        region_colors=None,     # list or dict; None → lightcoral/lightblue/lightgreen/lightyellow
+        region_alpha=0.18,
+        show_region_labels=True,
+        region_label_fontsize=11,
+        region_label_fontweight='bold',
+        # ── g(r)=1 reference plane ────────────────────────────────────────
+        show_g1_plane=True,
+        g1_plane_color='lightgray',
+        g1_plane_alpha=0.18,
+        # ── vertical backdrop plane at r=0 ────────────────────────────────────
+        shade_z_plane=False,
+        shade_z_plane_color='gray',
+        shade_z_plane_alpha=0.25,
+        shade_z_plane_r=None,     # r position of the plane; None = xlim[0]
+        # ── axis labels ───────────────────────────────────────────────────
+        xlabel='r (Å)',
+        ylabel=None,          # None = auto-label; pass a string to override
+        salt_axis_label='',
+        xlabel_pad=12,
+        zlabel_x=0.03,
+        salt_label_pad=12,
+        # ── fonts ─────────────────────────────────────────────────────────
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        # ── legend ────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_loc='upper right',
+        legend_bbox=(0.95, 0.65),
+        legend_fontsize=None,
+        legend_fontweight='normal',
+        legend_ncol=1,
+        conc_pair_map=None,     # [(lbl_a, lbl_b), ...] for paired legend
+        legend_pair_header='M²⁺  M⁺',  # sub-header shown above pairs
+        # ── grid / panes ──────────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ──────────────────────────────────────────────────────────
+        save_fig=False,
+        filename='rdf_3d_multi_concentration.png',
+        dpi=300,
+        show_figures=True,
+    ):
+        """3-D RDF comparison: X = salt panel, Y = r (Å), Z = g(r).
+
+        Each entry in *configs* defines one salt panel.  Within each panel
+        multiple concentrations are stacked as lines with a colour gradient
+        (light → dark = low → high) and an optional linewidth gradient.
+
+        Parameters
+        ----------
+        configs : list of dict
+            One dict per salt panel.  Keys:
+
+            * ``salt``  – salt key in ``self.salt_data`` (e.g. ``'NaCl'``)
+            * ``ion_type``  – ion symbol (e.g. ``'Na'``)
+            * ``pair_type``  – ``'ion_ion'``, ``'ion_water'``, ``'water_water'``
+            * ``concentrations``  – list of concentration keys, e.g. ``['0.11M', '0.41M']``
+            * ``ion_pairing_boundaries``  – dict ``{'CIP': (r_lo, r_hi), ...}``  *(optional)*
+            * ``shell_boundaries``  – dict ``{'shell_1': (r_lo, r_hi), ...}``  *(optional)*
+            * ``label``  – override tick label  *(optional)*
+
+        rdf_data : dict, optional
+            ``{(salt, conc_key): {'r': ..., 'g_r': ...}}`` — pass the return
+            value from a previous call to skip data re-loading.
+        salt_order : list of str, optional
+            List of salt names (e.g. ``['MgCl2', 'CaCl2', 'NaCl', 'KCl']``)
+            to control the display order along the X-axis. If ``None``, uses
+            the order from ``configs``.
+        independent_z_scales : bool, optional
+            If ``True``, normalize each salt to its own maximum g(r) value,
+            then scale to ``z_scale_target``. This prevents one salt with
+            very high peaks from dominating the visualization. Default: ``False``.
+        z_scale_target : float or None, optional
+            Target maximum value after normalization when ``independent_z_scales=True``.
+            If ``None`` (default), no scaling is applied. Set to a float value (e.g., 1.0, 10.0)
+            to normalize the data to that target maximum.
+
+        Returns
+        -------
+        rdf_data : dict
+        fig : matplotlib Figure
+        """
+        import re as _re
+        import numpy as np
+        import matplotlib.pyplot as plt
+        import matplotlib.lines as mlines
+        import matplotlib.colors as mc
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        # ── default ion colours ───────────────────────────────────────────
+        _ION_COLORS = {
+            'Na': 'darkblue',  'NA': 'darkblue',
+            'K':  'purple',
+            'Mg': 'green',     'MG': 'green',
+            'Ca': 'orange',    'CA': 'orange',
+            'Cl': 'red',       'CL': 'red',
+        }
+        if ion_colors is not None:
+            _ION_COLORS.update(ion_colors)
+
+        _DEFAULT_REGION_COLORS = ['lightcoral', 'lightblue', 'lightgreen', 'lightyellow']
+
+        # ── colour / linewidth helpers ────────────────────────────────────
+        def _gradient_from_base(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs  = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _linewidths(n):
+            if linewidth_range is None:
+                return [rdf_linewidth] * max(n, 1)
+            lw_lo, lw_hi = linewidth_range
+            if lw_lo is None: lw_lo = rdf_linewidth
+            if lw_hi is None: lw_hi = rdf_linewidth
+            return list(np.linspace(lw_lo, lw_hi, max(n, 1)))
+
+        # ── reorder configs by salt_order if provided ─────────────────────
+        if salt_order is not None:
+            # Build a mapping from salt name to config
+            salt_to_cfg = {cfg['salt']: cfg for cfg in configs}
+            # Rebuild configs in salt_order, keeping any not in salt_order at the end
+            ordered_configs = []
+            for salt_name in salt_order:
+                if salt_name in salt_to_cfg:
+                    ordered_configs.append(salt_to_cfg[salt_name])
+                    del salt_to_cfg[salt_name]  # remove to avoid duplication
+            # Add any remaining configs not specified in salt_order
+            ordered_configs.extend(salt_to_cfg.values())
+            configs = ordered_configs
+
+        # ── load RDF data if not pre-provided ─────────────────────────────
+        if rdf_data is None:
+            rdf_data = {}
+
+        for cfg in configs:
+            salt       = cfg['salt']
+            ion_type   = cfg['ion_type']
+            pair_type  = cfg.get('pair_type', 'ion_ion')
+            conc_list  = cfg.get('concentrations', [])
+
+            if salt not in self.loaded_data:
+                print(f'[compare_rdfs_3d_multi_concentration] "{salt}" not in loaded_data — skipping')
+                continue
+
+            for conc_key in conc_list:
+                key = (salt, conc_key)
+                if key in rdf_data:
+                    continue  # already loaded
+                if conc_key not in self.loaded_data[salt]:
+                    print(f'[compare_rdfs_3d_multi_concentration] {salt} {conc_key}: not found — skipping')
+                    continue
+
+                conc_data = self.loaded_data[salt][conc_key]
+                rdf_entry = None
+
+                if 'rdfs' in conc_data:
+                    rdfs_dict = conc_data['rdfs']
+                    if pair_type == 'ion_water':
+                        possible_keys = [f'{ion_type}-w', f'{ion_type}+-w',
+                                         f'{ion_type}--w', f'{ion_type.upper()}-w']
+                    elif pair_type == 'ion_ion':
+                        possible_keys = [f'{ion_type}-Cl', f'{ion_type}-{ion_type}',
+                                         f'Cl-{ion_type}', f'{ion_type}+-Cl-',
+                                         f'{ion_type.upper()}-CL']
+                    else:
+                        possible_keys = ['w-w', 'water-water', 'O-O']
+
+                    for k in possible_keys:
+                        if k not in rdfs_dict:
+                            continue
+                        raw = rdfs_dict[k]
+                        if isinstance(raw, dict):
+                            if 'bins' in raw and 'rdf' in raw:
+                                rdf_entry = {'r': np.asarray(raw['bins']),
+                                             'g_r': np.asarray(raw['rdf'])}
+                            elif 'r' in raw and 'g_r' in raw:
+                                rdf_entry = {'r': np.asarray(raw['r']),
+                                             'g_r': np.asarray(raw['g_r'])}
+                        elif isinstance(raw, np.ndarray):
+                            bin_sz = conc_data.get('system_info', {}).get('rdf_bin_size', 0.1)
+                            r = np.arange(len(raw)) * bin_sz + bin_sz / 2
+                            rdf_entry = {'r': r, 'g_r': raw}
+                        if rdf_entry is not None:
+                            break
+
+                if rdf_entry is not None:
+                    rdf_data[key] = rdf_entry
+                else:
+                    print(f'[compare_rdfs_3d_multi_concentration] {salt} {conc_key}: no RDF found')
+
+        if not rdf_data:
+            print('[compare_rdfs_3d_multi_concentration] No data — returning.')
+            return rdf_data, None
+
+        # ── Independent z-scale normalization (per salt panel) ────────────
+        salt_scale_factors = {}  # {salt: max_g_r_for_salt}
+        if independent_z_scales:
+            # Find max g(r) for each salt across all its concentrations
+            for cfg in configs:
+                salt = cfg['salt']
+                conc_list = cfg.get('concentrations', [])
+                max_gr = 0.0
+                for conc_key in conc_list:
+                    key = (salt, conc_key)
+                    if key in rdf_data:
+                        g_r = np.asarray(rdf_data[key]['g_r'])
+                        if len(g_r) > 0:
+                            max_gr = max(max_gr, np.max(g_r))
+                if max_gr > 0:
+                    salt_scale_factors[salt] = max_gr
+                else:
+                    salt_scale_factors[salt] = 1.0  # avoid division by zero
+            
+            # Normalize all RDFs: divide by salt's max, multiply by target
+            for cfg in configs:
+                salt = cfg['salt']
+                conc_list = cfg.get('concentrations', [])
+                scale_factor = salt_scale_factors.get(salt, 1.0)
+                for conc_key in conc_list:
+                    key = (salt, conc_key)
+                    if key in rdf_data:
+                        rdf_data[key]['g_r'] = (np.asarray(rdf_data[key]['g_r']) / scale_factor) * z_scale_target
+            
+            # Update ylabel to indicate normalized scale
+            if ylabel is None:
+                ylabel = f'g(r), norm max={z_scale_target}'
+        else:
+            if ylabel is None:
+                ylabel = 'g(r)'
+
+        # ── figure ────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize, facecolor='white')
+        ax  = fig.add_subplot(111, projection='3d', facecolor='white')
+
+        x_positions = [i * salt_x_spacing for i in range(len(configs))]
+        half_w      = salt_x_spacing * 0.45   # panel half-width for region shading
+
+        _all_r_vals  = []
+        _all_gr_vals = []
+        _conc_seen   = []
+
+        def _parse_conc(c):
+            m = _re.search(r'([\d.]+)', c)
+            return float(m.group(1)) if m else 0.0
+
+        for cfg_idx, cfg in enumerate(configs):
+            salt       = cfg['salt']
+            ion_type   = cfg['ion_type']
+            pair_type  = cfg.get('pair_type', 'ion_ion')
+            conc_list  = cfg.get('concentrations', [])
+            ipb        = cfg.get('ion_pairing_boundaries', None)
+            shb        = cfg.get('shell_boundaries', None)
+            x_pos      = x_positions[cfg_idx]
+
+            # Sort concentrations low → high
+            sorted_concs = sorted(conc_list, key=_parse_conc)
+            n_concs      = len(sorted_concs)
+
+            base_col  = _ION_COLORS.get(ion_type, _ION_COLORS.get(ion_type.upper(), 'dimgray'))
+            shades    = _gradient_from_base(base_col, n_concs)
+            lws       = _linewidths(n_concs)
+
+            # ── plot RDF curves ───────────────────────────────────────────
+            for ci, conc_key in enumerate(sorted_concs):
+                key = (salt, conc_key)
+                if key not in rdf_data:
+                    continue
+                r   = np.asarray(rdf_data[key]['r'])
+                g_r = np.asarray(rdf_data[key]['g_r'])
+
+                if xlim is not None:
+                    mask = (r >= xlim[0]) & (r <= xlim[1])
+                    r = r[mask]; g_r = g_r[mask]
+                if len(r) == 0:
+                    continue
+
+                _all_r_vals.extend(r.tolist())
+                _all_gr_vals.extend(g_r.tolist())
+
+                x_line = np.full_like(r, x_pos)
+                ax.plot(x_line, r, g_r,
+                        color=shades[ci], linewidth=lws[ci],
+                        linestyle='-', alpha=line_alpha, zorder=10)
+
+                if conc_key not in _conc_seen:
+                    _conc_seen.append(conc_key)
+
+            # ── region shading (floor slabs) ──────────────────────────────
+            _r_lo_plot = xlim[0] if xlim is not None else (min(_all_r_vals) if _all_r_vals else 0)
+            _r_hi_plot = xlim[1] if xlim is not None else (max(_all_r_vals) if _all_r_vals else 20)
+            _z_lo      = zlim[0] if (zlim is not None and zlim[0] is not None) else 0
+            _z_hi      = zlim[1] if (zlim is not None and zlim[1] is not None) else (max(_all_gr_vals) if _all_gr_vals else 5)
+
+            _x_lo_panel = x_pos - half_w
+            _x_hi_panel = x_pos + half_w
+
+            def _region_color(name, idx):
+                if isinstance(region_colors, dict):
+                    return region_colors.get(name, _DEFAULT_REGION_COLORS[idx % 4])
+                elif isinstance(region_colors, list):
+                    return region_colors[idx % len(region_colors)]
+                return _DEFAULT_REGION_COLORS[idx % 4]
+
+            boundaries = ipb if ipb is not None else (shb if shb is not None else {})
+
+            if boundaries:
+                # Build ordered list, replace inf with plot r_max
+                _region_list = []
+                for _rname, _rbounds in boundaries.items():
+                    if isinstance(_rbounds, dict):
+                        _rlo, _rhi = _rbounds.get('r_min', 0), _rbounds.get('r_max', _r_hi_plot)
+                    else:
+                        _rlo, _rhi = _rbounds
+                    _rhi = _r_hi_plot if (not np.isfinite(_rhi) or _rhi > _r_hi_plot) else _rhi
+                    _region_list.append((_rname, _rlo, _rhi))
+                _region_list.sort(key=lambda x: x[1])
+
+                for _ri, (_rname, _rlo, _rhi) in enumerate(_region_list):
+                    # Clamp to visible r range
+                    _vlo = max(_rlo, _r_lo_plot)
+                    _vhi = min(_rhi, _r_hi_plot)
+                    if _vlo >= _vhi:
+                        continue
+                    _col = _region_color(_rname, _ri)
+                    # Draw floor slab
+                    _xs = np.array([[_x_lo_panel, _x_hi_panel],
+                                    [_x_lo_panel, _x_hi_panel]])
+                    _ys = np.array([[_vlo, _vlo], [_vhi, _vhi]])
+                    _zs = np.array([[_z_lo, _z_lo], [_z_lo, _z_lo]])
+                    if region_alpha > 0:
+                        ax.plot_surface(_xs, _ys, _zs, color=_col, alpha=region_alpha,
+                                        linewidth=0, shade=False)
+
+                    if show_region_labels:
+                        _mid_r = (_vlo + _vhi) / 2
+                        ax.text(x_pos, _mid_r, _z_lo,
+                                _rname,
+                                ha='center', va='bottom',
+                                fontsize=region_label_fontsize,
+                                fontweight=region_label_fontweight,
+                                color='black', zorder=15)
+
+        # ── g(r) = 1 reference plane ──────────────────────────────────────
+        if show_g1_plane and _all_r_vals:
+            _x_lo_all = -0.5 * salt_x_spacing
+            _x_hi_all = (len(configs) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _y_lo = xlim[0] if xlim is not None else min(_all_r_vals)
+            _y_hi = xlim[1] if xlim is not None else max(_all_r_vals)
+            _gxs = np.array([[_x_lo_all, _x_hi_all], [_x_lo_all, _x_hi_all]])
+            _gys = np.array([[_y_lo, _y_lo], [_y_hi, _y_hi]])
+            _gzs = np.ones((2, 2))
+            ax.plot_surface(_gxs, _gys, _gzs,
+                            color=g1_plane_color, alpha=g1_plane_alpha,
+                            linewidth=0, shade=False)
+
+        # ── vertical backdrop plane at r=0 ────────────────────────────────────
+        if shade_z_plane and _all_gr_vals:
+            _x_lo_all = -0.5 * salt_x_spacing
+            _x_hi_all = (len(configs) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _r_origin = (shade_z_plane_r if shade_z_plane_r is not None
+                         else (xlim[0] if xlim is not None else 0.0))
+            _z_lo_sp = zlim[0] if (zlim is not None and zlim[0] is not None) else 0.0
+            _z_hi_sp = zlim[1] if (zlim is not None and zlim[1] is not None) else max(_all_gr_vals)
+            _spxs = np.array([[_x_lo_all, _x_hi_all], [_x_lo_all, _x_hi_all]])
+            _spys = np.array([[_r_origin, _r_origin], [_r_origin, _r_origin]])
+            _spzs = np.array([[_z_lo_sp, _z_lo_sp], [_z_hi_sp, _z_hi_sp]])
+            ax.plot_surface(_spxs, _spys, _spzs,
+                            color=shade_z_plane_color, alpha=shade_z_plane_alpha,
+                            linewidth=0, shade=False)
+
+        # ── X-axis ticks (salt / ion labels) ─────────────────────────────
+        def _fmt_label(cfg):
+            if 'label' in cfg:
+                return cfg['label']
+            salt = cfg['salt']
+            ion  = cfg['ion_type']
+            return _re.sub(r'(\d+)', r'$_{\1}$', salt)
+
+        ax.set_xticks(x_positions)
+        ax.set_xticklabels(
+            [_fmt_label(c) for c in configs],
+            fontsize=tick_fontsize, fontweight=tick_fontweight,
+        )
+
+        # ── Y-axis (r in Å) ───────────────────────────────────────────────
+        if xlim is not None:
+            ax.set_ylim(xlim[1], xlim[0]) if invert_r_axis else ax.set_ylim(*xlim)
+        elif _all_r_vals:
+            _y_max = max(_all_r_vals)
+            ax.set_ylim(_y_max, 0.0) if invert_r_axis else ax.set_ylim(0.0, _y_max)
+
+        # ── Z-axis (g(r)) ─────────────────────────────────────────────────
+        if zlim is not None:
+            _zlo = zlim[0] if zlim[0] is not None else (min(_all_gr_vals) if _all_gr_vals else 0)
+            _zhi = zlim[1] if zlim[1] is not None else (max(_all_gr_vals) if _all_gr_vals else 5)
+            ax.set_zlim(_zlo, _zhi)
+
+        if ztick_spacing is not None and ztick_spacing > 0:
+            _z_lo2, _z_hi2 = ax.get_zlim()
+            # Ensure we have at least a few ticks, adjust spacing if needed
+            _z_range = _z_hi2 - _z_lo2
+            if _z_range / ztick_spacing < 2:  # Too few ticks
+                # Auto-adjust to get ~5 ticks
+                ztick_spacing = _z_range / 5.0
+            _tick_start = np.ceil(_z_lo2 / ztick_spacing) * ztick_spacing
+            if _tick_start > _z_hi2:
+                _tick_start = _z_lo2
+            ax.set_zticks(np.arange(
+                _tick_start,
+                _z_hi2 + ztick_spacing * 0.001,
+                ztick_spacing,
+            ))
+
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+        ax.set_ylabel(xlabel, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.set_xlabel(salt_axis_label, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=salt_label_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')  # placed via fig.text
+
+        # ── grid / pane style ─────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)
+
+        # Orthographic projection MUST be set AFTER view_init and set_box_aspect —
+        # in some matplotlib versions those calls reset the projection matrix.
+        # With independent_z_scales the box is near-cubic, amplifying perspective
+        # foreshortening so panels at different x-positions appear to have different
+        # r-axis lengths. Ortho + large dist together eliminate this.
+        if independent_z_scales:
+            try:
+                ax.set_proj_type('ortho')
+            except Exception:
+                pass
+            try:
+                ax.dist = 15  # default is 10; larger = less perspective fallback
+            except Exception:
+                pass
+
+        fig.patch.set_facecolor('white')
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        fig.text(zlabel_x, 0.5, ylabel,
+                 fontsize=label_fontsize, fontweight=label_fontweight,
+                 va='center', ha='left', rotation=90)
+
+        # ── legend ────────────────────────────────────────────────────────
+        if show_legend and _conc_seen:
+            _leg_fs   = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            _mono     = {'family': 'monospace', 'size': _leg_fs}
+            _sorted_concs = sorted(set(_conc_seen), key=_parse_conc)
+            n_concs_leg   = len(_sorted_concs)
+            legend_elements = []
+
+            def _strip(s):
+                return s.replace(' M', '').strip()
+
+            if conc_pair_map is not None:
+                # Filter to only pairs where at least one concentration was plotted
+                def _norm_c(s):
+                    try:
+                        return round(float(s.replace('M', '').replace('m', '').strip()), 4)
+                    except Exception:
+                        return None
+                _seen_floats = {_norm_c(c) for c in _conc_seen}
+                _filtered_pairs = [(la, lb) for la, lb in conc_pair_map
+                                   if _norm_c(la) in _seen_floats and _norm_c(lb) in _seen_floats]
+                if not _filtered_pairs:
+                    _filtered_pairs = list(conc_pair_map)  # fallback: show all
+                _shades_leg = [plt.get_cmap('Greys')(
+                    color_range[0] + (color_range[1] - color_range[0]) * i
+                    / max(len(_filtered_pairs) - 1, 1))
+                    for i in range(len(_filtered_pairs))]
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label='Conc. (M)'))
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label=legend_pair_header))
+                for ci2, (la, lb) in enumerate(_filtered_pairs):
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_shades_leg[ci2],
+                                      linestyle='-', linewidth=2,
+                                      label=f'{_strip(la)}   {_strip(lb)}'))
+                leg = ax.legend(handles=legend_elements,
+                                loc=legend_loc, bbox_to_anchor=legend_bbox,
+                                fontsize=_leg_fs, framealpha=0.0, prop=_mono,
+                                ncol=legend_ncol)
+                leg.get_texts()[0].set_fontweight('bold')
+                leg.get_texts()[1].set_fontweight('bold')
+            else:
+                _shades_leg = [plt.get_cmap('Greys')(
+                    color_range[0] + (color_range[1] - color_range[0]) * i
+                    / max(n_concs_leg - 1, 1))
+                    for i in range(n_concs_leg)]
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label='Conc. (M)'))
+                for ci2, lbl in enumerate(_sorted_concs):
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_shades_leg[ci2],
+                                      linestyle='-', linewidth=2, label=lbl))
+                leg = ax.legend(handles=legend_elements,
+                                loc=legend_loc, bbox_to_anchor=legend_bbox,
+                                fontsize=_leg_fs, framealpha=0.0, prop=_mono,
+                                ncol=legend_ncol)
+                leg.get_texts()[0].set_fontweight('bold')
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'[compare_rdfs_3d_multi_concentration] Saved: {filename}')
+
+        if not show_figures:
+            plt.close(fig)
+
+        return rdf_data, fig
+
+
+    def compare_water_rdfs_3d_multi_concentration(
+        self,
+        configs,
+        # ── pre-loaded data (pass to skip re-loading) ─────────────────────
+        rdf_data=None,          # {(salt, conc_key): {'r': ..., 'g_r': ...}}
+        # ── 3D layout ─────────────────────────────────────────────────────
+        figsize=(12, 7),
+        elevation=20,
+        azimuth=225,
+        box_aspect=None,
+        salt_x_spacing=5.0,
+        salt_order=None,        # list of salt names to control display order
+        invert_r_axis=False,    # True: r=0 at the back
+        # ── axis limits ───────────────────────────────────────────────────
+        xlim=None,              # (r_min, r_max) Å — Y axis
+        zlim=None,              # (z_min, z_max) — g(r) Z axis
+        ztick_spacing=None,
+        independent_z_scales=False,  # Normalize each salt to its own max
+        z_scale_target=10.0,         # Target max value after normalization
+        # ── RDF line styling ──────────────────────────────────────────────
+        rdf_linewidth=2.0,
+        linewidth_range=None,   # (lw_lo, lw_hi); None in either end → rdf_linewidth
+        color_range=(0.35, 1.0),
+        ion_colors=None,        # {ion: base_color}
+        line_alpha=0.9,
+        # ── shell region shading (S1/S2/Bulk) ─────────────────────────────
+        shell_colors=None,      # list or dict; None → blue saturation gradient
+        shell_alpha=0.30,
+        show_shell_labels=True,
+        shell_label_fontsize=11,
+        shell_label_fontweight='bold',
+        # ── g(r)=1 reference plane ────────────────────────────────────────
+        show_g1_plane=True,
+        g1_plane_color='lightgray',
+        g1_plane_alpha=0.18,
+        # ── vertical backdrop plane at r=0 ────────────────────────────────
+        shade_z_plane=False,
+        shade_z_plane_color='gray',
+        shade_z_plane_alpha=0.25,
+        shade_z_plane_r=None,     # r position of the plane; None = xlim[0]
+        # ── axis labels ───────────────────────────────────────────────────
+        xlabel='r (Å)',
+        ylabel=None,          # None = auto-label; pass a string to override
+        salt_axis_label='',
+        xlabel_pad=12,
+        zlabel_x=0.03,
+        salt_label_pad=12,
+        # ── fonts ─────────────────────────────────────────────────────────
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        # ── legend ────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_loc='upper right',
+        legend_bbox=(0.95, 0.65),
+        legend_fontsize=None,
+        legend_fontweight='normal',
+        legend_ncol=1,
+        conc_pair_map=None,     # [(lbl_a, lbl_b), ...] for paired legend
+        legend_pair_header='M²⁺  M⁺',  # sub-header shown above pairs
+        # ── grid / panes ──────────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ──────────────────────────────────────────────────────────
+        save_fig=False,
+        filename='water_rdf_3d_multi_concentration.png',
+        dpi=300,
+        show_figures=True,
+    ):
+        """3-D water RDF comparison: X = salt panel, Y = r (Å), Z = g(r).
+
+        Each entry in *configs* defines one salt panel for ion-water RDFs.  
+        Within each panel multiple concentrations are stacked as lines with 
+        a colour gradient (light → dark = low → high) and an optional 
+        linewidth gradient. Shell boundaries (S1/S2/Bulk) are shown as 
+        floor slabs.
+
+        Parameters
+        ----------
+        configs : list of dict
+            One dict per salt panel.  Keys:
+
+            * ``salt``  – salt key in ``self.salt_data`` (e.g. ``'NaCl'``)
+            * ``ion_type``  – ion symbol (e.g. ``'Na'``, ``'K'``, ``'Cl'``)
+            * ``concentrations``  – list of concentration keys, e.g. ``['0.11M', '0.41M']``
+            * ``shell_boundaries``  – dict ``{'shell_1': (r_lo, r_hi), 'shell_2': ..., 'bulk': (r_lo, inf)}``
+            * ``label``  – override tick label  *(optional)*
+
+        rdf_data : dict, optional
+            ``{(salt, conc_key): {'r': ..., 'g_r': ...}}`` — pass the return
+            value from a previous call to skip data re-loading.
+        salt_order : list of str, optional
+            List of salt names (e.g. ``['MgCl2', 'CaCl2', 'NaCl', 'KCl']``)
+            to control the display order along the X-axis. If ``None``, uses
+            the order from ``configs``.
+        independent_z_scales : bool, optional
+            If ``True``, normalize each salt to its own maximum g(r) value,
+            then scale to ``z_scale_target``. This prevents one salt with
+            very high peaks from dominating the visualization. Default: ``False``.
+        z_scale_target : float or None, optional
+            Target maximum value after normalization when ``independent_z_scales=True``.
+            If ``None`` (default), no scaling is applied. Set to a float value (e.g., 1.0, 10.0)
+            to normalize the data to that target maximum.
+        shell_colors : list or dict, optional
+            Colors for S1/S2/Bulk regions. If None, uses blue saturation gradient.
+        shell_alpha : float
+            Transparency for shell region fills, default=0.30
+        show_shell_labels : bool
+            Whether to draw shell labels (S1/S2/Bulk), default=True
+        
+        Returns
+        -------
+        rdf_data : dict
+        fig : matplotlib Figure
+        """
+        import re as _re
+        import numpy as np
+        import matplotlib.pyplot as plt
+        import matplotlib.lines as mlines
+        import matplotlib.colors as mc
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        # ── default ion colours ───────────────────────────────────────────
+        _ION_COLORS = {
+            'Na': 'darkblue',  'NA': 'darkblue',
+            'K':  'purple',
+            'Mg': 'green',     'MG': 'green',
+            'Ca': 'orange',    'CA': 'orange',
+            'Cl': 'red',       'CL': 'red',
+        }
+        if ion_colors is not None:
+            _ION_COLORS.update(ion_colors)
+
+        # ── colour / linewidth helpers ────────────────────────────────────
+        def _gradient_from_base(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs  = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _linewidths(n):
+            if linewidth_range is None:
+                return [rdf_linewidth] * max(n, 1)
+            lw_lo, lw_hi = linewidth_range
+            if lw_lo is None: lw_lo = rdf_linewidth
+            if lw_hi is None: lw_hi = rdf_linewidth
+            return list(np.linspace(lw_lo, lw_hi, max(n, 1)))
+
+        def _get_shell_colors(n_shells):
+            """Generate blue saturation gradient for shells + bulk - consistent with 2D plots."""
+            if shell_colors is not None:
+                if isinstance(shell_colors, dict):
+                    return shell_colors
+                elif isinstance(shell_colors, list):
+                    return shell_colors
+            
+            # Use same strategy as plot_all_modified_shells: saturation-only gradient
+            # BUT with higher minimum saturation for 3D visibility
+            base_rgb = mc.hex2color('#00c5ff')
+            base_hsv = mc.rgb_to_hsv(base_rgb)
+            base_hue = base_hsv[0]
+            base_saturation = base_hsv[1]
+            base_value = base_hsv[2]
+            
+            # Increased minimum saturation for better visibility: 0.2 → 0.75
+            if n_shells == 1:
+                saturations = [base_saturation, 0.75]
+            elif n_shells == 2:
+                saturations = [base_saturation, 0.85, 0.75]
+            elif n_shells == 3:
+                saturations = [base_saturation, 0.90, 0.82, 0.75]
+            else:
+                step = (base_saturation - 0.75) / n_shells
+                saturations = [base_saturation - (i * step) for i in range(n_shells)]
+                saturations.append(0.75)
+            
+            colors = []
+            for sat in saturations:
+                hsv = (base_hue, sat, base_value)
+                rgb = mc.hsv_to_rgb(hsv)
+                colors.append(mc.to_hex(rgb))
+            
+            return colors
+
+        # ── reorder configs by salt_order if provided ─────────────────────
+        if salt_order is not None:
+            salt_to_cfg = {cfg['salt']: cfg for cfg in configs}
+            ordered_configs = []
+            for salt_name in salt_order:
+                if salt_name in salt_to_cfg:
+                    ordered_configs.append(salt_to_cfg[salt_name])
+                    del salt_to_cfg[salt_name]
+            ordered_configs.extend(salt_to_cfg.values())
+            configs = ordered_configs
+
+        # ── load RDF data if not pre-provided ─────────────────────────────
+        if rdf_data is None:
+            rdf_data = {}
+
+        for cfg in configs:
+            salt       = cfg['salt']
+            ion_type   = cfg['ion_type']
+            conc_list  = cfg.get('concentrations', [])
+
+            if salt not in self.loaded_data:
+                print(f'[compare_water_rdfs_3d_multi_concentration] "{salt}" not in loaded_data — skipping')
+                continue
+
+            for conc_key in conc_list:
+                key = (salt, conc_key)
+                if key in rdf_data:
+                    continue
+                if conc_key not in self.loaded_data[salt]:
+                    print(f'[compare_water_rdfs_3d_multi_concentration] {salt} {conc_key}: not found — skipping')
+                    continue
+
+                conc_data = self.loaded_data[salt][conc_key]
+                rdf_entry = None
+
+                if 'rdfs' in conc_data:
+                    rdfs_dict = conc_data['rdfs']
+                    # Look for ion-water RDF
+                    possible_keys = [f'{ion_type}-w', f'{ion_type}+-w',
+                                   f'{ion_type}--w', f'{ion_type.upper()}-w',
+                                   f'{ion_type}-OW', f'{ion_type}-O']
+                    
+                    for k in possible_keys:
+                        if k not in rdfs_dict:
+                            continue
+                        raw = rdfs_dict[k]
+                        if isinstance(raw, dict):
+                            if 'bins' in raw and 'rdf' in raw:
+                                rdf_entry = {'r': np.asarray(raw['bins']),
+                                           'g_r': np.asarray(raw['rdf'])}
+                            elif 'r' in raw and 'g_r' in raw:
+                                rdf_entry = {'r': np.asarray(raw['r']),
+                                           'g_r': np.asarray(raw['g_r'])}
+                        elif isinstance(raw, np.ndarray):
+                            bin_sz = conc_data.get('system_info', {}).get('rdf_bin_size', 0.1)
+                            r = np.arange(len(raw)) * bin_sz + bin_sz / 2
+                            rdf_entry = {'r': r, 'g_r': raw}
+                        if rdf_entry is not None:
+                            break
+
+                if rdf_entry is not None:
+                    rdf_data[key] = rdf_entry
+                else:
+                    print(f'[compare_water_rdfs_3d_multi_concentration] {salt} {conc_key}: no water RDF found')
+
+        if not rdf_data:
+            print('[compare_water_rdfs_3d_multi_concentration] No data — returning.')
+            return rdf_data, None
+
+        # ── Independent z-scale normalization (per salt panel) ────────────
+        salt_scale_factors = {}
+        if independent_z_scales and z_scale_target is not None:
+            for cfg in configs:
+                salt = cfg['salt']
+                conc_list = cfg.get('concentrations', [])
+                max_gr = 0.0
+                for conc_key in conc_list:
+                    key = (salt, conc_key)
+                    if key in rdf_data:
+                        g_r = np.asarray(rdf_data[key]['g_r'])
+                        if len(g_r) > 0:
+                            max_gr = max(max_gr, np.max(g_r))
+                if max_gr > 0:
+                    salt_scale_factors[salt] = max_gr
+                else:
+                    salt_scale_factors[salt] = 1.0
+            
+            for cfg in configs:
+                salt = cfg['salt']
+                conc_list = cfg.get('concentrations', [])
+                scale_factor = salt_scale_factors.get(salt, 1.0)
+                for conc_key in conc_list:
+                    key = (salt, conc_key)
+                    if key in rdf_data:
+                        rdf_data[key]['g_r'] = (np.asarray(rdf_data[key]['g_r']) / scale_factor) * z_scale_target
+            
+            if ylabel is None:
+                ylabel = f'g(r), norm max={z_scale_target}'
+        else:
+            if ylabel is None:
+                ylabel = 'g(r)'
+
+        # ── figure ────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize, facecolor='white')
+        ax  = fig.add_subplot(111, projection='3d', facecolor='white')
+
+        x_positions = [i * salt_x_spacing for i in range(len(configs))]
+        half_w      = salt_x_spacing * 0.45
+
+        _all_r_vals  = []
+        _all_gr_vals = []
+        _conc_seen   = []
+
+        def _parse_conc(c):
+            m = _re.search(r'([\d.]+)', c)
+            return float(m.group(1)) if m else 0.0
+
+        for cfg_idx, cfg in enumerate(configs):
+            salt       = cfg['salt']
+            ion_type   = cfg['ion_type']
+            conc_list  = cfg.get('concentrations', [])
+            shb        = cfg.get('shell_boundaries', None)
+            x_pos      = x_positions[cfg_idx]
+
+            sorted_concs = sorted(conc_list, key=_parse_conc)
+            n_concs      = len(sorted_concs)
+
+            base_col  = _ION_COLORS.get(ion_type, _ION_COLORS.get(ion_type.upper(), 'dimgray'))
+            shades    = _gradient_from_base(base_col, n_concs)
+            lws       = _linewidths(n_concs)
+
+            # ── plot RDF curves ───────────────────────────────────────────
+            for ci, conc_key in enumerate(sorted_concs):
+                key = (salt, conc_key)
+                if key not in rdf_data:
+                    continue
+                r   = np.asarray(rdf_data[key]['r'])
+                g_r = np.asarray(rdf_data[key]['g_r'])
+
+                if xlim is not None:
+                    mask = (r >= xlim[0]) & (r <= xlim[1])
+                    r = r[mask]; g_r = g_r[mask]
+                if len(r) == 0:
+                    continue
+
+                _all_r_vals.extend(r.tolist())
+                _all_gr_vals.extend(g_r.tolist())
+
+                x_line = np.full_like(r, x_pos)
+                ax.plot(x_line, r, g_r,
+                       color=shades[ci], linewidth=lws[ci],
+                       linestyle='-', alpha=line_alpha, zorder=10)
+
+                if conc_key not in _conc_seen:
+                    _conc_seen.append(conc_key)
+
+            # ── shell region shading (floor slabs) ────────────────────────
+            _r_lo_plot = xlim[0] if xlim is not None else (min(_all_r_vals) if _all_r_vals else 0)
+            _r_hi_plot = xlim[1] if xlim is not None else (max(_all_r_vals) if _all_r_vals else 20)
+            _z_lo      = zlim[0] if (zlim is not None and zlim[0] is not None) else 0
+            _z_hi      = zlim[1] if (zlim is not None and zlim[1] is not None) else (max(_all_gr_vals) if _all_gr_vals else 5)
+
+            _x_lo_panel = x_pos - half_w
+            _x_hi_panel = x_pos + half_w
+
+            if shb is not None:
+                # Sort shell regions
+                shell_items = [(k, v) for k, v in shb.items() if k.startswith('shell_')]
+                shell_items.sort(key=lambda x: x[1][0] if isinstance(x[1], tuple) else x[1].get('r_min', 0))
+                n_shells = len(shell_items)
+                has_bulk = 'bulk' in shb
+                
+                _shell_cols = _get_shell_colors(n_shells)
+                
+                # Plot shells
+                for si, (shell_name, shell_bounds) in enumerate(shell_items):
+                    if isinstance(shell_bounds, dict):
+                        _rlo, _rhi = shell_bounds.get('r_min', 0), shell_bounds.get('r_max', _r_hi_plot)
+                    else:
+                        _rlo, _rhi = shell_bounds
+                    
+                    _vlo = max(_rlo, _r_lo_plot)
+                    _vhi = min(_rhi, _r_hi_plot)
+                    if _vlo >= _vhi:
+                        continue
+                    
+                    _col = _shell_cols[si] if si < len(_shell_cols) else _shell_cols[-1]
+                    
+                    # Draw floor slab with edge lines for better visibility
+                    _xs = np.array([[_x_lo_panel, _x_hi_panel],
+                                  [_x_lo_panel, _x_hi_panel]])
+                    _ys = np.array([[_vlo, _vlo], [_vhi, _vhi]])
+                    _zs = np.array([[_z_lo, _z_lo], [_z_lo, _z_lo]])
+                    if shell_alpha > 0:
+                        ax.plot_surface(_xs, _ys, _zs, color=_col, alpha=shell_alpha,
+                                       linewidth=0.5, edgecolor='gray', shade=False, zorder=1)
+
+                    if show_shell_labels:
+                        _mid_r = (_vlo + _vhi) / 2
+                        ax.text(x_pos, _mid_r, _z_lo,
+                               f'S{si+1}',
+                               ha='center', va='bottom',
+                               fontsize=shell_label_fontsize,
+                               fontweight=shell_label_fontweight,
+                               color='black', zorder=15)
+                
+                # Plot bulk region
+                if has_bulk:
+                    bulk_bounds = shb['bulk']
+                    if isinstance(bulk_bounds, dict):
+                        _rlo_bulk = bulk_bounds.get('r_min', 0)
+                        _rhi_bulk = bulk_bounds.get('r_max', np.inf)
+                    else:
+                        _rlo_bulk, _rhi_bulk = bulk_bounds
+                    
+                    _vlo_bulk = max(_rlo_bulk, _r_lo_plot)
+                    _vhi_bulk = _r_hi_plot if not np.isfinite(_rhi_bulk) else min(_rhi_bulk, _r_hi_plot)
+                    
+                    if _vlo_bulk < _vhi_bulk:
+                        _bulk_col = _shell_cols[-1] if len(_shell_cols) > n_shells else _shell_cols[-1]
+                        _xs = np.array([[_x_lo_panel, _x_hi_panel],
+                                      [_x_lo_panel, _x_hi_panel]])
+                        _ys = np.array([[_vlo_bulk, _vlo_bulk], [_vhi_bulk, _vhi_bulk]])
+                        _zs = np.array([[_z_lo, _z_lo], [_z_lo, _z_lo]])
+                        if shell_alpha > 0:
+                            ax.plot_surface(_xs, _ys, _zs, color=_bulk_col, alpha=shell_alpha,
+                                           linewidth=0.5, edgecolor='gray', shade=False, zorder=1)
+                        
+                        if show_shell_labels:
+                            _mid_bulk = (_vlo_bulk + _vhi_bulk) / 2
+                            ax.text(x_pos, _mid_bulk, _z_lo,
+                                   'Bulk',
+                                   ha='center', va='bottom',
+                                   fontsize=shell_label_fontsize,
+                                   fontweight=shell_label_fontweight,
+                                   color='black', zorder=15)
+
+        # ── g(r) = 1 reference plane ──────────────────────────────────────
+        if show_g1_plane and _all_r_vals:
+            _x_lo_all = -0.5 * salt_x_spacing
+            _x_hi_all = (len(configs) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _y_lo = xlim[0] if xlim is not None else min(_all_r_vals)
+            _y_hi = xlim[1] if xlim is not None else max(_all_r_vals)
+            _gxs = np.array([[_x_lo_all, _x_hi_all], [_x_lo_all, _x_hi_all]])
+            _gys = np.array([[_y_lo, _y_lo], [_y_hi, _y_hi]])
+            _gzs = np.ones((2, 2))
+            ax.plot_surface(_gxs, _gys, _gzs,
+                           color=g1_plane_color, alpha=g1_plane_alpha,
+                           linewidth=0, shade=False)
+
+        # ── vertical backdrop plane at r=0 ────────────────────────────────
+        if shade_z_plane and _all_gr_vals:
+            _x_lo_all = -0.5 * salt_x_spacing
+            _x_hi_all = (len(configs) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _r_origin = (shade_z_plane_r if shade_z_plane_r is not None
+                        else (xlim[0] if xlim is not None else 0.0))
+            _z_lo_sp = zlim[0] if (zlim is not None and zlim[0] is not None) else 0.0
+            _z_hi_sp = zlim[1] if (zlim is not None and zlim[1] is not None) else max(_all_gr_vals)
+            _spxs = np.array([[_x_lo_all, _x_hi_all], [_x_lo_all, _x_hi_all]])
+            _spys = np.array([[_r_origin, _r_origin], [_r_origin, _r_origin]])
+            _spzs = np.array([[_z_lo_sp, _z_lo_sp], [_z_hi_sp, _z_hi_sp]])
+            ax.plot_surface(_spxs, _spys, _spzs,
+                           color=shade_z_plane_color, alpha=shade_z_plane_alpha,
+                           linewidth=0, shade=False)
+
+        # ── X-axis ticks (salt labels) ───────────────────────────────────
+        def _fmt_label(cfg):
+            if 'label' in cfg:
+                return cfg['label']
+            salt = cfg['salt']
+            # Format salt with subscript: NaCl -> NaCl, MgCl2 -> MgCl₂
+            return _re.sub(r'(\d+)', r'$_{\1}$', salt)
+
+        ax.set_xticks(x_positions)
+        ax.set_xticklabels(
+            [_fmt_label(c) for c in configs],
+            fontsize=tick_fontsize, fontweight=tick_fontweight,
+        )
+
+        # ── Y-axis (r in Å) ───────────────────────────────────────────────
+        if xlim is not None:
+            ax.set_ylim(xlim[1], xlim[0]) if invert_r_axis else ax.set_ylim(*xlim)
+        elif _all_r_vals:
+            _y_max = max(_all_r_vals)
+            ax.set_ylim(_y_max, 0.0) if invert_r_axis else ax.set_ylim(0.0, _y_max)
+
+        # ── Z-axis (g(r)) ─────────────────────────────────────────────────
+        if zlim is not None:
+            _zlo = zlim[0] if zlim[0] is not None else (min(_all_gr_vals) if _all_gr_vals else 0)
+            _zhi = zlim[1] if zlim[1] is not None else (max(_all_gr_vals) if _all_gr_vals else 5)
+            ax.set_zlim(_zlo, _zhi)
+
+        if ztick_spacing is not None and ztick_spacing > 0:
+            _z_lo2, _z_hi2 = ax.get_zlim()
+            # Ensure we have at least a few ticks, adjust spacing if needed
+            _z_range = _z_hi2 - _z_lo2
+            if _z_range / ztick_spacing < 2:  # Too few ticks
+                # Auto-adjust to get ~5 ticks
+                ztick_spacing = _z_range / 5.0
+            _tick_start = np.ceil(_z_lo2 / ztick_spacing) * ztick_spacing
+            if _tick_start > _z_hi2:
+                _tick_start = _z_lo2
+            ax.set_zticks(np.arange(
+                _tick_start,
+                _z_hi2 + ztick_spacing * 0.001,
+                ztick_spacing,
+            ))
+
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+        ax.set_ylabel(xlabel, fontsize=label_fontsize,
+                     fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.set_xlabel(salt_axis_label, fontsize=label_fontsize,
+                     fontweight=label_fontweight, labelpad=salt_label_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')
+
+        # ── grid / pane style ─────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)
+
+        if independent_z_scales:
+            try:
+                ax.set_proj_type('ortho')
+            except Exception:
+                pass
+            try:
+                ax.dist = 15
+            except Exception:
+                pass
+
+        fig.patch.set_facecolor('white')
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        fig.text(zlabel_x, 0.5, ylabel,
+                fontsize=label_fontsize, fontweight=label_fontweight,
+                va='center', ha='left', rotation=90)
+
+        # ── legend ────────────────────────────────────────────────────────
+        if show_legend and _conc_seen:
+            _leg_fs   = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            _sorted_concs = sorted(set(_conc_seen), key=_parse_conc)
+            n_concs_leg   = len(_sorted_concs)
+            legend_elements = []
+
+            def _strip(s):
+                return s.replace(' M', '').replace('M', '').strip()
+
+            if conc_pair_map is not None:
+                def _norm_c(s):
+                    try:
+                        return round(float(s.replace('M', '').replace('m', '').strip()), 4)
+                    except Exception:
+                        return None
+                _seen_floats = {_norm_c(c) for c in _conc_seen}
+                _filtered_pairs = [(la, lb) for la, lb in conc_pair_map
+                                  if _norm_c(la) in _seen_floats or _norm_c(lb) in _seen_floats]
+                
+                if _filtered_pairs:
+                    if legend_pair_header:
+                        legend_elements.append(mlines.Line2D([], [], color='none',
+                                                            label=legend_pair_header))
+                    for la, lb in _filtered_pairs:
+                        _la_stripped = _strip(la)
+                        _lb_stripped = _strip(lb)
+                        _txt = f'{_la_stripped:>5} {_lb_stripped:>5}'
+                        legend_elements.append(mlines.Line2D([], [], color='gray',
+                                                            linewidth=1.5, label=_txt))
+            else:
+                for conc_str in _sorted_concs:
+                    legend_elements.append(mlines.Line2D([], [], color='gray',
+                                                        linewidth=1.5, label=conc_str))
+
+            if legend_elements:
+                from matplotlib.font_manager import FontProperties
+                _leg_font = FontProperties(family='monospace', size=_leg_fs, weight=legend_fontweight)
+                _leg_kw = dict(
+                    loc=legend_loc,
+                    prop=_leg_font,
+                    frameon=False,
+                    ncol=legend_ncol,
+                )
+                if legend_bbox is not None:
+                    _leg_kw['bbox_to_anchor'] = legend_bbox
+                
+                ax.legend(handles=legend_elements, **_leg_kw)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'[compare_water_rdfs_3d_multi_concentration] Saved: {filename}')
+
+        if not show_figures:
+            plt.close(fig)
+
+        return rdf_data, fig
 
 
     def compare_rdfs_3d(self, ion_type, pair_type='ion_water', concentration='0.5M',
@@ -1480,341 +3002,6 @@ class SaltComparison:
         
         return comparison_data
 
-
-    def compare_rdfs_3d_multi_concentration(self, ion_type, pair_type='ion_water',
-                                        concentrations=None, salts=None,
-                                        save_plot=True, save_log=True,
-                                        title_fontsize=14, label_fontsize=12, tick_fontsize=10,
-                                        shell_boundaries=None, ion_pairing_boundaries=None,
-                                        alpha=0.35, elevation=20, azimuth=45,
-                                        fill_under_curve=True, fill_alpha=0.15, 
-                                        line_width=2.0, show_grid=True, grid_alpha=0.2,
-                                        min_r=None, max_r=None):
-        '''
-        Create 3D visualization of RDFs across different salts AND concentrations.
-        Uses line styles to differentiate concentrations.
-        
-        Parameters
-        ----------
-        ion_type : str
-            Ion to compare (e.g., 'Na', 'K', 'Mg', 'Ca', 'Cl')
-        pair_type : str
-            Type of RDF: 'ion_water', 'ion_ion', or 'water_water'
-        concentrations : list of str, optional
-            List of concentrations to compare. If None, uses all available.
-        salts : list of str, optional
-            List of salt keys to compare. If None, uses all available.
-        save_plot : bool
-            Whether to save the plot
-        save_log : bool
-            Whether to save analysis log
-        title_fontsize : int
-            Font size for title
-        label_fontsize : int
-            Font size for axis labels
-        tick_fontsize : int
-            Font size for tick labels
-        shell_boundaries : dict, optional
-            Shell boundaries for shading
-        ion_pairing_boundaries : dict, optional
-            Ion pairing boundaries for shading
-        alpha : float
-            Transparency for shaded regions
-        elevation : float
-            Viewing elevation angle (degrees)
-        azimuth : float
-            Viewing azimuth angle (degrees)
-        fill_under_curve : bool, default=True
-            Whether to fill area under RDF curves
-        fill_alpha : float, default=0.15
-            Transparency for curve fill (lower for multi-conc)
-        line_width : float, default=2.0
-            Width of RDF curve lines
-        show_grid : bool, default=True
-            Whether to show grid lines
-        grid_alpha : float, default=0.2
-            Transparency of grid lines
-        min_r : float, optional
-            Minimum r(Å) value to plot. If None, starts from 0.
-        max_r : float, optional
-            Maximum r(Å) value to plot. If None, uses full range from data.
-        
-        Returns
-        -------
-        comparison_data : dict
-            Dictionary with RDF data: {salt_key: {conc_key: rdf_data}}
-        '''
-        
-        if not self.loaded_data:
-            print("ERROR: No data loaded. Run load_all_salts() first.")
-            return None
-        
-        # Determine which salts to analyze
-        if salts is None:
-            salts_to_compare = list(self.loaded_data.keys())
-        else:
-            salts_to_compare = []
-            for salt in salts:
-                if salt in self.loaded_data:
-                    salts_to_compare.append(salt)
-                else:
-                    print(f"WARNING: Salt '{salt}' not found in loaded data. Skipping.")
-        
-        if not salts_to_compare:
-            print("ERROR: No valid salts to compare.")
-            return None
-        
-        # Determine concentrations
-        if concentrations is None:
-            all_concs = set()
-            for salt_key in salts_to_compare:
-                all_concs.update(self.loaded_data[salt_key].keys())
-            concentrations = sorted(list(all_concs), key=lambda x: float(x.replace('M', '')))
-        
-        # Get comparison data using existing multi-concentration method
-        comparison_data = self.compare_rdfs_multi_concentration(
-            ion_type=ion_type, pair_type=pair_type, concentrations=concentrations,
-            salts=salts_to_compare, save_plot=False, save_log=save_log,
-            shell_boundaries=shell_boundaries, ion_pairing_boundaries=ion_pairing_boundaries
-        )
-        
-        if not comparison_data:
-            return None
-        
-        # Create 3D plot
-        fig = plt.figure(figsize=(16, 12), facecolor='white')
-        ax = fig.add_subplot(111, projection='3d', facecolor='white')
-        
-        # Define line styles for different concentrations
-        line_styles = ['-', '--', '-.', ':', (0, (3, 1, 1, 1)), (0, (5, 5)), (0, (3, 5, 1, 5))]
-        
-        # Map salts to X positions (same as single concentration method)
-        x_positions = np.arange(len(salts_to_compare))
-        
-        print(f"Creating 3D plot with {len(salts_to_compare)} salts and {len(concentrations)} concentrations...")
-        if min_r is not None or max_r is not None:
-            r_min_str = f"{min_r}" if min_r is not None else "0"
-            r_max_str = f"{max_r}" if max_r is not None else "max"
-            print(f"Limiting r range to {r_min_str}-{r_max_str} Å")
-        
-        # Plot each salt-concentration combination
-        for salt_key in salts_to_compare:
-            if salt_key not in comparison_data:
-                continue
-            
-            salt_label = self.salt_data[salt_key]['label']
-            salt_color = self.salt_data[salt_key].get('color', None)
-            salt_x_pos = x_positions[list(salts_to_compare).index(salt_key)]
-            
-            for i, conc_key in enumerate(sorted(comparison_data[salt_key].keys(),
-                                            key=lambda x: float(x.replace('M', '')))):
-                if conc_key not in comparison_data[salt_key]:
-                    continue
-                
-                rdf_info = comparison_data[salt_key][conc_key]
-                r = rdf_info['r']
-                g_r = rdf_info['g_r']
-                
-                # Apply r range filters if specified
-                mask = np.ones(len(r), dtype=bool)
-                if min_r is not None:
-                    mask &= (r >= min_r)
-                if max_r is not None:
-                    mask &= (r <= max_r)
-                
-                r = r[mask]
-                g_r = g_r[mask]
-                
-                # Create X values (all same for this salt)
-                x = np.full_like(r, salt_x_pos)
-                
-                # Get line style for this concentration
-                line_style = line_styles[i % len(line_styles)]
-                
-                # Create label showing both salt and concentration
-                label = f"{salt_label} {conc_key}"
-                
-                # Plot the 3D line - SAME AXES AS SINGLE CONCENTRATION: (x=salt, y=r, z=g_r)
-                ax.plot(x, r, g_r, label=label, linewidth=line_width, 
-                    color=salt_color, linestyle=line_style, alpha=0.8)
-                
-                # Fill under curve if requested
-                if fill_under_curve:
-                    # Create surface from baseline (z=0) to curve
-                    x_fill = np.vstack([x, x])  # 2 x n_points
-                    y_fill = np.vstack([r, r])  # 2 x n_points (r values)
-                    z_fill = np.vstack([np.zeros_like(g_r), g_r])  # From 0 to g_r values
-                    
-                    ax.plot_surface(x_fill, y_fill, z_fill, 
-                                color=salt_color, alpha=fill_alpha, linewidth=0, shade=True)
-        
-        # Set Y-axis limits based on min_r and max_r
-        y_min = min_r if min_r is not None else 0
-        if max_r is not None:
-            ax.set_ylim(y_min, max_r)
-        else:
-            ax.set_ylim(y_min, ax.get_ylim()[1])
-        
-        # Get z-axis limits for boundary planes
-        z_min, z_max = ax.get_zlim()
-        
-        # Add boundary planes if provided (same as single concentration method)
-        if pair_type == 'ion_water' and shell_boundaries is not None:
-            shell_items = [(k, v) for k, v in shell_boundaries.items() if k.startswith('shell_')]
-            shell_items.sort(key=lambda x: x[1] if isinstance(x[1], tuple) else 
-                            (x[1]['r_min'] if isinstance(x[1], dict) and 'r_min' in x[1] else 0))
-            
-            # Get blue colors
-            import matplotlib.colors as mcolors
-            base_rgb = mcolors.hex2color('#00c5ff')
-            
-            for i, (shell_name, bounds) in enumerate(shell_items):
-                if isinstance(bounds, dict):
-                    r_min_shell, r_max_shell = bounds['r_min'], bounds['r_max']
-                else:
-                    r_min_shell, r_max_shell = bounds
-                
-                # Only plot boundaries within the specified r range
-                plot_r_min = min_r if min_r is not None else 0
-                plot_r_max = max_r if max_r is not None else float('inf')
-                
-                if (r_min_shell <= plot_r_max and r_max_shell >= plot_r_min):
-                    # Create vertical planes at shell boundaries
-                    x_plane = np.linspace(-0.5, len(salts_to_compare) - 0.5, 10)
-                    z_plane = np.linspace(z_min, z_max, 10)
-                    X_plane, Z_plane = np.meshgrid(x_plane, z_plane)
-                    
-                    # Add vertical planes at r_min and r_max
-                    Y_min = np.full_like(X_plane, r_min_shell)
-                    Y_max = np.full_like(X_plane, r_max_shell)
-                    
-                    # Uncomment to show boundary planes
-                    # ax.plot_surface(X_plane, Y_min, Z_plane, alpha=0.1, color=base_rgb)
-                    # ax.plot_surface(X_plane, Y_max, Z_plane, alpha=0.1, color=base_rgb)
-        
-        elif pair_type == 'ion_ion' and ion_pairing_boundaries is not None:
-            region_colors = {'CIP': '#FFB3B3', 'SIP': '#B3D9FF', 'DSIP': '#B3FFB3', 'FI': '#E6E6E6'}
-            
-            for region_name in ['CIP', 'SIP', 'DSIP']:
-                if region_name in ion_pairing_boundaries:
-                    bounds = ion_pairing_boundaries[region_name]
-                    if isinstance(bounds, dict):
-                        r_min_region = bounds.get('r_min', bounds.get('min', 0))
-                        r_max_region = bounds.get('r_max', bounds.get('max', 10))
-                    else:
-                        r_min_region, r_max_region = bounds
-                    
-                    # Only plot boundaries within the specified r range
-                    plot_r_min = min_r if min_r is not None else 0
-                    plot_r_max = max_r if max_r is not None else float('inf')
-                    
-                    if (r_min_region <= plot_r_max and r_max_region >= plot_r_min):
-                        # Add vertical planes
-                        x_plane = np.linspace(-0.5, len(salts_to_compare) - 0.5, 10)
-                        z_plane = np.linspace(z_min, z_max, 10)
-                        X_plane, Z_plane = np.meshgrid(x_plane, z_plane)
-                        
-                        color = region_colors[region_name]
-                        Y_min = np.full_like(X_plane, r_min_region)
-                        Y_max = np.full_like(X_plane, r_max_region)
-                        
-                        # Uncomment to show boundary planes
-                        # ax.plot_surface(X_plane, Y_min, Z_plane, alpha=0.1, color=color)
-                        # ax.plot_surface(X_plane, Y_max, Z_plane, alpha=0.1, color=color)
-        
-        # Customize 3D plot - SAME AXES AS SINGLE CONCENTRATION
-        ax.set_xlabel('Salt Type', fontsize=label_fontsize, labelpad=10)
-        ax.set_ylabel('r (Å)', fontsize=label_fontsize, labelpad=10)
-        ax.set_zlabel('g(r)', fontsize=label_fontsize, labelpad=10)
-        
-        # Set X-axis labels to salt names
-        ax.set_xticks(x_positions)
-        ax.set_xticklabels([self.salt_data[salt]['label'] for salt in salts_to_compare])
-        
-        # Title with r range info
-        conc_str = f"{len(concentrations)} concentrations" if len(concentrations) > 3 else f"{', '.join(concentrations)}"
-        title_base = f'3D RDF Comparison: {ion_type} ({pair_type})\nMultiple Concentrations: {conc_str}'
-        if min_r is not None or max_r is not None:
-            r_min_str = f"{min_r}" if min_r is not None else "0"
-            r_max_str = f"{max_r}" if max_r is not None else "max"
-            title_base += f' (r: {r_min_str}-{r_max_str} Å)'
-        ax.set_title(title_base, fontsize=title_fontsize, fontweight='bold', pad=20)
-        
-        # Set viewing angle
-        ax.view_init(elev=elevation, azim=azimuth)
-        
-        # Add legend (group by concentration for clarity)
-        if len(salts_to_compare) * len(concentrations) <= 16:
-            # Create custom legend with concentration info
-            from matplotlib.lines import Line2D
-            legend_elements = []
-            
-            # Add concentration legend
-            for i, conc in enumerate(sorted(concentrations, key=lambda x: float(x.replace('M', '')))):
-                line_style = line_styles[i % len(line_styles)]
-                legend_elements.append(Line2D([0], [0], color='gray', linestyle=line_style, 
-                                            linewidth=2, label=f'Concentration: {conc}'))
-            
-            # Add separator
-            legend_elements.append(Line2D([0], [0], color='white', linewidth=0, label=''))
-            
-            # Add salt color legend
-            for salt_key in salts_to_compare:
-                salt_label = self.salt_data[salt_key]['label']
-                salt_color = self.salt_data[salt_key].get('color', 'black')
-                legend_elements.append(Line2D([0], [0], color=salt_color, linewidth=2, 
-                                            label=f'Salt: {salt_label}'))
-            
-            ax.legend(handles=legend_elements, loc='upper left', bbox_to_anchor=(0.02, 0.98), fontsize=9)
-        else:
-            print(f"Legend suppressed (too many combinations: {len(salts_to_compare)} × {len(concentrations)})")
-            print("Line styles represent concentrations (in order):")
-            for i, conc in enumerate(sorted(concentrations, key=lambda x: float(x.replace('M', '')))):
-                style_name = ['-', '--', '-.', ':'][i % 4]
-                print(f"  {conc}: {style_name}")
-        
-        # Remove grey tint and configure grid
-        ax.xaxis.pane.fill = False
-        ax.yaxis.pane.fill = False
-        ax.zaxis.pane.fill = False
-        
-        if show_grid:
-            ax.xaxis.pane.set_edgecolor('black')
-            ax.yaxis.pane.set_edgecolor('black')
-            ax.zaxis.pane.set_edgecolor('black')
-            ax.xaxis.pane.set_alpha(grid_alpha)
-            ax.yaxis.pane.set_alpha(grid_alpha)
-            ax.zaxis.pane.set_alpha(grid_alpha)
-            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
-        else:
-            ax.xaxis.pane.set_edgecolor('none')
-            ax.yaxis.pane.set_edgecolor('none')
-            ax.zaxis.pane.set_edgecolor('none')
-            ax.xaxis.pane.set_alpha(0)
-            ax.yaxis.pane.set_alpha(0)
-            ax.zaxis.pane.set_alpha(0)
-            ax.grid(False)
-        
-        # Ensure white background
-        fig.patch.set_facecolor('white')
-        
-        plt.tight_layout()
-        
-        if save_plot:
-            conc_str = '_'.join(concentrations) if len(concentrations) <= 3 else f"multi_{len(concentrations)}concs"
-            salt_str = '_'.join(salts_to_compare) if len(salts_to_compare) <= 3 else f"multi_{len(salts_to_compare)}salts"
-            r_range_str = ''
-            if min_r is not None or max_r is not None:
-                r_min_str = f"{min_r}" if min_r is not None else "0"
-                r_max_str = f"{max_r}" if max_r is not None else "max"
-                r_range_str = f'_r{r_min_str}to{r_max_str}'
-            filename = f'salt_comparison_rdf_3d_multi_{ion_type}_{pair_type}_{conc_str}_{salt_str}{r_range_str}.png'
-            plt.savefig(filename, dpi=300, bbox_inches='tight')
-            print(f"3D multi-concentration plot saved: {filename}")
-        
-        plt.show()
-        
-        return comparison_data
 
     def compare_shell_coordination_histogram(self, ion_type, shell='shell_1', 
                                             salt_pairs=None, concentrations=None,
@@ -7195,9 +8382,12 @@ class SaltComparison:
         si_color='orange',
         mgo_color='green',
         clay_avg_color='gray',
+        ob_color='red',
         si_linestyle='--',
         mgo_linestyle=':',
         clay_avg_linestyle='-',
+        ob_linestyle='-.',
+        show_ob_line=True,
         # Density curve params
         linewidth=2,
         linewidth_range=None,
@@ -7759,10 +8949,30 @@ class SaltComparison:
             mgo_bound  = float(np.mean(mgo_positions))  if mgo_positions  else None
             clay_bound = float(np.mean(clay_positions)) if clay_positions else None
 
+        # Collect Ob boundary (basal oxygen) — may be absent in older caches
+        if _cb_override is not None:
+            ob_bound = _sym_boundary(_cb_override.get('ob_average_z_positive'),
+                                     _cb_override.get('ob_average_z_negative'))
+        else:
+            ob_positions_list = []
+            for d in datasets:
+                results = d['cache']['results']
+                if not hasattr(results, 'clay_interface_boundaries'):
+                    continue
+                cb = results.clay_interface_boundaries
+                if cb is None:
+                    continue
+                ob_pos = _sym_boundary(cb.get('ob_average_z_positive'),
+                                       cb.get('ob_average_z_negative'))
+                if ob_pos is not None:
+                    ob_positions_list.append(ob_pos)
+            ob_bound = float(np.mean(ob_positions_list)) if ob_positions_list else None
+
         if print_summary and (si_bound or mgo_bound or clay_bound):
+            _ob_str = f",  Ob={ob_bound:.2f} Å" if ob_bound is not None else ""
             print(f"  Clay boundaries (consensus, |z|):  "
                   f"Si={si_bound:.2f} Å,  Mgo={mgo_bound:.2f} Å,  "
-                  f"Clay avg={clay_bound:.2f} Å")
+                  f"Clay avg={clay_bound:.2f} Å{_ob_str}")
 
         # ── x-axis origin shift ───────────────────────────────────────────
         # x_origin='center' (default): no shift — z=0 stays at clay centre.
@@ -7803,8 +9013,19 @@ class SaltComparison:
             else:  # 'positive'
                 _x_shift = mgo_bound
                 _x_flip  = True
+        elif x_origin.lower() == 'ob':
+            if ob_bound is None:
+                raise ValueError("x_origin='Ob' requires ob_average_z_positive/negative in clay_boundaries. "
+                                 "Recompute boundaries with the updated calculate_clay_interface_boundaries().")
+            if show_half == 'both':
+                _x_shift = 0.0
+            elif show_half == 'negative':
+                _x_shift = -ob_bound
+            else:  # 'positive'
+                _x_shift = ob_bound
+                _x_flip  = True
         else:
-            raise ValueError(f"x_origin must be 'center', 'si', or 'mgo'. Got '{x_origin}'.")
+            raise ValueError(f"x_origin must be 'center', 'si', 'mgo', or 'Ob'. Got '{x_origin}'.")
 
         # ═══════════════════════════════════════════════════════════════════
         # 4. Build figure
@@ -7842,6 +9063,12 @@ class SaltComparison:
                                color=clay_avg_color, lw=boundary_linewidth,
                                ls=clay_avg_linestyle, alpha=boundary_alpha,
                                label='_nolegend_',
+                               zorder=1)
+                if show_ob_line and ob_bound is not None:
+                    ax.axvline(sign * ob_bound,
+                               color=ob_color, lw=boundary_linewidth,
+                               ls=ob_linestyle, alpha=boundary_alpha,
+                               label=('Ob boundary' if sign == +1 else None) if show_clay_boundaries_in_legend else '_nolegend_',
                                zorder=1)
 
         # ── z=0 reference ────────────────────────────────────────────────
@@ -8265,6 +9492,4358 @@ class SaltComparison:
         return plot_data
 
     # ─────────────────────────────────────────────────────────────────────────
+    def compare_rdfs_bulk(
+        self,
+        rdf_pair,
+        mode='by_concentration',
+        salt_key=None,
+        concentration=None,
+        salts=None,
+        concentrations=None,
+        cache_filename='my_rdfs_cache.pkl',
+        # Axes limits
+        xlim=None,
+        ylim=None,
+        # Line styling
+        linewidth=2,
+        line_alpha=0.85,
+        conc_colors=None,
+        linestyles=None,
+        fill_curves=False,
+        fill_alpha=0.15,
+        # Fonts
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=12,
+        # Legend
+        show_legend=True,
+        legend_fontsize=11,
+        legend_fontweight='normal',
+        legend_framealpha=0.85,
+        legend_ncol=1,
+        legend_location='best',
+        legend_bbox=None,
+        # Grid
+        show_grid=False,
+        grid_alpha=0.3,
+        # Labels / title
+        xlabel_text='r (Å)',
+        ylabel_text='g(r)',
+        title_text=None,
+        show_title=False,
+        title_fontsize=14,
+        title_fontweight='bold',
+        # Figure / save
+        figsize=(8, 5),
+        dpi=300,
+        save_plot=True,
+        # Misc
+        print_summary=True,
+        force_rerun=False,
+        save_cache=True,
+        concentration_map=None,
+    ):
+        """
+        Compare bulk radial distribution functions (RDFs) across concentrations
+        or across salts for a specified ion–water or ion–ion pair.
+
+        Loads ``cache_filename`` (default: ``my_rdfs_cache.pkl``) from each
+        simulation folder in ``salt_data``, extracts ``rdf_pair``, and overlays
+        all g(r) curves on a single figure.
+
+        Parameters
+        ----------
+        rdf_pair : str
+            Key of the RDF to plot, e.g. ``'Na-w'``, ``'Mg-w'``, ``'Cl-w'``,
+            ``'Na-Cl'``, ``'Mg-Cl'``, ``'Ca-w'``, ``'K-w'``.
+            Must match a key present in the loaded pickle dict.
+        mode : str
+            ``'by_concentration'`` — one salt, all concentrations overlaid
+            (requires ``salt_key``).
+            ``'by_salt'`` — one concentration, all salts overlaid
+            (requires ``concentration``).
+        salt_key : str
+            Salt key (e.g. ``'MgCl2'``).  Required for ``mode='by_concentration'``.
+        concentration : str
+            Concentration key (e.g. ``'0.11M'``).  Required for ``mode='by_salt'``.
+        salts : list of str, optional
+            Subset of salt keys to include (``mode='by_salt'`` only).
+        concentrations : list of str, optional
+            Subset of concentration keys to include
+            (``mode='by_concentration'`` only).
+        cache_filename : str
+            Pickle filename to load from each simulation folder.
+        xlim : tuple, optional
+            ``(xmin, xmax)`` for the r-axis.
+        ylim : tuple, optional
+            ``(ymin, ymax)`` for the g(r)-axis.
+        linewidth : float
+            Width of each g(r) curve.
+        line_alpha : float
+            Opacity of each curve.
+        conc_colors : list, optional
+            Explicit colours for ``mode='by_concentration'``.  If ``None``, a
+            sequential gradient from the salt's base colour is used.
+        linestyles : list, optional
+            Line-style per curve; cycles if shorter than the number of curves.
+            Defaults to all solid (``'-'``).
+        fill_curves : bool
+            Fill the area under each g(r) curve.
+        fill_alpha : float
+            Opacity for the filled area.
+        label_fontsize, tick_fontsize : int
+            Font sizes for axis labels and tick marks.
+        label_fontweight : str
+            Font weight for axis labels (``'normal'``, ``'bold'``, …).
+        show_legend : bool
+            Whether to display the legend.
+        legend_fontsize : int
+            Legend text font size.
+        legend_fontweight : str
+            Legend text font weight.
+        legend_framealpha : float
+            Legend background opacity.
+        legend_ncol : int
+            Number of legend columns.
+        legend_location : str
+            Legend placement string (e.g. ``'best'``, ``'upper right'``).
+        legend_bbox : tuple, optional
+            ``(x, y)`` for ``bbox_to_anchor`` legend placement.
+        show_grid : bool
+            Display a grid on the axes.
+        grid_alpha : float
+            Grid opacity.
+        xlabel_text, ylabel_text : str
+            Axis label strings.
+        title_text : str, optional
+            Override the auto-generated title.
+        show_title : bool
+            Show a title on the plot.
+        title_fontsize : int
+            Title font size.
+        title_fontweight : str
+            Title font weight.
+        figsize : tuple
+            Figure size in inches ``(width, height)``.
+        dpi : int
+            Resolution for the saved figure.
+        save_plot : bool
+            Save the figure to a PNG file in the current working directory.
+        print_summary : bool
+            Print a loading/data summary to stdout.
+        force_rerun : bool
+            Ignore the in-memory cache and reload from disk.
+        save_cache : bool
+            Store loaded data in the in-memory session cache.
+        concentration_map : dict, optional
+            Per-salt concentration overrides for ``mode='by_salt'``.
+            Format: ``{salt_key: actual_conc_key}``.
+
+        Returns
+        -------
+        dict
+            ``{label: {'r': np.ndarray, 'g_r': np.ndarray}}`` for each
+            plotted curve.
+        """
+        import sys
+        import time
+        import re as _re
+
+        # Lazy-init in-memory cache (supports instances created before
+        # _loaded_caches was added to __init__)
+        if not hasattr(self, '_loaded_caches'):
+            self._loaded_caches = {}
+
+        # ── helper: load rdf cache from folder ───────────────────────────
+        def _load_rdf_cache(folder):
+            # Use composite key so different cache files in the same folder
+            # are stored separately.
+            cache_key = f"{folder}|{cache_filename}"
+            _mem = self._loaded_caches
+            if not force_rerun and cache_key in _mem:
+                print(f"    ✓ INSTANT: from memory cache")
+                sys.stdout.flush()
+                return _mem[cache_key]
+            p = Path(folder) / cache_filename
+            if not p.exists():
+                print(f"    ⚠ Cache not found: {p}")
+                sys.stdout.flush()
+                return None
+            print(f"    ⟳ Loading: {p.name}...", end='', flush=True)
+            t0 = time.time()
+            try:
+                with open(p, 'rb') as fh:
+                    data = pickle.load(fh)
+                print(f" done ({time.time() - t0:.1f}s)")
+                sys.stdout.flush()
+                if save_cache:
+                    _mem[cache_key] = data
+                return data
+            except Exception as e:
+                print(f"\n    ✗ Failed to load cache: {e}")
+                sys.stdout.flush()
+                return None
+
+        # ── helper: colour gradient from a base colour ───────────────────
+        def _gradient_colors(base_color, n):
+            """n colours from 35 % to 100 % of base_color lightness."""
+            import matplotlib.colors as mc
+            rgba = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(frac * rgba + (1 - frac) * white) for frac in fracs]
+
+        def _parse_conc(c):
+            m = _re.search(r'[\d.]+', c)
+            return float(m.group()) if m else 0.0
+
+        print(f"\n═══ compare_rdfs_bulk START (mode={mode}, pair={rdf_pair}) ═══")
+        sys.stdout.flush()
+
+        datasets = []   # list of {label, color, rdf}
+
+        # ═════════════════════════════════════════════════════════════════
+        # Collect datasets
+        # ═════════════════════════════════════════════════════════════════
+        if mode == 'by_concentration':
+            if salt_key is None:
+                raise ValueError("mode='by_concentration' requires salt_key.")
+            if salt_key not in self.salt_data:
+                raise KeyError(f"salt_key '{salt_key}' not found in salt_data.")
+
+            salt_info = self.salt_data[salt_key]
+            conc_keys = list(salt_info['concentrations'].keys())
+            if concentrations is not None:
+                conc_keys = [c for c in conc_keys if c in concentrations]
+            conc_keys = sorted(conc_keys, key=_parse_conc)
+
+            base_color = salt_info.get('color', 'steelblue')
+            colors = conc_colors if conc_colors else _gradient_colors(base_color, len(conc_keys))
+
+            for i, ck in enumerate(conc_keys):
+                conc_info = salt_info['concentrations'][ck]
+                folder = conc_info['folder']
+                label = conc_info.get('label', ck)
+                print(f"  → {label}: {folder}")
+                sys.stdout.flush()
+                rdf_cache = _load_rdf_cache(folder)
+                if rdf_cache is None:
+                    continue
+                if rdf_pair not in rdf_cache:
+                    print(f"    ⚠ '{rdf_pair}' not in cache keys: {list(rdf_cache.keys())}, skipping.")
+                    continue
+                datasets.append({'label': label, 'color': colors[i], 'rdf': rdf_cache[rdf_pair]})
+
+        elif mode == 'by_salt':
+            if concentration is None:
+                raise ValueError("mode='by_salt' requires concentration.")
+
+            salt_keys = list(self.salt_data.keys())
+            if salts is not None:
+                salt_keys = [s for s in salt_keys if s in salts]
+
+            for sk in salt_keys:
+                salt_info = self.salt_data[sk]
+                actual_conc = (concentration_map or {}).get(sk, concentration)
+                if actual_conc not in salt_info['concentrations']:
+                    print(f"  ⚠ '{sk}' has no concentration '{actual_conc}', skipping.")
+                    continue
+                conc_info = salt_info['concentrations'][actual_conc]
+                folder = conc_info['folder']
+                label = salt_info.get('label', sk)
+                color = salt_info.get('color', None)
+                print(f"  → {label}: {folder}")
+                sys.stdout.flush()
+                rdf_cache = _load_rdf_cache(folder)
+                if rdf_cache is None:
+                    continue
+                if rdf_pair not in rdf_cache:
+                    print(f"    ⚠ '{rdf_pair}' not in cache keys: {list(rdf_cache.keys())}, skipping.")
+                    continue
+                datasets.append({'label': label, 'color': color, 'rdf': rdf_cache[rdf_pair]})
+
+        else:
+            raise ValueError(f"Unknown mode '{mode}'. Use 'by_concentration' or 'by_salt'.")
+
+        if not datasets:
+            print("No data loaded. Check folder paths and cache_filename.")
+            return {}
+
+        if print_summary:
+            print(f"\n── compare_rdfs_bulk (mode={mode}, pair={rdf_pair}) ──")
+            for d in datasets:
+                bins = d['rdf']['bins']
+                print(f"  {d['label']:25s}  r=[{bins[0]:.2f}, {bins[-1]:.2f}] Å, n={len(bins)}")
+        sys.stdout.flush()
+
+        # ═════════════════════════════════════════════════════════════════
+        # Plot
+        # ═════════════════════════════════════════════════════════════════
+        n = len(datasets)
+        _ls_cycle = (linestyles if linestyles else ['-'])
+        _ls_list = [_ls_cycle[i % len(_ls_cycle)] for i in range(n)]
+
+        fig, ax = plt.subplots(figsize=figsize)
+        plot_data = {}
+
+        for i, d in enumerate(datasets):
+            rdf_info = d['rdf']
+            bins = rdf_info['bins']
+            g_r  = rdf_info['rdf']
+            color = d['color']
+            ls    = _ls_list[i]
+            ax.plot(bins, g_r, label=d['label'],
+                    color=color, linewidth=linewidth,
+                    linestyle=ls, alpha=line_alpha)
+            if fill_curves:
+                ax.fill_between(bins, g_r, alpha=fill_alpha, color=color)
+            plot_data[d['label']] = {'r': bins, 'g_r': g_r}
+
+        ax.set_xlabel(xlabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+
+        if show_title:
+            _title = (title_text if title_text
+                      else f"{rdf_pair} g(r) — {mode.replace('_', ' ')}")
+            ax.set_title(_title, fontsize=title_fontsize, fontweight=title_fontweight)
+
+        if show_legend:
+            _legend_kw = dict(
+                loc=legend_location,
+                framealpha=legend_framealpha,
+                fontsize=legend_fontsize,
+                ncol=legend_ncol,
+            )
+            if legend_bbox is not None:
+                _legend_kw['bbox_to_anchor'] = legend_bbox
+            legend = ax.legend(**_legend_kw)
+            for txt in legend.get_texts():
+                txt.set_fontweight(legend_fontweight)
+
+        if show_grid:
+            ax.grid(True, alpha=grid_alpha, linestyle='--')
+
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+
+        plt.tight_layout()
+
+        if save_plot:
+            pair_str = rdf_pair.replace('-', '_')
+            if mode == 'by_concentration':
+                fname = f"rdf_bulk_{salt_key}_{pair_str}_by_conc.png"
+            else:
+                conc_str = concentration.replace('.', 'p').replace('/', '_')
+                fname = f"rdf_bulk_{pair_str}_{conc_str}_by_salt.png"
+            plt.savefig(fname, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved: {fname}")
+
+        plt.show()
+        return plot_data
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def compare_organic_rdfs(
+        self,
+        rdf_pair,
+        mode='by_concentration',
+        salt_key=None,
+        concentration=None,
+        salts=None,
+        concentrations=None,
+        # Axes limits
+        xlim=None,
+        ylim=None,
+        # Line styling
+        linewidth=2,
+        line_alpha=0.85,
+        conc_colors=None,
+        linestyles=None,
+        fill_curves=False,
+        fill_alpha=0.15,
+        # Fonts
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=12,
+        # Legend
+        show_legend=True,
+        legend_fontsize=11,
+        legend_fontweight='normal',
+        legend_framealpha=0.85,
+        legend_ncol=1,
+        legend_location='best',
+        legend_bbox=None,
+        # Grid
+        show_grid=False,
+        grid_alpha=0.3,
+        # Labels / title
+        xlabel_text='r (Å)',
+        ylabel_text='g(r)',
+        title_text=None,
+        show_title=True,
+        title_fontsize=14,
+        title_fontweight='bold',
+        # Figure / save
+        figsize=(8, 5),
+        dpi=300,
+        save_plot=True,
+        # Misc
+        print_summary=True,
+        force_rerun=False,
+        save_cache=True,
+        concentration_map=None,
+    ):
+        """
+        Compare CIP functional-group ↔ ion/water RDFs across concentrations or
+        across salts.
+
+        Scans each simulation NVT folder for top-level ``rdf_cache_*.npz`` files
+        (files directly in the folder, *not* in ``.rdf_cache/`` subdir), identifies
+        pairs by the embedded ``group1_sel`` / ``group2_sel`` metadata, and overlays
+        g(r) curves for the requested pair on a single axes.
+
+        When multiple ``.npz`` files encode the same pair (e.g. different bin widths
+        from re-runs), the one with ``bin_width`` closest to 0.1 Å is used; ties are
+        broken by ``step`` (smallest = most frames) and then modification time (newest).
+
+        Parameters
+        ----------
+        rdf_pair : str
+            Moiety–target pair to plot.  Format: ``'{moiety}-{ion}'``.
+
+            Recognised moiety names:
+
+            * ``quinolone``       — atoms N6, C10–C12, C19, C21–C23, C4, C5
+            * ``piperazine``      — atoms N13, N16, C14, C15, C17, C18
+            * ``carboxylic_acid`` — atoms O1, O3, C2
+            * ``cyclopropyl``     — atoms C7, C8, C9
+
+            Recognised ion/water labels: ``NA``, ``K``, ``MG``, ``CA``, ``CL``, ``Ow``.
+
+            Examples: ``'carboxylic_acid-Ow'``, ``'quinolone-NA'``,
+            ``'piperazine-MG'``, ``'cyclopropyl-K'``.
+        mode : str
+            ``'by_concentration'`` — one salt, all concentrations overlaid
+            (requires ``salt_key``).
+            ``'by_salt'`` — one concentration, all salts overlaid
+            (requires ``concentration``).
+        salt_key : str
+            Salt key (e.g. ``'NaCl'``).  Required for ``mode='by_concentration'``.
+        concentration : str
+            Concentration key (e.g. ``'0.11M'``).  Required for ``mode='by_salt'``.
+        salts : list of str, optional
+            Subset of salt keys for ``mode='by_salt'``.
+        concentrations : list of str, optional
+            Subset of concentration keys for ``mode='by_concentration'``.
+        xlim, ylim : tuple, optional
+            ``(min, max)`` axis limits.
+        linewidth : float
+            g(r) curve width.
+        line_alpha : float
+            Curve opacity.
+        conc_colors : list, optional
+            Explicit colours for ``mode='by_concentration'``.  If ``None``, a
+            sequential gradient from the salt's base colour is used.
+        linestyles : list, optional
+            Line-style per curve; cycles if shorter than the number of curves.
+        fill_curves : bool
+            Fill area under each g(r) curve.
+        fill_alpha : float
+            Fill opacity.
+        label_fontsize, tick_fontsize : int
+            Font sizes for axis labels and tick marks.
+        label_fontweight : str
+            Font weight for axis labels.
+        show_legend : bool
+            Display legend.
+        legend_fontsize, legend_fontweight, legend_framealpha,
+        legend_ncol, legend_location, legend_bbox : various
+            Legend styling parameters.
+        show_grid : bool
+            Display a grid.
+        grid_alpha : float
+            Grid opacity.
+        xlabel_text, ylabel_text : str
+            Axis label strings.
+        title_text : str, optional
+            Override the auto-generated title.
+        show_title : bool
+            Show a title on the plot.
+        title_fontsize, title_fontweight : various
+            Title styling.
+        figsize : tuple
+            Figure size ``(width, height)`` in inches.
+        dpi : int
+            Resolution for the saved PNG.
+        save_plot : bool
+            Save PNG to the current working directory.
+        print_summary : bool
+            Print a loading summary.
+        force_rerun : bool
+            Ignore in-memory cache and reload from disk.
+        save_cache : bool
+            Store loaded data in the in-memory session cache.
+        concentration_map : dict, optional
+            Per-salt concentration overrides for ``mode='by_salt'``.
+            Format: ``{salt_key: actual_conc_key}``.
+
+        Returns
+        -------
+        dict
+            ``{label: {'r': np.ndarray, 'g_r': np.ndarray}}`` for each plotted curve.
+        """
+        import sys
+        import os
+        import re as _re
+        import glob
+        import time
+
+        # Lazy-init in-memory cache
+        if not hasattr(self, '_loaded_caches'):
+            self._loaded_caches = {}
+
+        # ── Identify moiety from group1_sel string ────────────────────────────
+        def _identify_moiety(g1):
+            # Use pairs of distinctive atoms for robustness
+            if 'name N6' in g1 or ('name C10' in g1 and 'name C11' in g1):
+                return 'quinolone'
+            if 'name N13' in g1 or 'name N16' in g1:
+                return 'piperazine'
+            if 'name O1' in g1 and 'name O3' in g1:
+                return 'carboxylic_acid'
+            if 'name C7' in g1 and 'name C9' in g1:
+                return 'cyclopropyl'
+            return None
+
+        # ── Identify ion/molecule label from group2_sel string ────────────────
+        _G2_MAP = [
+            ('name NA', 'NA'),
+            ('name MG', 'MG'),
+            ('name CA', 'CA'),
+            ('name CL', 'CL'),
+            ('name K',  'K'),
+            ('name OW', 'Ow'),
+            ('name Ow', 'Ow'),
+        ]
+
+        def _identify_ion(g2):
+            for pattern, label in _G2_MAP:
+                if pattern in g2:
+                    return label
+            return None
+
+        # ── Load all organic RDF pairs from a folder ──────────────────────────
+        def _load_organic_cache(folder):
+            cache_key = f"{folder}|organic_npz"
+            _mem = self._loaded_caches
+            if not force_rerun and cache_key in _mem:
+                print(f"    ✓ INSTANT: from memory cache")
+                sys.stdout.flush()
+                return _mem[cache_key]
+
+            npz_list = glob.glob(os.path.join(folder, 'rdf_cache_*.npz'))
+            if not npz_list:
+                print(f"    ⚠ No rdf_cache_*.npz in: {folder}")
+                sys.stdout.flush()
+                return {}
+
+            print(f"    ⟳ Scanning {len(npz_list)} npz files...", end='', flush=True)
+            t0 = time.time()
+            candidates = {}  # key -> list of (bw, step, mtime, bins, rdf)
+            for npz_path in npz_list:
+                try:
+                    data = np.load(npz_path, allow_pickle=True)
+                    if 'group1_sel' not in data.files:
+                        continue
+                    g1 = str(data['group1_sel'])
+                    g2 = str(data['group2_sel'])
+                    bw = float(data['bin_width']) if 'bin_width' in data.files else 999.0
+                    st = int(data['step'])      if 'step'      in data.files else 999
+                    moiety    = _identify_moiety(g1)
+                    ion_label = _identify_ion(g2)
+                    if moiety is None or ion_label is None:
+                        continue
+                    key   = f'{moiety}-{ion_label}'
+                    mtime = os.path.getmtime(npz_path)
+                    if key not in candidates:
+                        candidates[key] = []
+                    candidates[key].append(
+                        (bw, st, mtime, data['bins'].copy(), data['rdf'].copy())
+                    )
+                except Exception:
+                    continue
+
+            # Pick best file per pair: prefer bw≈0.1, then smallest step, then newest
+            final = {}
+            for key, entries in candidates.items():
+                entries.sort(key=lambda x: (abs(x[0] - 0.1), x[1], -x[2]))
+                final[key] = {'bins': entries[0][3], 'rdf': entries[0][4]}
+
+            print(f" done ({time.time() - t0:.1f}s, {len(final)} pairs found)")
+            sys.stdout.flush()
+            if save_cache:
+                _mem[cache_key] = final
+            return final
+
+        # ── Gradient colours from a base colour ──────────────────────────────
+        def _gradient_colors(base_color, n):
+            import matplotlib.colors as mc
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(frac * rgba + (1 - frac) * white) for frac in fracs]
+
+        def _parse_conc(c):
+            m = _re.search(r'[\d.]+', c)
+            return float(m.group()) if m else 0.0
+
+        print(f"\n═══ compare_organic_rdfs START (mode={mode}, pair={rdf_pair}) ═══")
+        sys.stdout.flush()
+
+        datasets = []
+
+        # ═════════════════════════════════════════════════════════════════════
+        # Collect datasets
+        # ═════════════════════════════════════════════════════════════════════
+        if mode == 'by_concentration':
+            if salt_key is None:
+                raise ValueError("mode='by_concentration' requires salt_key.")
+            if salt_key not in self.salt_data:
+                raise KeyError(f"salt_key '{salt_key}' not found in salt_data.")
+
+            salt_info = self.salt_data[salt_key]
+            conc_keys = list(salt_info['concentrations'].keys())
+            if concentrations is not None:
+                conc_keys = [c for c in conc_keys if c in concentrations]
+            conc_keys = sorted(conc_keys, key=_parse_conc)
+
+            base_color = salt_info.get('color', 'steelblue')
+            colors = conc_colors if conc_colors else _gradient_colors(base_color, len(conc_keys))
+
+            for i, ck in enumerate(conc_keys):
+                conc_info = salt_info['concentrations'][ck]
+                folder    = conc_info['folder']
+                label     = conc_info.get('label', ck)
+                print(f"  → {label}: {folder}")
+                sys.stdout.flush()
+                cache = _load_organic_cache(folder)
+                if not cache:
+                    continue
+                if rdf_pair not in cache:
+                    print(f"    ⚠ '{rdf_pair}' not found; available: {sorted(cache.keys())}")
+                    continue
+                datasets.append({'label': label, 'color': colors[i], 'rdf': cache[rdf_pair]})
+
+        elif mode == 'by_salt':
+            if concentration is None:
+                raise ValueError("mode='by_salt' requires concentration.")
+
+            salt_keys = list(self.salt_data.keys())
+            if salts is not None:
+                salt_keys = [s for s in salt_keys if s in salts]
+
+            for sk in salt_keys:
+                salt_info   = self.salt_data[sk]
+                actual_conc = (concentration_map or {}).get(sk, concentration)
+                if actual_conc not in salt_info['concentrations']:
+                    print(f"  ⚠ '{sk}' has no concentration '{actual_conc}', skipping.")
+                    continue
+                conc_info = salt_info['concentrations'][actual_conc]
+                folder    = conc_info['folder']
+                label     = salt_info.get('label', sk)
+                color     = salt_info.get('color', None)
+                print(f"  → {label} [{actual_conc}]: {folder}")
+                sys.stdout.flush()
+                cache = _load_organic_cache(folder)
+                if not cache:
+                    continue
+                if rdf_pair not in cache:
+                    print(f"    ⚠ '{rdf_pair}' not found; available: {sorted(cache.keys())}")
+                    continue
+                datasets.append({'label': label, 'color': color, 'rdf': cache[rdf_pair]})
+
+        else:
+            raise ValueError(f"Unknown mode '{mode}'. Use 'by_concentration' or 'by_salt'.")
+
+        if not datasets:
+            print("No data loaded. Check folder paths and rdf_pair name.")
+            return {}
+
+        if print_summary:
+            print(f"\n── compare_organic_rdfs (mode={mode}, pair={rdf_pair}) ──")
+            for d in datasets:
+                bins = d['rdf']['bins']
+                print(f"  {d['label']:25s}  r=[{bins[0]:.2f}, {bins[-1]:.2f}] Å, n={len(bins)}")
+        sys.stdout.flush()
+
+        # ═════════════════════════════════════════════════════════════════════
+        # Plot
+        # ═════════════════════════════════════════════════════════════════════
+        n = len(datasets)
+        _ls_cycle = linestyles if linestyles else ['-']
+        _ls_list  = [_ls_cycle[i % len(_ls_cycle)] for i in range(n)]
+
+        fig, ax = plt.subplots(figsize=figsize)
+        plot_data = {}
+
+        for i, d in enumerate(datasets):
+            rdf_info = d['rdf']
+            bins  = rdf_info['bins']
+            g_r   = rdf_info['rdf']
+            color = d['color']
+            ls    = _ls_list[i]
+            ax.plot(bins, g_r, label=d['label'],
+                    color=color, linewidth=linewidth,
+                    linestyle=ls, alpha=line_alpha)
+            if fill_curves:
+                ax.fill_between(bins, g_r, alpha=fill_alpha, color=color)
+            plot_data[d['label']] = {'r': bins, 'g_r': g_r}
+
+        ax.set_xlabel(xlabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+
+        if show_title:
+            _MOIETY_LABELS = {
+                'quinolone':       'Quinolone',
+                'piperazine':      'Piperazine',
+                'carboxylic_acid': 'Carboxylic Acid',
+                'cyclopropyl':     'Cyclopropyl',
+            }
+            _ION_DISPLAY = {
+                'NA': 'Na⁺', 'K': 'K⁺', 'MG': 'Mg²⁺', 'CA': 'Ca²⁺',
+                'CL': 'Cl⁻', 'Ow': 'Water',
+            }
+            if title_text:
+                _title = title_text
+            else:
+                parts   = rdf_pair.rsplit('-', 1)
+                m_label = _MOIETY_LABELS.get(parts[0], parts[0]) if len(parts) == 2 else rdf_pair
+                i_label = _ION_DISPLAY.get(parts[1], parts[1])   if len(parts) == 2 else ''
+                if mode == 'by_concentration':
+                    _title = f"{salt_key} — {m_label}↔{i_label} g(r)"
+                else:
+                    _title = f"{m_label}↔{i_label} g(r) at {concentration}"
+            ax.set_title(_title, fontsize=title_fontsize, fontweight=title_fontweight)
+
+        if show_legend:
+            _legend_kw = dict(
+                loc=legend_location,
+                framealpha=legend_framealpha,
+                fontsize=legend_fontsize,
+                ncol=legend_ncol,
+            )
+            if legend_bbox is not None:
+                _legend_kw['bbox_to_anchor'] = legend_bbox
+            legend = ax.legend(**_legend_kw)
+            for txt in legend.get_texts():
+                txt.set_fontweight(legend_fontweight)
+
+        if show_grid:
+            ax.grid(True, alpha=grid_alpha, linestyle='--')
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+
+        plt.tight_layout()
+
+        if save_plot:
+            pair_str = rdf_pair.replace('-', '_')
+            if mode == 'by_concentration':
+                fname = f"rdf_organic_{salt_key}_{pair_str}_by_conc.png"
+            else:
+                conc_str = concentration.replace('.', 'p').replace('/', '_')
+                fname = f"rdf_organic_{pair_str}_{conc_str}_by_salt.png"
+            plt.savefig(fname, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved: {fname}")
+
+        plt.show()
+        return plot_data
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def _load_organic_cache_for_folder(self, folder, force_rerun=False, save_cache=True):
+        """Load and cache all moiety-ion RDF pairs from rdf_cache_*.npz in *folder*.
+
+        Returns dict: ``{pair_str: {'bins': ndarray, 'rdf': ndarray}, ...}``
+        """
+        import glob, os, time, re as _re2
+        cache_key = f"{folder}|organic_npz"
+        if not force_rerun and cache_key in self._loaded_caches:
+            return self._loaded_caches[cache_key]
+
+        def _identify_moiety(sel):
+            s = sel.upper()
+            if 'N6' in s or ('C10' in s and 'C11' in s):
+                return 'quinolone'
+            if 'N13' in s or 'N16' in s:
+                return 'piperazine'
+            if 'O1' in s and 'O3' in s:
+                return 'carboxylic_acid'
+            if 'C7' in s and 'C9' in s:
+                return 'cyclopropyl'
+            return None
+
+        def _identify_ion(sel):
+            s = sel.upper()
+            for lbl in ('NA', 'MG', 'CA', 'CL', 'OW', 'K'):
+                if lbl in s:
+                    return 'Ow' if lbl == 'OW' else lbl
+            return None
+
+        npz_list = glob.glob(os.path.join(folder, 'rdf_cache_*.npz'))
+        if not npz_list:
+            return {}
+
+        candidates = {}
+        for npz_path in npz_list:
+            try:
+                data = np.load(npz_path, allow_pickle=True)
+                if 'group1_sel' not in data.files:
+                    continue
+                g1 = str(data['group1_sel'])
+                g2 = str(data['group2_sel'])
+                bw = float(data['bin_width']) if 'bin_width' in data.files else 999.0
+                st = int(data['step'])        if 'step'      in data.files else 999
+                moiety    = _identify_moiety(g1)
+                ion_label = _identify_ion(g2)
+                if moiety is None or ion_label is None:
+                    continue
+                key   = f'{moiety}-{ion_label}'
+                mtime = os.path.getmtime(npz_path)
+                candidates.setdefault(key, []).append(
+                    (bw, st, mtime, data['bins'].copy(), data['rdf'].copy())
+                )
+            except Exception:
+                continue
+
+        final = {}
+        for key, entries in candidates.items():
+            entries.sort(key=lambda x: (abs(x[0] - 0.1), x[1], -x[2]))
+            final[key] = {'bins': entries[0][3], 'rdf': entries[0][4]}
+
+        if save_cache:
+            self._loaded_caches[cache_key] = final
+        return final
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def compare_organic_rdfs_multipair(
+        self,
+        pairs,
+        salt_for_ion,
+        concentrations=None,
+        conc_label_map=None,
+        xlim=None, ylim=None,
+        colors=None,
+        custom_labels=None,
+        linestyles=None,
+        linewidth=3,
+        line_alpha=0.85,
+        label_fontsize=22, label_fontweight='bold',
+        tick_fontsize=18,
+        legend_fontsize=18, legend_fontweight='bold',
+        legend_ncol=1, legend_framealpha=0.0,
+        legend_location='best', legend_bbox=None,
+        show_grid=False, grid_alpha=0.3,
+        xlabel_text='r (Å)', ylabel_text='g(r)',
+        show_title=False, title_fontsize=22, title_fontweight='bold',
+        figsize=(8, 6), dpi=600,
+        save_plot=True, filename_prefix='rdf_organic_multipair',
+        force_rerun=False, save_cache=True,
+    ):
+        """Plot multiple moiety-ion RDF pairs on ONE figure, one figure per concentration.
+
+        Parameters
+        ----------
+        pairs : list of str
+            e.g. ``['quinolone-NA', 'quinolone-MG', 'carboxylic_acid-NA', ...]``
+        salt_for_ion : dict
+            Maps ion label → salt key, e.g. ``{'NA': 'NaCl', 'MG': 'MgCl2'}``.
+        concentrations : list of str, optional
+            Concentration keys to iterate over (taken from the first salt if None).
+        conc_label_map : dict, optional
+            Per-salt concentration override, e.g.
+            ``{'MgCl2': {'0.11M': '0.11M', '0.2M': '0.21M', '0.41M': '0.42M'}}``.
+            Use when different salts have different concentration keys for the
+            same physical concentration.
+        colors : dict, optional
+            ``{pair: color}`` overrides.
+        custom_labels : dict, optional
+            ``{pair: label_string}`` for the legend (supports LaTeX).
+        linestyles : list, optional
+            Cycle of linestyles, one per pair.
+        """
+        import sys
+        import re as _re
+
+        def _parse_conc(c):
+            m = _re.search(r'[\d.]+', c)
+            return float(m.group()) if m else 0.0
+
+        # Default colors / labels / linestyles
+        _default_colors = [
+            'red', 'darkred', 'blue', 'darkblue',
+            'black', 'gray', 'green', 'darkgreen',
+        ]
+        _colors     = colors or {}
+        _labels     = custom_labels or {}
+        _ls_cycle   = linestyles or ['-', '--']
+        _ls_list    = {p: _ls_cycle[i % len(_ls_cycle)] for i, p in enumerate(pairs)}
+        _color_list = {p: _colors.get(p, _default_colors[i % len(_default_colors)])
+                       for i, p in enumerate(pairs)}
+
+        # Build concentration list from the first salt if not given
+        if concentrations is None:
+            first_salt = next(iter(salt_for_ion.values()))
+            concentrations = sorted(self.salt_data[first_salt]['concentrations'].keys(),
+                                    key=_parse_conc)
+
+        print(f"\n═══ compare_organic_rdfs_multipair: {len(pairs)} pairs × "
+              f"{len(concentrations)} concentrations ═══")
+        sys.stdout.flush()
+
+        for conc in concentrations:
+            fig, ax = plt.subplots(figsize=figsize)
+            plotted = 0
+
+            for pair in pairs:
+                ion = pair.rsplit('-', 1)[-1]
+                salt_key = salt_for_ion.get(ion)
+                if salt_key is None:
+                    print(f"  ⚠ No salt mapped for ion '{ion}' (pair={pair}), skipping.")
+                    continue
+
+                # Resolve concentration key for this salt
+                actual_conc = conc
+                if conc_label_map and salt_key in conc_label_map:
+                    actual_conc = conc_label_map[salt_key].get(conc, conc)
+
+                salt_concs = self.salt_data[salt_key]['concentrations']
+                if actual_conc not in salt_concs:
+                    print(f"  ⚠ {salt_key} has no conc '{actual_conc}', skipping {pair}.")
+                    continue
+
+                folder = salt_concs[actual_conc]['folder']
+                cache  = self._load_organic_cache_for_folder(folder, force_rerun, save_cache)
+                if pair not in cache:
+                    print(f"  ⚠ '{pair}' not in cache for {salt_key}@{actual_conc}. "
+                          f"Available: {sorted(cache.keys())}")
+                    continue
+
+                rdf_info = cache[pair]
+                bins = rdf_info['bins']
+                g_r  = rdf_info['rdf']
+                lbl  = _labels.get(pair, pair)
+                ax.plot(bins, g_r,
+                        label=lbl,
+                        color=_color_list[pair],
+                        linestyle=_ls_list[pair],
+                        linewidth=linewidth,
+                        alpha=line_alpha)
+                plotted += 1
+
+            if plotted == 0:
+                plt.close(fig)
+                print(f"  ⚠ No data for conc={conc}, skipping figure.")
+                continue
+
+            if xlim:
+                ax.set_xlim(xlim)
+            if ylim:
+                ax.set_ylim(ylim)
+            ax.set_xlabel(xlabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax.tick_params(axis='both', labelsize=tick_fontsize)
+            if show_grid:
+                ax.grid(True, alpha=grid_alpha)
+            if show_title:
+                ax.set_title(f'{conc}', fontsize=title_fontsize, fontweight=title_fontweight)
+            ax.legend(fontsize=legend_fontsize,
+                      prop={'weight': legend_fontweight},
+                      framealpha=legend_framealpha,
+                      ncol=legend_ncol,
+                      loc=legend_location,
+                      bbox_to_anchor=legend_bbox)
+            plt.tight_layout()
+
+            if save_plot:
+                conc_str = conc.replace('.', 'p').replace('/', '_')
+                fname = f"{filename_prefix}_{conc_str}.png"
+                plt.savefig(fname, dpi=dpi, bbox_inches='tight')
+                print(f"✓ Saved: {fname}")
+
+            plt.show()
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def compare_organic_rdfs_single_axes(
+        self,
+        pairs,
+        salt_for_ion,
+        concentrations=None,
+        conc_label_map=None,
+        xlim=None, ylim=None,
+        colors=None,
+        custom_labels=None,
+        ion_linestyles=None,
+        linewidth=3,
+        line_alpha=0.85,
+        label_fontsize=22, label_fontweight='bold',
+        tick_fontsize=18,
+        legend_fontsize=16, legend_fontweight='bold',
+        legend_ncol=1,  # kept for backwards compatibility; use pairs_legend_ncol / conc_legend_ncol instead
+        pairs_legend_ncol=1, conc_legend_ncol=1,
+        legend_framealpha=0.0,
+        pairs_legend_location='upper right', pairs_legend_bbox=None,
+        conc_legend_location='upper left', conc_legend_bbox=None,
+        show_grid=False, grid_alpha=0.3,
+        xlabel_text='r (Å)', ylabel_text='g(r)',
+        figsize=(10, 7), dpi=600,
+        save_plot=True, filename='rdf_organic_single.png',
+        force_rerun=False, save_cache=True,
+    ):
+        """Single axes: all pairs × all concentrations on ONE figure.
+
+        Color hue = pair (from *colors*).
+        Color shade = concentration — light (low) → dark (high), using the same
+        gradient as ``compare_organic_rdfs(mode='by_concentration')``.
+        Linestyle = ion type (from *ion_linestyles*, default ``{'NA': '-', 'MG': '--'}``),
+        so cations from different salts are visually distinct.
+        Legend shows one entry per pair (darkest shade = highest concentration).
+        """
+        import sys
+        import re as _re
+        import numpy as np
+        import matplotlib.colors as mc
+
+        def _parse_conc(c):
+            m = _re.search(r'[\d.]+', c)
+            return float(m.group()) if m else 0.0
+
+        def _gradient_shades(base_color, n):
+            """n shades from 35 % (lightest/lowest conc) to 100 % (darkest/highest conc)."""
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        _default_colors = [
+            'tab:red', 'darkred', 'tab:blue', 'darkblue',
+            'black', 'dimgray', 'tab:green', 'darkgreen',
+        ]
+        _colors = colors or {}
+        _labels = custom_labels or {}
+        _ion_ls = ion_linestyles if ion_linestyles is not None else {'NA': '-', 'MG': '--'}
+        _col_base = {p: _colors.get(p, _default_colors[i % len(_default_colors)])
+                     for i, p in enumerate(pairs)}
+
+        if concentrations is None:
+            first_salt = next(iter(salt_for_ion.values()))
+            concentrations = sorted(self.salt_data[first_salt]['concentrations'].keys(),
+                                    key=_parse_conc)
+        concentrations = sorted(concentrations, key=_parse_conc)
+        n_conc = len(concentrations)
+
+        # Pre-compute per-pair shade palette (index 0 = lightest = lowest conc)
+        _shades = {p: _gradient_shades(_col_base[p], n_conc) for p in pairs}
+
+        print(f"\n═══ compare_organic_rdfs_single_axes: {len(pairs)} pairs × "
+              f"{n_conc} concentrations on one axes ═══")
+        sys.stdout.flush()
+
+        fig, ax = plt.subplots(figsize=figsize)
+
+        for ci, conc in enumerate(concentrations):
+            for pair in pairs:
+                ion      = pair.rsplit('-', 1)[-1]
+                salt_key = salt_for_ion.get(ion)
+                if salt_key is None:
+                    continue
+
+                actual_conc = conc
+                if conc_label_map and salt_key in conc_label_map:
+                    actual_conc = conc_label_map[salt_key].get(conc, conc)
+
+                salt_concs = self.salt_data[salt_key]['concentrations']
+                if actual_conc not in salt_concs:
+                    print(f"  ⚠ {salt_key} has no conc '{actual_conc}', skipping {pair}.")
+                    continue
+
+                folder = salt_concs[actual_conc]['folder']
+                cache  = self._load_organic_cache_for_folder(folder, force_rerun, save_cache)
+                if pair not in cache:
+                    continue
+
+                bins  = cache[pair]['bins']
+                g_r   = cache[pair]['rdf']
+                shade = _shades[pair][ci]
+                ls    = _ion_ls.get(ion, '-')
+
+                # All lines suppressed from auto-legend; handled explicitly below
+                ax.plot(bins, g_r,
+                        label='_nolegend_',
+                        color=shade,
+                        linestyle=ls,
+                        linewidth=linewidth,
+                        alpha=line_alpha)
+
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+        ax.set_xlabel(xlabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+        if show_grid:
+            ax.grid(True, alpha=grid_alpha)
+
+        # ── Two independent legends ───────────────────────────────────────────
+        from matplotlib.lines import Line2D as _Line2D
+        _leg_prop = {'size': legend_fontsize, 'weight': legend_fontweight}
+
+        def _resolve_loc(location, bbox):
+            """Accept either a string ('upper right') or an (x, y) tuple.
+            When a tuple is given it becomes bbox_to_anchor and the anchor
+            corner (loc) is inferred from the position:
+              x < 0.5 → left,  x >= 0.5 → right
+              y < 0.5 → lower, y >= 0.5 → upper
+            So (0.02, 0.02) → 'lower left' and (0.98, 0.98) → 'upper right'.
+            An explicit bbox always overrides."""
+            if bbox is not None:
+                return location, bbox
+            if isinstance(location, tuple):
+                x, y = location
+                h = 'left' if x < 0.5 else 'right'
+                v = 'lower' if y < 0.5 else 'upper'
+                return f'{v} {h}', location
+            return location, None
+
+        # Legend 1 — RDF pairs (one entry per pair, darkest shade, correct linestyle)
+        _pair_handles = []
+        for p in pairs:
+            _c  = _shades[p][-1]
+            _ls = _ion_ls.get(p.rsplit('-', 1)[-1], '-')
+            _pair_handles.append(_Line2D(
+                [], [], color=_c, linewidth=linewidth, linestyle=_ls,
+                label=_labels.get(p, p),
+            ))
+        _ploc, _pbbox = _resolve_loc(pairs_legend_location, pairs_legend_bbox)
+        leg1 = ax.legend(
+            handles=_pair_handles,
+            prop=_leg_prop,
+            framealpha=legend_framealpha,
+            ncol=pairs_legend_ncol,
+            loc=_ploc,
+            bbox_to_anchor=_pbbox,
+        )
+        ax.add_artist(leg1)   # anchor it so the second legend doesn't replace it
+
+        # Legend 2 — concentrations (independent gray gradient)
+        _cshades = _gradient_shades('dimgray', n_conc)
+        _conc_handles = []
+        for ci2, conc in enumerate(concentrations):
+            _conc_handles.append(_Line2D(
+                [], [], color=_cshades[ci2], linewidth=linewidth, linestyle='-',
+                label=conc,
+            ))
+        _cloc, _cbbox = _resolve_loc(conc_legend_location, conc_legend_bbox)
+        ax.legend(
+            handles=_conc_handles,
+            title='Concentration',
+            prop=_leg_prop,
+            title_fontproperties=_leg_prop,
+            framealpha=legend_framealpha,
+            ncol=conc_legend_ncol,
+            loc=_cloc,
+            bbox_to_anchor=_cbbox,
+        )
+
+        if save_plot:
+            plt.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved: {filename}")
+
+        plt.show()
+
+    def compare_organic_rdfs_multipair_panel(
+        self,
+        pairs,
+        salt_for_ion,
+        concentrations=None,
+        conc_label_map=None,
+        ncols=2,
+        conc_titles=None,
+        xlim=None, ylim=None,
+        colors=None,
+        custom_labels=None,
+        linestyles=None,
+        linewidth=3,
+        line_alpha=0.85,
+        label_fontsize=18, label_fontweight='bold',
+        tick_fontsize=14,
+        legend_fontsize=14, legend_fontweight='bold',
+        legend_ncol=1, legend_framealpha=0.0,
+        legend_location='best', legend_bbox=None,
+        show_grid=False, grid_alpha=0.3,
+        xlabel_text='r (Å)', ylabel_text='g(r)',
+        show_conc_titles=True, conc_title_fontsize=14, conc_title_fontweight='bold',
+        subplot_wspace=0.3, subplot_hspace=0.35,
+        figsize=None, dpi=600,
+        save_plot=True, filename='rdf_organic_multipair_panel.png',
+        force_rerun=False, save_cache=True,
+    ):
+        """Single figure with one subplot per concentration, all pairs overlaid.
+
+        Parameters
+        ----------
+        pairs : list of str
+            Moiety–ion pairs, e.g. ``['quinolone-NA', 'quinolone-MG', ...]``.
+        salt_for_ion : dict
+            Ion label → salt key, e.g. ``{'NA': 'NaCl', 'MG': 'MgCl2'}``.
+        concentrations : list of str, optional
+            Concentration keys to iterate over.
+        conc_label_map : dict, optional
+            Per-salt concentration key override.
+        ncols : int
+            Number of subplot columns (rows computed automatically).
+        conc_titles : dict, optional
+            ``{conc_key: title_string}`` for per-subplot titles.
+        """
+        import sys
+        import re as _re
+        import math
+
+        def _parse_conc(c):
+            m = _re.search(r'[\d.]+', c)
+            return float(m.group()) if m else 0.0
+
+        _default_colors = [
+            'red', 'darkred', 'blue', 'darkblue',
+            'black', 'gray', 'green', 'darkgreen',
+        ]
+        _colors   = colors or {}
+        _labels   = custom_labels or {}
+        _ls_cycle = linestyles or ['-', '--']
+        _ls_list  = {p: _ls_cycle[i % len(_ls_cycle)] for i, p in enumerate(pairs)}
+        _col_list = {p: _colors.get(p, _default_colors[i % len(_default_colors)])
+                     for i, p in enumerate(pairs)}
+
+        if concentrations is None:
+            first_salt = next(iter(salt_for_ion.values()))
+            concentrations = sorted(self.salt_data[first_salt]['concentrations'].keys(),
+                                    key=_parse_conc)
+
+        n_conc = len(concentrations)
+        ncols  = min(ncols, n_conc)
+        nrows  = math.ceil(n_conc / ncols)
+
+        if figsize is None:
+            figsize = (ncols * 6, nrows * 5)
+
+        print(f"\n═══ compare_organic_rdfs_multipair_panel: {len(pairs)} pairs × "
+              f"{n_conc} concentrations → {nrows}×{ncols} grid ═══")
+        sys.stdout.flush()
+
+        fig, axes = plt.subplots(nrows, ncols, figsize=figsize, squeeze=False)
+
+        for idx, conc in enumerate(concentrations):
+            row, col = divmod(idx, ncols)
+            ax = axes[row][col]
+
+            for pair in pairs:
+                ion      = pair.rsplit('-', 1)[-1]
+                salt_key = salt_for_ion.get(ion)
+                if salt_key is None:
+                    continue
+
+                actual_conc = conc
+                if conc_label_map and salt_key in conc_label_map:
+                    actual_conc = conc_label_map[salt_key].get(conc, conc)
+
+                salt_concs = self.salt_data[salt_key]['concentrations']
+                if actual_conc not in salt_concs:
+                    print(f"  ⚠ {salt_key} has no conc '{actual_conc}', skipping {pair}.")
+                    continue
+
+                folder = salt_concs[actual_conc]['folder']
+                cache  = self._load_organic_cache_for_folder(folder, force_rerun, save_cache)
+                if pair not in cache:
+                    continue
+
+                bins = cache[pair]['bins']
+                g_r  = cache[pair]['rdf']
+                lbl  = _labels.get(pair, pair) if (row == 0 and col == 0) else None
+                ax.plot(bins, g_r,
+                        label=lbl,
+                        color=_col_list[pair],
+                        linestyle=_ls_list[pair],
+                        linewidth=linewidth,
+                        alpha=line_alpha)
+
+            if xlim:
+                ax.set_xlim(xlim)
+            if ylim:
+                ax.set_ylim(ylim)
+            ax.set_xlabel(xlabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax.tick_params(axis='both', labelsize=tick_fontsize)
+            if show_grid:
+                ax.grid(True, alpha=grid_alpha)
+            if show_conc_titles:
+                title = (conc_titles or {}).get(conc, conc)
+                ax.set_title(title, fontsize=conc_title_fontsize,
+                             fontweight=conc_title_fontweight)
+            # Legend only on first subplot
+            if row == 0 and col == 0:
+                ax.legend(fontsize=legend_fontsize,
+                          prop={'weight': legend_fontweight},
+                          framealpha=legend_framealpha,
+                          ncol=legend_ncol,
+                          loc=legend_location,
+                          bbox_to_anchor=legend_bbox)
+
+        # Hide any unused axes
+        for idx in range(n_conc, nrows * ncols):
+            row, col = divmod(idx, ncols)
+            axes[row][col].set_visible(False)
+
+        plt.subplots_adjust(wspace=subplot_wspace, hspace=subplot_hspace)
+
+        if save_plot:
+            plt.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved: {filename}")
+
+        plt.show()
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def compare_ion_solvation_shells_multi_concentration(
+        self,
+        ion_type,
+        salts=None,
+        concentrations=None,
+        filename_pattern='ion_solvation_shells_by_type_cache.pkl',
+        use_loaded_data=False,  # Use data from load_all_salts() instead of files
+        # ── Layout ───────────────────────────────────────────────────────────
+        layout='auto',  # 'auto', 'overlay', or 'panel'
+        figsize=(8, 6),  # Figure size (for single salt) or per-panel size
+        figsize_per_panel=(8, 6),  # DEPRECATED: use figsize instead
+        max_cols=2,
+        # ── Plot options ─────────────────────────────────────────────────────
+        plot_range=12,
+        show_rcn=False,
+        rcn_scale_factor=4.0,
+        density=0.0334,  # Bulk number density for RCN calculation (molecules/Å³, default=water at 298K)
+        # ── Shell boundaries ─────────────────────────────────────────────────
+        reference_concentration=None,  # Which concentration's boundaries to show (None = first)
+        show_boundaries_for='reference',  # 'reference', 'all', or 'none'
+        shell_boundaries=None,  # Manual override: dict like {'shell_1': (0, 2.88), 'shell_2': (2.88, 5.03), 'bulk': (5.03, np.inf)}
+        # ── Typography ───────────────────────────────────────────────────────
+        font_size=12,
+        font_weight='normal',
+        title_font_size=14,
+        title_font_weight='bold',
+        show_title=True,
+        label_font_size=None,
+        tick_font_size=None,
+        legend_font_size=None,
+        shell_label_font_size=None,
+        shell_label_font_weight='bold',
+        rcn_label_font_size=None,
+        # ── Lines ────────────────────────────────────────────────────────────
+        rdf_linewidth=2.0,
+        rdf_linestyle='-',
+        rdf_color='k',  # RDF curve color (can be overridden by gradient)
+        rcn_linewidth=1.5,
+        rcn_linestyle='--',
+        rcn_alpha=0.7,
+        rcn_color=None,  # None → 'darkred' (cation) / 'darkblue' (anion)
+        # ── Color gradients ──────────────────────────────────────────────────
+        color_range=(0.35, 1.0),  # (lightest, darkest) for concentration gradient
+        # ── Shaded regions ───────────────────────────────────────────────────
+        shell_alpha=0.4,
+        # ── Legend ───────────────────────────────────────────────────────────
+        # Line style legend (g(r), RCN(r))
+        show_linestyle_legend=True,
+        linestyle_legend_loc='upper left',
+        linestyle_legend_bbox_to_anchor=None,
+        # Concentration legend (with salt name header)
+        show_concentration_legend=True,
+        concentration_legend_loc='upper right',
+        concentration_legend_bbox_to_anchor=None,
+        # Shared legend style
+        legend_frameon=False,
+        legend_framealpha=0.9,
+        legend_handlelength=2.0,      # Length of legend handle (line sample)
+        legend_handletextpad=0.5,     # Space between handle and text
+        # ── Output ───────────────────────────────────────────────────────────
+        save_plot=True,
+        save_log=True,
+        dpi=300,
+        output_filename=None,
+    ):
+        '''
+        Compare ion solvation shells (RDF + boundaries) across concentrations.
+        
+        For single salt: overlay all concentrations on one plot.
+        For multiple salts: create panels (one per salt) with concentrations overlaid.
+        
+        Parameters
+        ----------
+        ion_type : str
+            Ion to compare (e.g., 'Na', 'K', 'Mg', 'Cl')
+        salts : list of str, optional
+            List of salt keys to compare (e.g., ['NaCl', 'KCl']). If None, uses all available.
+        concentrations : list of str, optional
+            List of concentrations to compare (e.g., ['0.11M', '0.2M']). If None, uses all available.
+        filename_pattern : str
+            Filename for shell cache files, default='ion_solvation_shells_by_type_cache.pkl'
+        layout : str
+            'auto' (overlay for single salt, panel for multiple), 'overlay', or 'panel'
+        figsize : tuple
+            Figure size (width, height), default=(8, 6)
+        figsize_per_panel : tuple
+            DEPRECATED: use figsize instead
+        max_cols : int
+            Maximum columns for panel layout, default=2
+        plot_range : float
+            Maximum r value for plotting, default=12
+        show_rcn : bool
+            Whether to show RCN curves overlaid on RDF, default=False
+        rcn_scale_factor : float
+            Scale factor for RCN y-axis, default=4.0
+        density : float
+            Bulk number density for RCN calculation (molecules/Å³), default=0.0334 (water at 298K)
+        reference_concentration : str or None
+            Which concentration's shell boundaries to display (None = first/lowest)
+        show_boundaries_for : str
+            'reference' (show only reference conc boundaries), 'all' (show all - may be cluttered),
+            'none' (no shaded regions)
+        shell_boundaries : dict or None
+            Manual override for shell boundaries. If provided, uses these boundaries instead of 
+            loaded ones. Format: {'shell_1': (r_min, r_max), 'shell_2': (r_min, r_max), 
+            'bulk': (r_min, np.inf)}. Example: {'shell_1': (0, 2.88), 'shell_2': (2.88, 5.03), 
+            'bulk': (5.03, np.inf)}
+        font_size : float
+            Base font size, default=12
+        font_weight : str
+            Base font weight, default='normal'
+        title_font_size : float
+            Title font size, default=14
+        title_font_weight : str
+            Title font weight, default='bold'
+        show_title : bool
+            Whether to show subplot titles, default=True
+        label_font_size : float or None
+            Axis label font size; None → font_size
+        tick_font_size : float or None
+            Tick label font size; None → font_size
+        legend_font_size : float or None
+            Legend font size; None → font_size - 1
+        shell_label_font_size : float or None
+            Shell region label font size; None → font_size
+        shell_label_font_weight : str
+            Shell label font weight, default='bold'
+        rcn_label_font_size : float or None
+            RCN axis label font size; None → font_size - 1
+        rdf_linewidth : float
+            g(r) line width, default=2.0
+        rdf_linestyle : str
+            g(r) line style, default='-'
+        rcn_linewidth : float
+            RCN line width, default=1.5
+        rcn_linestyle : str
+            RCN line style, default='--'
+        rcn_alpha : float
+            RCN curve alpha, default=0.7
+        color_range : tuple
+            (lightest, darkest) for concentration color gradient, default=(0.35, 1.0)
+        shell_alpha : float
+            Shell region shading alpha, default=0.4
+        legend_loc : str
+            Legend location, default='upper right'
+        legend_bbox_to_anchor : tuple or None
+            Legend anchor position
+        legend_frameon : bool
+            Whether to draw legend box, default=False
+        legend_framealpha : float
+            Legend box alpha, default=0.9
+        legend_ncol : int
+            Legend columns, default=1
+        save_plot : bool
+            Whether to save the plot, default=True
+        save_log : bool
+            Whether to save analysis log, default=True
+        dpi : int
+            Output resolution, default=300
+        output_filename : str or None
+            Output filename; None → auto-generated
+        
+        Returns
+        -------
+        shell_data : dict
+            Loaded shell data: {salt_key: {conc_key: shell_info}}
+        '''
+        import pickle
+        import matplotlib.colors as mc
+        from pathlib import Path
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Font fallbacks
+        # ═════════════════════════════════════════════════════════════════════
+        _label_fs = label_font_size if label_font_size is not None else font_size
+        _tick_fs = tick_font_size if tick_font_size is not None else font_size
+        _legend_fs = legend_font_size if legend_font_size is not None else max(font_size - 1, 6)
+        _slabel_fs = shell_label_font_size if shell_label_font_size is not None else font_size
+        _rcn_lfs = rcn_label_font_size if rcn_label_font_size is not None else max(font_size - 1, 6)
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Determine salts and concentrations
+        # ═════════════════════════════════════════════════════════════════════
+        if salts is None:
+            salts_to_compare = list(self.salt_data.keys())
+        else:
+            salts_to_compare = [s for s in salts if s in self.salt_data]
+        
+        if not salts_to_compare:
+            print("ERROR: No valid salts to compare.")
+            return None
+        
+        # Determine concentrations
+        if concentrations is None:
+            all_concs = set()
+            for salt_key in salts_to_compare:
+                all_concs.update(self.salt_data[salt_key]['concentrations'].keys())
+            concentrations = sorted(list(all_concs), key=lambda x: float(x.replace('M', '')))
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Initialize log
+        # ═════════════════════════════════════════════════════════════════════
+        log_lines = []
+        log_lines.append("="*80)
+        log_lines.append(f"ION SOLVATION SHELL COMPARISON: {ion_type}")
+        log_lines.append("="*80)
+        log_lines.append(f"Analysis Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        log_lines.append(f"Ion Type: {ion_type}")
+        log_lines.append(f"Salts: {', '.join([self.salt_data[s]['label'] for s in salts_to_compare])}")
+        log_lines.append(f"Concentrations: {', '.join(concentrations)}")
+        log_lines.append(f"Layout: {layout}")
+        log_lines.append("")
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Load shell data from all folders
+        # ═════════════════════════════════════════════════════════════════════
+        shell_data = {}
+        
+        log_lines.append("LOADING SHELL DATA")
+        log_lines.append("-"*80)
+        
+        # ─────────────────────────────────────────────────────────────────────
+        # Priority 1: Check if RDF caches are already loaded in memory
+        # ─────────────────────────────────────────────────────────────────────
+        if hasattr(self, 'loaded_rdf_caches') and self.loaded_rdf_caches:
+            log_lines.append("Using cached RDF data from load_rdf_caches()")
+            
+            for salt_key in salts_to_compare:
+                shell_data[salt_key] = {}
+                salt_label = self.salt_data[salt_key]['label']
+                
+                for conc_key in concentrations:
+                    if conc_key not in self.salt_data[salt_key]['concentrations']:
+                        continue
+                    
+                    if salt_key not in self.loaded_rdf_caches or conc_key not in self.loaded_rdf_caches[salt_key]:
+                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Not in RDF cache")
+                        continue
+                    
+                    rdf_cache = self.loaded_rdf_caches[salt_key][conc_key]
+                    
+                    # Build possible RDF keys for ion-water
+                    possible_keys = [
+                        f'{ion_type}-w',
+                        f'{ion_type}+-w',
+                        f'{ion_type}--w',
+                        f'{ion_type.upper()}-w',
+                        f'{ion_type.lower()}-w'
+                    ]
+                    
+                    rdf_found = False
+                    for rdf_key in possible_keys:
+                        if rdf_key in rdf_cache and rdf_cache[rdf_key] is not None:
+                            rdf_entry = rdf_cache[rdf_key]
+                            
+                            if isinstance(rdf_entry, dict) and 'bins' in rdf_entry and 'rdf' in rdf_entry:
+                                # Get shell boundaries if available
+                                shell_boundaries = {}
+                                if '_shell_boundaries' in rdf_cache:
+                                    # Try to find boundaries for this ion type
+                                    ion_boundaries = rdf_cache['_shell_boundaries']
+                                    for ion_key in [ion_type, ion_type.upper(), ion_type.lower(), f'{ion_type}+', f'{ion_type}-']:
+                                        if ion_key in ion_boundaries:
+                                            shell_boundaries = ion_boundaries[ion_key]
+                                            break
+                                
+                                shell_data[salt_key][conc_key] = {
+                                    'rdf_r': rdf_entry['bins'],
+                                    'rdf_g_r': rdf_entry['rdf'],
+                                    'data': shell_boundaries  # Shell boundaries from shell cache if loaded
+                                }
+                                
+                                boundary_info = " (with boundaries)" if shell_boundaries else ""
+                                log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Using cached {rdf_key}{boundary_info}")
+                                rdf_found = True
+                                break
+                    
+                    if not rdf_found:
+                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF not found in cache (tried: {', '.join(possible_keys)})")
+        
+        # ─────────────────────────────────────────────────────────────────────
+        # Priority 2: Use data already loaded via load_all_salts()
+        # ─────────────────────────────────────────────────────────────────────
+        elif use_loaded_data:
+            if not self.loaded_data:
+                log_lines.append("ERROR: use_loaded_data=True but no data loaded. Run load_all_salts() first.")
+                print("\n".join(log_lines))
+                return None
+            
+            log_lines.append("Using data from load_all_salts()")
+            
+            for salt_key in salts_to_compare:
+                shell_data[salt_key] = {}
+                salt_label = self.salt_data[salt_key]['label']
+                
+                for conc_key in concentrations:
+                    if conc_key not in self.salt_data[salt_key]['concentrations']:
+                        continue
+                    
+                    if salt_key not in self.loaded_data or conc_key not in self.loaded_data[salt_key]:
+                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Not in loaded data")
+                        continue
+                    
+                    conc_data = self.loaded_data[salt_key][conc_key]
+                    
+                    # Extract RDF for this ion-water pair
+                    if 'rdfs' not in conc_data:
+                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} No 'rdfs' key in data")
+                        continue
+                    
+                    rdfs_dict = conc_data['rdfs']
+                    
+                    # Build possible RDF keys for ion-water
+                    possible_keys = [
+                        f'{ion_type}-w',
+                        f'{ion_type}+-w',
+                        f'{ion_type}--w',
+                        f'{ion_type.upper()}-w'
+                    ]
+                    
+                    rdf_found = False
+                    for rdf_key in possible_keys:
+                        if rdf_key in rdfs_dict:
+                            rdf_raw = rdfs_dict[rdf_key]
+                            
+                            r, g_r = None, None
+                            
+                            # Handle different RDF storage formats
+                            if isinstance(rdf_raw, dict):
+                                if 'bins' in rdf_raw and 'rdf' in rdf_raw:
+                                    r = rdf_raw['bins']
+                                    g_r = rdf_raw['rdf']
+                                elif 'r' in rdf_raw and 'g_r' in rdf_raw:
+                                    r = rdf_raw['r']
+                                    g_r = rdf_raw['g_r']
+                            elif isinstance(rdf_raw, np.ndarray):
+                                g_r = rdf_raw
+                                # Reconstruct r from bin size
+                                bin_size = 0.1  # default
+                                if 'system_info' in conc_data:
+                                    bin_size = conc_data['system_info'].get('rdf_bin_size', 0.1)
+                                r = np.arange(len(g_r)) * bin_size + bin_size / 2
+                            
+                            if r is not None and g_r is not None:
+                                # Look for shell boundaries in loaded data
+                                shell_boundaries = {}
+                                if 'solvation_shells' in conc_data:
+                                    shells_dict = conc_data['solvation_shells']
+                                    if ion_type in shells_dict:
+                                        ion_shell_info = shells_dict[ion_type]
+                                        if isinstance(ion_shell_info, dict) and 'data' in ion_shell_info:
+                                            shell_boundaries = ion_shell_info['data']
+                                
+                                shell_data[salt_key][conc_key] = {
+                                    'rdf_r': r,
+                                    'rdf_g_r': g_r,
+                                    'data': shell_boundaries
+                                }
+                                log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Loaded RDF: {rdf_key}")
+                                rdf_found = True
+                                break
+                    
+                    if not rdf_found:
+                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Ion-water RDF not found (tried: {', '.join(possible_keys)})")
+        
+        else:
+            # ─────────────────────────────────────────────────────────────────
+            # Priority 3: Load from pickle files (fallback)
+            # ─────────────────────────────────────────────────────────────────
+            log_lines.append(f"Loading from files: {filename_pattern}")
+            
+            for salt_key in salts_to_compare:
+                shell_data[salt_key] = {}
+                salt_label = self.salt_data[salt_key]['label']
+                
+                for conc_key in concentrations:
+                    if conc_key not in self.salt_data[salt_key]['concentrations']:
+                        continue
+                    
+                    conc_info = self.salt_data[salt_key]['concentrations'][conc_key]
+                    folder = Path(conc_info['folder'])
+                    filepath = folder / filename_pattern
+                    
+                    if not filepath.exists():
+                        log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} File not found: {filepath}")
+                        continue
+                    
+                    try:
+                        with open(filepath, 'rb') as f:
+                            data = pickle.load(f)
+                        
+                        # ─────────────────────────────────────────────────────
+                        # Detect file format and extract RDF data
+                        # ─────────────────────────────────────────────────────
+                        r, g_r = None, None
+                        shell_boundaries = {}
+                        
+                        # Format 1: Shell cache format with 'cation_shells'/'anion_shells'
+                        if 'cation_shells' in data or 'anion_shells' in data:
+                            ion_shells = None
+                            
+                            # Check cation shells
+                            if 'cation_shells' in data and ion_type in data['cation_shells']:
+                                ion_shells = data['cation_shells'][ion_type]
+                            # Check anion shells
+                            elif 'anion_shells' in data and ion_type in data['anion_shells']:
+                                ion_shells = data['anion_shells'][ion_type]
+                            
+                            if ion_shells is not None:
+                                # Validate that we have RDF data
+                                if ('rdf_r' in ion_shells and 'rdf_g_r' in ion_shells and 
+                                    ion_shells['rdf_r'] is not None and ion_shells['rdf_g_r'] is not None):
+                                    r = ion_shells['rdf_r']
+                                    g_r = ion_shells['rdf_g_r']
+                                    if 'data' in ion_shells:
+                                        shell_boundaries = ion_shells['data']
+                                    log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Loaded from shell cache")
+                                else:
+                                    log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Shell cache has no valid RDF arrays")
+                            else:
+                                log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} Ion '{ion_type}' not in shell cache")
+                        
+                        # Format 2: RDF cache format with pair names as keys (e.g., 'K-w', 'Na-w')
+                        else:
+                            # Build possible RDF keys for ion-water
+                            possible_keys = [
+                                f'{ion_type}-w',
+                                f'{ion_type}+-w',
+                                f'{ion_type}--w',
+                                f'{ion_type.upper()}-w',
+                                f'{ion_type.lower()}-w'
+                            ]
+                            
+                            rdf_found = False
+                            for rdf_key in possible_keys:
+                                if rdf_key in data:
+                                    rdf_entry = data[rdf_key]
+                                    
+                                    if rdf_entry is not None and isinstance(rdf_entry, dict):
+                                        # RDF cache format: {'bins': array, 'rdf': array, ...}
+                                        if 'bins' in rdf_entry and 'rdf' in rdf_entry:
+                                            r = rdf_entry['bins']
+                                            g_r = rdf_entry['rdf']
+                                            log_lines.append(f"✓ {salt_label:<10} {conc_key:<10} Loaded from RDF cache: {rdf_key}")
+                                            rdf_found = True
+                                            break
+                            
+                            if not rdf_found:
+                                log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF not found (tried: {', '.join(possible_keys)})")
+                                log_lines.append(f"   Available keys: {list(data.keys())[:5]}")
+                        
+                        # Store if we found valid RDF data
+                        if r is not None and g_r is not None:
+                            shell_data[salt_key][conc_key] = {
+                                'rdf_r': r,
+                                'rdf_g_r': g_r,
+                                'data': shell_boundaries
+                            }
+                    
+                    except Exception as e:
+                        log_lines.append(f"✗ {salt_label:<10} {conc_key:<10} Error loading: {e}")
+        
+        # Check if we have any data
+        if not shell_data or all(len(v) == 0 for v in shell_data.values()):
+            log_lines.append("")
+            log_lines.append(f"ERROR: No shell data found for {ion_type}")
+            print("\n".join(log_lines))
+            return None
+        
+        log_lines.append("")
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Determine layout
+        # ═════════════════════════════════════════════════════════════════════
+        n_salts = len([s for s in salts_to_compare if len(shell_data.get(s, {})) > 0])
+        
+        if layout == 'auto':
+            use_overlay = (n_salts == 1)
+        elif layout == 'overlay':
+            use_overlay = True
+            if n_salts > 1:
+                print(f"WARNING: Overlay mode requested but {n_salts} salts provided. Using first salt only.")
+                salts_to_compare = [salts_to_compare[0]]
+        else:  # 'panel'
+            use_overlay = False
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Color gradient function
+        # ═════════════════════════════════════════════════════════════════════
+        def _gradient_from_base(base_color, n):
+            """White → base_color in n steps (light=low conc, dark=high conc)."""
+            rgba = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+        
+        # Ion-specific base colors
+        _DEFAULT_ION_COLORS = {
+            'Na': 'darkblue', 'NA': 'darkblue',
+            'K': 'purple', 'K+': 'purple',
+            'Mg': 'green', 'MG': 'green',
+            'Ca': 'orange', 'CA': 'orange',
+            'Cl': 'red', 'CL': 'red',
+        }
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Create figure
+        # ═════════════════════════════════════════════════════════════════════
+        if use_overlay:
+            fig, ax = plt.subplots(figsize=figsize)
+            axes = [[ax]]  # Wrap in nested list for consistent indexing
+        else:
+            n_cols = min(max_cols, n_salts)
+            n_rows = (n_salts + n_cols - 1) // n_cols
+            fig, axes = plt.subplots(n_rows, n_cols, figsize=(figsize[0] * n_cols,
+                                                               figsize[1] * n_rows))
+            # Ensure axes is 2D
+            if n_rows == 1 and n_cols == 1:
+                axes = [[axes]]
+            elif n_rows == 1:
+                axes = [axes]
+            elif n_cols == 1:
+                axes = [[ax] for ax in axes]
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Plot each salt
+        # ═════════════════════════════════════════════════════════════════════
+        for salt_idx, salt_key in enumerate(salts_to_compare):
+            if len(shell_data.get(salt_key, {})) == 0:
+                continue
+            
+            # Get axis
+            if use_overlay:
+                ax = axes[0][0]
+            else:
+                row = salt_idx // max_cols
+                col = salt_idx % max_cols
+                ax = axes[row][col]
+            
+            salt_label = self.salt_data[salt_key]['label']
+            base_color = self.salt_data[salt_key].get('color', 
+                        _DEFAULT_ION_COLORS.get(ion_type, _DEFAULT_ION_COLORS.get(ion_type.upper(), 'dimgray')))
+            
+            # Get concentrations for this salt (sorted)
+            salt_concs = sorted(shell_data[salt_key].keys(), key=lambda x: float(x.replace('M', '')))
+            n_concs = len(salt_concs)
+            
+            # Generate color gradient
+            colors = _gradient_from_base(base_color, n_concs)
+            
+            # Determine reference concentration for boundaries
+            if reference_concentration is not None and reference_concentration in salt_concs:
+                ref_conc = reference_concentration
+            else:
+                ref_conc = salt_concs[0]  # Use first (lowest) concentration
+            
+            ref_shells = shell_data[salt_key][ref_conc]
+            
+            # Override with custom shell boundaries if provided
+            if shell_boundaries is not None:
+                # Create a mock ref_shells structure with custom boundaries
+                ref_shells = {
+                    'data': shell_boundaries,
+                    'rdf_r': ref_shells.get('rdf_r', None) if ref_shells else None,
+                    'rdf_g_r': ref_shells.get('rdf_g_r', None) if ref_shells else None
+                }
+            
+            # Create secondary y-axis for RCN if needed (BEFORE plotting loop)
+            ax2 = None
+            rcn_data_for_scaling = []  # Store (r, rcn) tuples for scaling
+            if show_rcn:
+                ax2 = ax.twinx()
+                ax2.set_ylabel('RCN(r)', fontsize=_rcn_lfs, fontweight=font_weight)
+                ax2.tick_params(axis='y', labelsize=_tick_fs)
+            
+            # Store legend info for custom two-column legend
+            conc_legend_info = []  # [(label, color), ...]
+            
+            # ─────────────────────────────────────────────────────────────────
+            # Plot shell boundaries (shaded regions)
+            # ─────────────────────────────────────────────────────────────────
+            if show_boundaries_for != 'none' and ref_shells is not None:
+                shell_boundaries = ref_shells['data']
+                
+                # Sort shells
+                shell_items = [(k, v) for k, v in shell_boundaries.items() if k.startswith('shell_')]
+                shell_items.sort(key=lambda x: x[1][0] if isinstance(x[1], tuple) else 0)
+                
+                # EXACT shell color function from plot_all_modified_shells
+                def get_blue_saturation_colors_from_00c5ff(n_shells):
+                    """Generate shell + bulk colors from #00c5ff with varying saturation."""
+                    base_rgb = mc.hex2color('#00c5ff')
+                    base_hsv = mc.rgb_to_hsv(base_rgb)
+                    base_hue = base_hsv[0]
+                    base_saturation = base_hsv[1]
+                    base_value = base_hsv[2]
+                    
+                    if n_shells == 1:
+                        saturations = [base_saturation, 0.2]
+                    elif n_shells == 2:
+                        saturations = [base_saturation, 0.6, 0.2]
+                    elif n_shells == 3:
+                        saturations = [base_saturation, 0.7, 0.4, 0.2]
+                    else:
+                        step = (base_saturation - 0.2) / n_shells
+                        saturations = [base_saturation - (i * step) for i in range(n_shells)]
+                        saturations.append(0.2)
+                    
+                    colors = []
+                    for sat in saturations:
+                        hsv = (base_hue, sat, base_value)
+                        rgb = mc.hsv_to_rgb(hsv)
+                        colors.append(mc.to_hex(rgb))
+                    
+                    return colors
+                
+                n_shells = len(shell_items)
+                
+                # EXACT shell color function from plot_all_modified_shells
+                def get_blue_saturation_colors_from_00c5ff(n_shells):
+                    """Generate shell + bulk colors from #00c5ff with varying saturation."""
+                    base_rgb = mc.hex2color('#00c5ff')
+                    base_hsv = mc.rgb_to_hsv(base_rgb)
+                    base_hue = base_hsv[0]
+                    base_saturation = base_hsv[1]
+                    base_value = base_hsv[2]
+                    
+                    if n_shells == 1:
+                        saturations = [base_saturation, 0.2]
+                    elif n_shells == 2:
+                        saturations = [base_saturation, 0.6, 0.2]
+                    elif n_shells == 3:
+                        saturations = [base_saturation, 0.7, 0.4, 0.2]
+                    else:
+                        step = (base_saturation - 0.2) / n_shells
+                        saturations = [base_saturation - (i * step) for i in range(n_shells)]
+                        saturations.append(0.2)
+                    
+                    colors = []
+                    for sat in saturations:
+                        hsv = (base_hue, sat, base_value)
+                        rgb = mc.hsv_to_rgb(hsv)
+                        colors.append(mc.to_hex(rgb))
+                    
+                    return colors
+                
+                n_shells = len(shell_items)
+                
+                # Only plot shell boundaries if we have any
+                if n_shells > 0:
+                    # Generate colors (shells + bulk)
+                    all_colors = get_blue_saturation_colors_from_00c5ff(n_shells)
+                    shell_colors = all_colors[:-1] if len(all_colors) > 1 else all_colors
+                    bulk_color = all_colors[-1] if len(all_colors) > 1 else all_colors[0]
+                    
+                    # Plot shell regions
+                    for i, (shell_name, bounds) in enumerate(shell_items):
+                        if isinstance(bounds, tuple):
+                            r_min, r_max = bounds
+                        elif isinstance(bounds, dict):
+                            r_min = bounds.get('r_min', 0)
+                            r_max = bounds.get('r_max', plot_range)
+                        else:
+                            continue
+                        
+                        color = shell_colors[i] if i < len(shell_colors) else shell_colors[-1]
+                        ax.axvspan(r_min, r_max, color=color, alpha=shell_alpha, zorder=0)
+                        
+                        # Add shell label (S1, S2, etc.)
+                        label_x = (r_min + r_max) / 2
+                        ax.text(label_x, 0.95, f'S{i+1}',
+                               transform=ax.get_xaxis_transform(),
+                               ha='center', va='top',
+                               fontsize=_slabel_fs, fontweight=shell_label_font_weight,
+                               color='black')
+                    
+                    # Add bulk region if present
+                    if 'bulk' in shell_boundaries:
+                        bulk_bounds = shell_boundaries['bulk']
+                        if isinstance(bulk_bounds, tuple):
+                            bulk_min, bulk_max = bulk_bounds
+                            if not np.isinf(bulk_max):
+                                bulk_max = min(bulk_max, plot_range)
+                            else:
+                                bulk_max = plot_range
+                            
+                            ax.axvspan(bulk_min, bulk_max, color=bulk_color, alpha=shell_alpha, zorder=0)
+                            label_x = (bulk_min + bulk_max) / 2
+                            ax.text(label_x, 0.95, 'Bulk',
+                                   transform=ax.get_xaxis_transform(),
+                                   ha='center', va='top',
+                                   fontsize=_slabel_fs, fontweight=shell_label_font_weight,
+                                   color='black')
+            
+            # ─────────────────────────────────────────────────────────────────
+            # Plot RDF curves for each concentration
+            # ─────────────────────────────────────────────────────────────────
+            for conc_idx, conc_key in enumerate(salt_concs):
+                shells = shell_data[salt_key][conc_key]
+                
+                if shells is None or 'rdf_r' not in shells or 'rdf_g_r' not in shells:
+                    continue
+                
+                r = shells['rdf_r']
+                g_r = shells['rdf_g_r']
+                
+                # Check if RDF data is valid
+                if r is None or g_r is None:
+                    log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF data is None, skipping")
+                    continue
+                
+                if len(r) == 0 or len(g_r) == 0:
+                    log_lines.append(f"⚠ {salt_label:<10} {conc_key:<10} RDF data is empty, skipping")
+                    continue
+                
+                # Filter to plot range
+                mask = r <= plot_range
+                r_plot = r[mask]
+                g_r_plot = g_r[mask]
+                
+                color = colors[conc_idx]
+                
+                # Store concentration info for legend
+                conc_legend_info.append((conc_key, color))
+                
+                # Plot g(r) (no label - will create custom legend later)
+                ax.plot(r_plot, g_r_plot, color=color, linewidth=rdf_linewidth,
+                       linestyle=rdf_linestyle, label='', zorder=10)
+                
+                # ─────────────────────────────────────────────────────────────
+                # Plot RCN if requested
+                # ─────────────────────────────────────────────────────────────
+                if show_rcn and ax2 is not None:
+                    # Calculate RCN from RDF using proper density normalization
+                    # RCN(r) = 4π * ρ * integral[g(r') * r'^2 dr'] from 0 to r
+                    dr = r[1] - r[0] if len(r) > 1 else 0.1
+                    integrand = g_r * r**2
+                    rcn = 4 * np.pi * density * np.cumsum(integrand) * dr
+                    rcn_plot = rcn[mask]
+                    
+                    # Store for scaling (use last concentration's RCN)
+                    if conc_idx == len(salt_concs) - 1:
+                        rcn_data_for_scaling = (r, rcn)
+                    
+                    # Determine RCN color
+                    if rcn_color is not None:
+                        use_rcn_color = rcn_color
+                    else:
+                        # Use darker version of RDF color
+                        rcn_color_rgba = np.array(mc.to_rgba(color))
+                        use_rcn_color = tuple(rcn_color_rgba * 0.7)  # Darken
+                    
+                    ax2.plot(r_plot, rcn_plot, color=use_rcn_color, linewidth=rcn_linewidth,
+                            linestyle=rcn_linestyle, alpha=rcn_alpha, zorder=9)
+            
+            # Set RCN y-axis limits after all curves are plotted (EXACT logic from plot_all_modified_shells)
+            if show_rcn and ax2 is not None and rcn_data_for_scaling:
+                r_rcn, rcn = rcn_data_for_scaling
+                
+                # Get coordination radius (r₀) from first shell end
+                r0 = None
+                if ref_shells is not None and 'data' in ref_shells:
+                    shell_boundaries = ref_shells['data']
+                    shell_items = [(k, v) for k, v in shell_boundaries.items() if k.startswith('shell_')]
+                    if shell_items:
+                        shell_items.sort(key=lambda x: x[1][0] if isinstance(x[1], tuple) else 0)
+                        first_shell = shell_items[0][1]
+                        if isinstance(first_shell, tuple):
+                            r0 = first_shell[1]  # First shell end
+                
+                # Smart y-axis scaling for RCN (SAME as plot_all_modified_shells)
+                if r0 is not None:
+                    idx_r0 = np.argmin(np.abs(r_rcn - r0))
+                    cn_at_r0 = rcn[idx_r0]
+                    
+                    # Scale so CN at r₀ appears at 1/rcn_scale_factor of figure height
+                    y_max_rcn = cn_at_r0 * rcn_scale_factor
+                    ax2.set_ylim(0, y_max_rcn)
+                else:
+                    # Fallback: just use data range
+                    max_rcn_in_range = rcn[r_rcn <= plot_range].max()
+                    ax2.set_ylim(0, max_rcn_in_range * 1.1)
+            
+            # ─────────────────────────────────────────────────────────────────
+            # Create TWO SEPARATE legends
+            # ─────────────────────────────────────────────────────────────────
+            from matplotlib.lines import Line2D
+            
+            # Legend 1: Line styles (g(r), RCN(r))
+            if show_linestyle_legend:
+                linestyle_handles = []
+                linestyle_labels = []
+                
+                # g(r) line
+                linestyle_handles.append(Line2D([0], [0], color=rdf_color, linewidth=rdf_linewidth,
+                                                linestyle=rdf_linestyle))
+                linestyle_labels.append('g(r)')
+                
+                # RCN(r) line (if shown)
+                if show_rcn:
+                    # Legend line is always black (regardless of actual RCN curve colors)
+                    linestyle_handles.append(Line2D([0], [0], color='black', 
+                                                    linewidth=rcn_linewidth,
+                                                    linestyle=rcn_linestyle))
+                    linestyle_labels.append('RCN(r)')
+                
+                # Add line style legend
+                if linestyle_legend_bbox_to_anchor is not None:
+                    legend1 = ax.legend(handles=linestyle_handles, labels=linestyle_labels,
+                                       loc=linestyle_legend_loc, 
+                                       bbox_to_anchor=linestyle_legend_bbox_to_anchor,
+                                       fontsize=_legend_fs, frameon=legend_frameon,
+                                       framealpha=legend_framealpha,
+                                       handlelength=legend_handlelength,
+                                       handletextpad=legend_handletextpad)
+                else:
+                    legend1 = ax.legend(handles=linestyle_handles, labels=linestyle_labels,
+                                       loc=linestyle_legend_loc,
+                                       fontsize=_legend_fs, frameon=legend_frameon,
+                                       framealpha=legend_framealpha,
+                                       handlelength=legend_handlelength,
+                                       handletextpad=legend_handletextpad)
+                ax.add_artist(legend1)  # Keep this legend when adding the second one
+            
+            # Legend 2: Concentrations with header
+            if show_concentration_legend and len(conc_legend_info) > 0:
+                conc_handles = []
+                conc_labels = []
+                
+                # Add concentration entries (header will be the legend title)
+                for conc_key, color in conc_legend_info:
+                    conc_value = conc_key.replace('M', '').strip()
+                    conc_handles.append(Line2D([0], [0], color=color, linewidth=rdf_linewidth,
+                                              linestyle=rdf_linestyle))
+                    conc_labels.append(conc_value)
+                
+                # Add concentration legend with salt name as title
+                if concentration_legend_bbox_to_anchor is not None:
+                    legend2 = ax.legend(handles=conc_handles, labels=conc_labels,
+                             loc=concentration_legend_loc,
+                             bbox_to_anchor=concentration_legend_bbox_to_anchor,
+                             fontsize=_legend_fs, 
+                             title_fontsize=_legend_fs,  # Explicitly set title font size
+                             frameon=legend_frameon,
+                             framealpha=legend_framealpha,
+                             handlelength=legend_handlelength,
+                             handletextpad=legend_handletextpad,
+                             title=f'[{salt_label}] (M)')
+                else:
+                    legend2 = ax.legend(handles=conc_handles, labels=conc_labels,
+                             loc=concentration_legend_loc,
+                             fontsize=_legend_fs,
+                             title_fontsize=_legend_fs,  # Explicitly set title font size
+                             frameon=legend_frameon,
+                             framealpha=legend_framealpha,
+                             handlelength=legend_handlelength,
+                             handletextpad=legend_handletextpad,
+                             title=f'[{salt_label}] (M)')
+                # Center-align the title
+                legend2.get_title().set_ha('center')
+            
+            # ─────────────────────────────────────────────────────────────────
+            # Formatting
+            # ─────────────────────────────────────────────────────────────────
+            ax.set_xlabel('r (Å)', fontsize=_label_fs, fontweight=font_weight)
+            ax.set_ylabel('g(r)', fontsize=_label_fs, fontweight=font_weight)
+            ax.tick_params(axis='both', labelsize=_tick_fs)
+            ax.set_xlim(0, plot_range)
+            ax.set_ylim(bottom=0)
+            
+            if show_title:
+                if use_overlay:
+                    title = f"{ion_type} Solvation Shells: {salt_label}"
+                else:
+                    title = salt_label
+                ax.set_title(title, fontsize=title_font_size, fontweight=title_font_weight)
+        
+        # Hide unused subplots in panel mode
+        if not use_overlay:
+            for idx in range(n_salts, n_rows * n_cols):
+                row = idx // max_cols
+                col = idx % max_cols
+                axes[row][col].set_visible(False)
+        
+        plt.tight_layout()
+        
+        # ═════════════════════════════════════════════════════════════════════
+        # Save outputs
+        # ═════════════════════════════════════════════════════════════════════
+        if save_plot:
+            if output_filename is None:
+                output_filename = f"ion_solvation_shells_comparison_{ion_type}_{'_'.join(salts_to_compare)}.png"
+            plt.savefig(output_filename, dpi=dpi, bbox_inches='tight')
+            log_lines.append(f"✓ Saved plot: {output_filename}")
+            print(f"✓ Saved plot: {output_filename}")
+        
+        if save_log:
+            log_filename = output_filename.replace('.png', '_log.txt') if output_filename else \
+                          f"ion_solvation_shells_comparison_{ion_type}_log.txt"
+            with open(log_filename, 'w') as f:
+                f.write('\n'.join(log_lines))
+            print(f"✓ Saved log: {log_filename}")
+        
+        plt.show()
+        
+        return shell_data
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def compare_pmf_vs_z(
+        self,
+        salt_key,
+        ion_types=None,
+        cache_filename='z_analysis_cache_100bins_centered.pkl',
+        temperature=298.15,
+        units='kJ_mol',
+        reference_method='custom_region',
+        reference_region=(-3, 3),
+        bulk_region_z=0.0,
+        shift_pmf=True,
+        noise_region=(-5, 5),
+        flag_noise=True,
+        symmetrize=True,
+        symmetrize_method='average',
+        smoothing=False,
+        smoothing_method='gaussian',
+        limit_pmf_range=True,
+        max_pmf_value=2.0,
+        replace_high_pmf_method='cap',
+    ):
+        """Compute PMF vs z for all concentrations of a given salt.
+
+        Loads density profiles from cached pkl files (using the safe unpickler
+        that handles MDAnalysis version mismatches and numpy._core remapping),
+        builds a minimal ZDirectionalAnalysis stub, and calls
+        ``calculate_pmf_vs_z`` on each concentration.
+
+        Parameters
+        ----------
+        salt_key : str
+            Key in ``self.salt_data``, e.g. ``'MgCl2'``.
+        ion_types : list of str, optional
+            Ion type names to compute PMF for (e.g. ``['MG', 'CL']``).
+            Defaults to all ion types found in the cache.
+        cache_filename : str
+            Cache pkl filename to look for in each simulation folder.
+        temperature, units, reference_method, … :
+            Passed directly to ``ZDirectionalAnalysis.calculate_pmf_vs_z``.
+
+        Returns
+        -------
+        dict
+            ``{conc_label: {'pmf': pmf_results, 'z_centers': array,
+                             'color': str, 'conc_key': str}}``
+        """
+        import pickle
+        import importlib
+        from pathlib import Path
+        from ZDirectionalAnalysis import ZDirectionalAnalysis
+
+        # ── stubs ─────────────────────────────────────────────────────────────
+        _TRAJ_PREFIXES = ('MDAnalysis.lib.formats', 'MDAnalysis.coordinates',)
+
+        class _TrajectoryStub:
+            def __init__(self, *a, **kw): pass
+            def close(self): pass
+            def __len__(self): return 0
+            def __iter__(self): return iter([])
+            def __del__(self): pass
+            def __getstate__(self): return {}
+            def __setstate__(self, s): pass
+            def __reduce__(self): return (self.__class__, ())
+
+        class _UniverseStub:
+            def __init__(self, *a, **kw): pass
+            def __reduce__(self): return (self.__class__, ())
+            @classmethod
+            def _unpickle_U(cls, *a, **kw): return cls()
+
+        class _AtomGroupStub:
+            def __init__(self, *a, **kw): pass
+            def __len__(self): return 0
+            def __iter__(self): return iter([])
+            def __reduce__(self): return (self.__class__, ())
+
+        def _unpickle_stub(*a, **kw):
+            return _AtomGroupStub()
+
+        class _ResultsStub(dict):
+            def __getattr__(self, k):
+                try: return self[k]
+                except KeyError: raise AttributeError(k)
+            def __setattr__(self, k, v): self[k] = v
+
+        class _SafeUnpickler(pickle.Unpickler):
+            def find_class(self, module, name):
+                if any(module.startswith(p) for p in _TRAJ_PREFIXES):
+                    return _TrajectoryStub
+                if module == 'MDAnalysis.core.universe' and name == 'Universe':
+                    return _UniverseStub
+                if module == 'MDAnalysis.core.groups' and name == '_unpickle':
+                    return _unpickle_stub
+                if module == 'MDAnalysis.core.groups':
+                    return _AtomGroupStub
+                if module == 'MDAnalysis.analysis.results':
+                    return _ResultsStub
+                if module.startswith('numpy._core'):
+                    mod = importlib.import_module(
+                        module.replace('numpy._core', 'numpy.core', 1))
+                    return getattr(mod, name)
+                return super().find_class(module, name)
+
+        def _load_one(folder):
+            """Load cache from in-memory store or disk (with step10 fallback)."""
+            mem = getattr(self, '_loaded_caches', {})
+            if folder in mem:
+                print(f"  ✓ in-memory cache")
+                return mem[folder]
+            fallback = cache_filename.replace('_centered.pkl', '_step10_centered.pkl')
+            candidates = [cache_filename] if fallback == cache_filename \
+                         else [cache_filename, fallback]
+            for fname in candidates:
+                pkl = Path(folder) / fname
+                if not pkl.exists():
+                    continue
+                size_mb = pkl.stat().st_size / 1e6
+                print(f"  ↳ {pkl.name}  ({size_mb:.0f} MB)")
+                try:
+                    with open(pkl, 'rb') as fh:
+                        return _SafeUnpickler(fh).load()
+                except Exception as e:
+                    print(f"  ✗ failed: {e}  — trying next…")
+            raise FileNotFoundError(f"No loadable cache in {folder}")
+
+        # ── iterate concentrations ────────────────────────────────────────────
+        if salt_key not in self.salt_data:
+            raise KeyError(f"salt_key '{salt_key}' not in salt_data. "
+                           f"Available: {list(self.salt_data.keys())}")
+
+        conc_map   = self.salt_data[salt_key]['concentrations']
+        base_color = self.salt_data[salt_key].get('color', 'blue')
+
+        pmf_kwargs = dict(
+            temperature=temperature, units=units,
+            reference_method=reference_method, reference_region=reference_region,
+            bulk_region_z=bulk_region_z, shift_pmf=shift_pmf,
+            noise_region=noise_region, flag_noise=flag_noise,
+            symmetrize=symmetrize, symmetrize_method=symmetrize_method,
+            smoothing=smoothing, smoothing_method=smoothing_method,
+            limit_pmf_range=limit_pmf_range, max_pmf_value=max_pmf_value,
+            replace_high_pmf_method=replace_high_pmf_method,
+        )
+
+        results = {}
+        for conc_key, conc_info in conc_map.items():
+            folder = conc_info['folder']
+            label  = conc_info['label']
+            print(f"\n{'─'*60}")
+            print(f"Loading {salt_key} {label}  …")
+            try:
+                cache_data = _load_one(folder)
+                stub = ZDirectionalAnalysis.__new__(ZDirectionalAnalysis)
+                stub.results           = cache_data['results']
+                stub.z_centers         = cache_data['z_centers']
+                stub.bin_width         = cache_data['bin_width']
+                stub.n_frames_analyzed = cache_data.get('n_frames_analyzed', 0)
+                _ion_types = ion_types or list(
+                    cache_data['results'].get('ion_densities_by_type',
+                    cache_data['results']['ion_densities_by_type']).keys())
+                pmf_res = stub.calculate_pmf_vs_z(
+                    ion_types=_ion_types, **pmf_kwargs)
+            except Exception as e:
+                print(f"  ⚠  Skipping {label}: {e}")
+                continue
+            results[label] = {
+                'pmf'      : pmf_res,
+                'z_centers': stub.z_centers,
+                'color'    : base_color,
+                'conc_key' : conc_key,
+            }
+
+        print(f"\n{'='*60}")
+        print(f"✅  PMF computed for {len(results)} concentrations of {salt_key}:")
+        for lbl, v in results.items():
+            print(f"    {lbl}  →  ions: {list(v['pmf'].keys())}")
+        return results
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def plot_pmf_vs_z(
+        self,
+        pmf_collection,
+        salt_key,
+        ion_types=None,
+        # ── ion display ──────────────────────────────────────────────────────
+        ion_display=None,
+        ion_linestyles=None,
+        # ── figure layout ────────────────────────────────────────────────────
+        figsize_per_panel=(5, 5),
+        sharey=False,
+        # ── line style ───────────────────────────────────────────────────────
+        linewidth=2.0,
+        line_alpha=0.85,
+        # ── clay boundary ────────────────────────────────────────────────────
+        show_clay_fill=True,
+        clay_fill_alpha=0.15,
+        clay_fill_color='yellow',
+        show_si_line=True,
+        show_mgo_line=True,
+        si_color='orange',
+        mgo_color='green',
+        si_linestyle='--',
+        mgo_linestyle=':',
+        boundary_linewidth=0.8,
+        boundary_alpha=0.7,
+        # ── axes labels / ticks ──────────────────────────────────────────────
+        xlabel='z (Å)',
+        ylabel='PMF (kJ/mol)',
+        show_title=True,
+        title_fontsize=14,
+        title_fontweight='bold',
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=12,
+        tick_fontweight='normal',
+        legend_fontsize=11,
+        legend_fontweight='normal',
+        legend_loc='best',
+        legend_framealpha=0.0,
+        suptitle=None,
+        show_suptitle=True,
+        # ── half-plot / x-origin ─────────────────────────────────────────────
+        show_half='both',       # 'both', 'positive', 'negative'
+        x_origin='center',      # 'center', 'si', 'mgo'
+        xlim=None,
+        ylim=None,
+        # ── save ─────────────────────────────────────────────────────────────
+        save_combined=True,
+        save_individual=False,
+        filename_prefix=None,
+        dpi=300,
+    ):
+        """Plot PMF vs z for all concentrations of a salt, one subplot per ion type.
+
+        Parameters
+        ----------
+        pmf_collection : dict
+            Output of ``compare_pmf_vs_z`` —
+            ``{conc_label: {'pmf': …, 'z_centers': …, 'color': …, 'conc_key': …}}``.
+        salt_key : str
+            Used for default title / filename.
+        ion_types : list of str, optional
+            Subset of ions to plot. Defaults to all found in ``pmf_collection``.
+        ion_display : dict, optional
+            ``{ion_type: {'label': str, 'linestyle': str, 'color_override': str|None}}``.
+            Falls back to built-in defaults for any missing key.
+        save_combined : bool
+            Save one figure with all subplots combined.
+        save_individual : bool
+            Save one figure per ion type.
+        filename_prefix : str, optional
+            Prefix for saved files.  Defaults to ``pmf_vs_z_{salt_key}``.
+
+        Returns
+        -------
+        fig, axes
+        """
+        import matplotlib.pyplot as plt
+        import matplotlib.lines as mlines
+        import matplotlib.colors as mc
+
+        def _gradient_colors(base_color, n):
+            """n colours from 35 % (lightest/lowest conc) to 100 % (darkest/highest conc)."""
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _parse_conc(label):
+            import re
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        _DEFAULT_ION_DISPLAY = {
+            'MG': {'label': 'Mg²⁺', 'linestyle': '-',  'base_color': 'green',  'color_override': None},
+            'CA': {'label': 'Ca²⁺', 'linestyle': '-',  'base_color': 'orange', 'color_override': None},
+            'NA': {'label': 'Na⁺',  'linestyle': '--', 'base_color': 'blue',   'color_override': None},
+            'K' : {'label': 'K⁺',   'linestyle': '--', 'base_color': 'purple', 'color_override': None},
+            'CL': {'label': 'Cl⁻',  'linestyle': ':',  'base_color': 'red',    'color_override': None},
+        }
+        _ion_display = {**_DEFAULT_ION_DISPLAY, **(ion_display or {})}
+
+        # Apply ion_linestyles overrides on top of _ion_display
+        if ion_linestyles:
+            for _it, _ls in ion_linestyles.items():
+                if _it in _ion_display:
+                    _ion_display[_it] = {**_ion_display[_it], 'linestyle': _ls}
+                else:
+                    _ion_display[_it] = {'label': _it, 'linestyle': _ls, 'color_override': None}
+
+        # ── decide which ion types to show ────────────────────────────────────
+        if ion_types is None:
+            # union of all ion types present across concentrations
+            ion_types = []
+            for entry in pmf_collection.values():
+                for k in entry['pmf']:
+                    if k not in ion_types:
+                        ion_types.append(k)
+
+        n = len(ion_types)
+        fig, axes = plt.subplots(
+            1, n,
+            figsize=(figsize_per_panel[0] * n, figsize_per_panel[1]),
+            sharey=sharey,
+        )
+        if n == 1:
+            axes = [axes]
+
+        clay_boundaries = getattr(self, '_clay_boundaries', None)
+        prefix = filename_prefix or f"pmf_vs_z_{salt_key}"
+        salt_label = self.salt_data.get(salt_key, {}).get('label', salt_key)
+
+        # ── resolve clay boundary positions (symmetric |z|) ───────────────────
+        def _sym(pos, neg):
+            vals = [v for v in [pos, neg] if v is not None]
+            return float(np.mean(np.abs(vals))) if vals else None
+
+        _si_bound  = _mgo_bound = None
+        if clay_boundaries is not None:
+            _si_bound  = _sym(clay_boundaries.get('si_average_z_positive'),
+                               clay_boundaries.get('si_average_z_negative'))
+            _mgo_bound = _sym(clay_boundaries.get('mgo_average_z_positive'),
+                               clay_boundaries.get('mgo_average_z_negative'))
+
+        # ── x-origin / half-plot shift ────────────────────────────────────────
+        import math as _math
+        _x_flip  = False
+        _x_shift = 0.0
+        if x_origin == 'center':
+            _x_shift = 0.0
+        elif x_origin == 'si':
+            if _si_bound is None:
+                raise ValueError("x_origin='si' requires a valid Si boundary (set clay boundaries first).")
+            if show_half == 'both':
+                _x_shift = 0.0
+            elif show_half == 'negative':
+                _x_shift = -_si_bound
+            else:
+                _x_shift = _si_bound
+                _x_flip  = True
+        elif x_origin == 'mgo':
+            if _mgo_bound is None:
+                raise ValueError("x_origin='mgo' requires a valid MgO boundary.")
+            if show_half == 'both':
+                _x_shift = 0.0
+            elif show_half == 'negative':
+                _x_shift = -_mgo_bound
+            else:
+                _x_shift = _mgo_bound
+                _x_flip  = True
+        else:
+            raise ValueError(f"x_origin must be 'center', 'si', or 'mgo'. Got '{x_origin}'.")
+
+        # ── sort concentrations low→high ──────────────────────────────────────
+        _sorted_labels = sorted(pmf_collection.keys(), key=_parse_conc)
+
+        for ax, ion_type in zip(axes, ion_types):
+            info = _ion_display.get(
+                ion_type,
+                {'label': ion_type, 'linestyle': '-', 'base_color': 'blue', 'color_override': None},
+            )
+            # Per-ion gradient: use color_override as fixed color, else gradient from base_color
+            _ion_base   = info.get('base_color', 'blue')
+            _ion_colors = dict(zip(_sorted_labels,
+                                   _gradient_colors(_ion_base, len(_sorted_labels))))
+            legend_handles = []
+
+            for conc_label in _sorted_labels:
+                entry = pmf_collection[conc_label]
+                if ion_type not in entry['pmf']:
+                    continue
+                ion_result = entry['pmf'][ion_type]
+                z        = ion_result['z_centers']
+                pmf_vals = ion_result['pmf']
+                color    = info['color_override'] or _ion_colors[conc_label]
+                ls       = info['linestyle']
+
+                ax.plot(z, pmf_vals, color=color, linestyle=ls,
+                        linewidth=linewidth, alpha=line_alpha, label=conc_label)
+                legend_handles.append(
+                    mlines.Line2D([], [], color=color, linestyle=ls,
+                                  linewidth=linewidth, label=conc_label)
+                )
+
+            # ── clay boundary shading ─────────────────────────────────────────
+            def _draw_clay(target_ax):
+                if _si_bound is not None and _mgo_bound is not None:
+                    lo, hi = min(_si_bound, _mgo_bound), max(_si_bound, _mgo_bound)
+                    for sign in (+1, -1):
+                        if show_clay_fill:
+                            target_ax.axvspan(sign * lo, sign * hi,
+                                              color=clay_fill_color,
+                                              alpha=clay_fill_alpha, zorder=0)
+                        if show_si_line:
+                            target_ax.axvline(sign * _si_bound, color=si_color,
+                                              linewidth=boundary_linewidth,
+                                              linestyle=si_linestyle,
+                                              alpha=boundary_alpha)
+                        if show_mgo_line:
+                            target_ax.axvline(sign * _mgo_bound, color=mgo_color,
+                                              linewidth=boundary_linewidth,
+                                              linestyle=mgo_linestyle,
+                                              alpha=boundary_alpha)
+
+            _draw_clay(ax)
+
+            ax.axhline(0, color='black', linewidth=0.8, linestyle=':')
+            ax.set_xlabel(xlabel, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax.set_ylabel(ylabel, fontsize=label_fontsize, fontweight=label_fontweight)
+            if show_title:
+                ax.set_title(info['label'], fontsize=title_fontsize,
+                             fontweight=title_fontweight)
+            ax.tick_params(labelsize=tick_fontsize)
+            for _tl in ax.get_xticklabels() + ax.get_yticklabels():
+                _tl.set_fontweight(tick_fontweight)
+
+            # ── half-plot xlim + origin-shifted tick labels ───────────────────
+            def _apply_half_xlim(target_ax):
+                # all z data across concentrations for this ion
+                _all_z = [entry['pmf'][ion_type]['z_centers']
+                          for entry in pmf_collection.values()
+                          if ion_type in entry['pmf']]
+                _z_max = float(max(np.max(np.abs(z)) for z in _all_z)) if _all_z else 30.0
+                if xlim is not None:
+                    target_ax.set_xlim(xlim)
+                elif show_half == 'positive':
+                    target_ax.set_xlim(0.0, _z_max)
+                elif show_half == 'negative':
+                    target_ax.set_xlim(-_z_max, 0.0)
+                if ylim is not None:
+                    target_ax.set_ylim(ylim)
+                # shifted tick labels
+                if _x_shift != 0.0:
+                    _tick_step = 10
+                    _xlo, _xhi = target_ax.get_xlim()
+                    if _x_flip:
+                        _lab_lo = _x_shift - _xhi
+                        _lab_hi = _x_shift - _xlo
+                    else:
+                        _lab_lo = _xlo - _x_shift
+                        _lab_hi = _xhi - _x_shift
+                    _t1   = int(_math.ceil (_lab_lo / _tick_step)) * _tick_step
+                    _t2   = int(_math.floor(_lab_hi / _tick_step)) * _tick_step
+                    _labs = list(range(_t1, _t2 + 1, _tick_step))
+                    _pos  = [(_x_shift - L if _x_flip else L + _x_shift) for L in _labs]
+                    target_ax.set_xticks(_pos)
+                    target_ax.set_xticklabels([str(L) for L in _labs],
+                                              fontsize=tick_fontsize,
+                                              fontweight=tick_fontweight)
+                for _tl in target_ax.get_xticklabels() + target_ax.get_yticklabels():
+                    _tl.set_fontweight(tick_fontweight)
+
+            _apply_half_xlim(ax)
+            ax.legend(handles=legend_handles, fontsize=legend_fontsize,
+                      framealpha=legend_framealpha, loc=legend_loc,
+                      prop={'size': legend_fontsize, 'weight': legend_fontweight})
+
+            if save_individual:
+                fig_i, ax_i = plt.subplots(figsize=figsize_per_panel)
+                # re-plot data on individual figure
+                for conc_label in _sorted_labels:
+                    entry = pmf_collection[conc_label]
+                    if ion_type not in entry['pmf']:
+                        continue
+                    ir   = entry['pmf'][ion_type]
+                    ax_i.plot(ir['z_centers'], ir['pmf'],
+                              color=info['color_override'] or _ion_colors[conc_label],
+                              linestyle=info['linestyle'],
+                              linewidth=linewidth, alpha=line_alpha,
+                              label=conc_label)
+                _draw_clay(ax_i)
+                ax_i.axhline(0, color='black', linewidth=0.8, linestyle=':')
+                ax_i.set_xlabel(xlabel, fontsize=label_fontsize,
+                                fontweight=label_fontweight)
+                ax_i.set_ylabel(ylabel, fontsize=label_fontsize,
+                                fontweight=label_fontweight)
+                if show_title:
+                    ax_i.set_title(info['label'], fontsize=title_fontsize,
+                                   fontweight=title_fontweight)
+                ax_i.tick_params(labelsize=tick_fontsize)
+                _apply_half_xlim(ax_i)
+                ax_i.legend(fontsize=legend_fontsize,
+                             framealpha=legend_framealpha, loc=legend_loc,
+                             prop={'size': legend_fontsize, 'weight': legend_fontweight})
+                fig_i.tight_layout()
+                fname_i = f"{prefix}_{ion_type}.png"
+                fig_i.savefig(fname_i, dpi=dpi, bbox_inches='tight')
+                plt.close(fig_i)
+                print(f"  Saved: {fname_i}")
+
+        _suptitle = suptitle or f"{salt_label} — PMF vs z: concentration comparison"
+        if show_suptitle:
+            fig.suptitle(_suptitle, fontsize=title_fontsize, fontweight='bold', y=1.02)
+        plt.tight_layout()
+
+        if save_combined:
+            fname = f"{prefix}_by_concentration.png"
+            fig.savefig(fname, dpi=dpi, bbox_inches='tight')
+            print(f"Saved: {fname}")
+
+        plt.show()
+        return fig, axes
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def plot_pmf_multi_salt(
+        self,
+        salt_collections,
+        # ── layout ───────────────────────────────────────────────────────────
+        layout='2x2',           # '2x2', '1x4', 'overlay'
+        # ── ion display ──────────────────────────────────────────────────────
+        ion_display=None,
+        ion_linestyles=None,
+        # ── figure layout ────────────────────────────────────────────────────
+        figsize=None,
+        sharey=False,
+        # ── line style ───────────────────────────────────────────────────────
+        linewidth=4.0,
+        line_alpha=1.0,
+        # ── clay boundary ────────────────────────────────────────────────────
+        show_clay_fill=True,
+        clay_fill_alpha=0.15,
+        clay_fill_color='yellow',
+        show_si_line=True,
+        show_mgo_line=True,
+        si_color='orange',
+        mgo_color='green',
+        si_linestyle='--',
+        mgo_linestyle=':',
+        boundary_linewidth=1.2,
+        boundary_alpha=0.7,
+        # ── axes labels / ticks ──────────────────────────────────────────────
+        xlabel='Distance from surface (Å)',
+        ylabel='PMF (kJ/mol)',
+        show_panel_labels=True,     # bold ion label text inside each panel
+        panel_label_loc='upper left',  # 'upper left', 'upper right', 'lower left', 'lower right'
+        panel_label_fontsize=22,
+        label_fontsize=22,
+        label_fontweight='bold',
+        tick_fontsize=22,
+        tick_fontweight='normal',
+        legend_fontsize=20,
+        legend_fontweight='normal',
+        legend_loc='best',
+        legend_framealpha=0.0,
+        # ── shared concentration legend ───────────────────────────────────────
+        shared_conc_legend=True,    # single legend for concentrations (layout != overlay)
+        shared_legend_salt=None,    # which salt to pull conc labels from (default: first)
+        shared_legend_loc='lower right',
+        shared_legend_fontsize=20,
+        shared_legend_title='Concentration',
+        # ── overlay-specific ─────────────────────────────────────────────────
+        overlay_use_darkest=True,   # overlay: use darkest shade per salt (one line per salt)
+        # ── half-plot / x-origin ─────────────────────────────────────────────
+        show_half='negative',
+        x_origin='si',
+        xlim=None,
+        ylim=None,
+        # ── spacing ──────────────────────────────────────────────────────────
+        wspace=0.08,
+        hspace=0.08,
+        # ── save ─────────────────────────────────────────────────────────────
+        save_fig=True,
+        filename='pmf_multi_salt.png',
+        dpi=300,
+    ):
+        """Plot PMF vs z for multiple salts in a combined publication figure.
+
+        Parameters
+        ----------
+        salt_collections : dict
+            ``{salt_key: pmf_collection}`` where each ``pmf_collection`` is the
+            output of ``compare_pmf_vs_z``.
+        layout : str
+            ``'2x2'`` — 2-row × 2-col grid (monovalents top, divalents bottom).
+            ``'1x4'`` — single row of 4 panels.
+            ``'overlay'`` — all ions on one axes (one line per salt).
+        shared_conc_legend : bool
+            Draw a single shared concentration legend instead of per-panel legends.
+            Ignored for ``layout='overlay'``.
+        overlay_use_darkest : bool
+            For ``layout='overlay'``, plot only the highest-concentration line per
+            salt (cleanest look).  Set ``False`` to show all concentrations.
+        """
+        import math as _math
+        import re
+
+        # ── ion display defaults ──────────────────────────────────────────────
+        _DEFAULT_ION_DISPLAY = {
+            'MG': {'label': 'Mg²⁺', 'linestyle': '-',  'base_color': 'green',  'color_override': None},
+            'CA': {'label': 'Ca²⁺', 'linestyle': '-',  'base_color': 'orange', 'color_override': None},
+            'NA': {'label': 'Na⁺',  'linestyle': '--', 'base_color': 'blue',   'color_override': None},
+            'K' : {'label': 'K⁺',   'linestyle': '--', 'base_color': 'purple', 'color_override': None},
+            'CL': {'label': 'Cl⁻',  'linestyle': ':',  'base_color': 'red',    'color_override': None},
+        }
+        _ion_display = {**_DEFAULT_ION_DISPLAY, **(ion_display or {})}
+        if ion_linestyles:
+            for _it, _ls in ion_linestyles.items():
+                if _it in _ion_display:
+                    _ion_display[_it] = {**_ion_display[_it], 'linestyle': _ls}
+                else:
+                    _ion_display[_it] = {'label': _it, 'linestyle': _ls,
+                                         'base_color': 'blue', 'color_override': None}
+
+        import matplotlib.colors as mc
+        import matplotlib.lines as mlines
+        import re
+
+        def _gradient_colors(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _parse_conc(label):
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        # ── clay boundaries ───────────────────────────────────────────────────
+        clay_boundaries = getattr(self, '_clay_boundaries', None)
+
+        def _sym(pos, neg):
+            vals = [v for v in [pos, neg] if v is not None]
+            return float(np.mean(np.abs(vals))) if vals else None
+
+        _si_bound = _mgo_bound = None
+        if clay_boundaries is not None:
+            _si_bound  = _sym(clay_boundaries.get('si_average_z_positive'),
+                               clay_boundaries.get('si_average_z_negative'))
+            _mgo_bound = _sym(clay_boundaries.get('mgo_average_z_positive'),
+                               clay_boundaries.get('mgo_average_z_negative'))
+
+        # ── x-origin / half-plot ──────────────────────────────────────────────
+        _x_flip = False
+        _x_shift = 0.0
+        if x_origin == 'si':
+            if _si_bound is None:
+                raise ValueError("x_origin='si' requires clay boundaries to be set.")
+            if show_half == 'negative':
+                _x_shift = -_si_bound
+            elif show_half == 'positive':
+                _x_shift = _si_bound
+                _x_flip  = True
+        elif x_origin == 'mgo':
+            if _mgo_bound is None:
+                raise ValueError("x_origin='mgo' requires clay boundaries to be set.")
+            if show_half == 'negative':
+                _x_shift = -_mgo_bound
+            elif show_half == 'positive':
+                _x_shift = _mgo_bound
+                _x_flip  = True
+
+        def _draw_clay(target_ax):
+            if _si_bound is not None and _mgo_bound is not None:
+                lo, hi = min(_si_bound, _mgo_bound), max(_si_bound, _mgo_bound)
+                for sign in (+1, -1):
+                    if show_clay_fill:
+                        target_ax.axvspan(sign * lo, sign * hi,
+                                          color=clay_fill_color,
+                                          alpha=clay_fill_alpha, zorder=0)
+                    if show_si_line:
+                        target_ax.axvline(sign * _si_bound, color=si_color,
+                                          linewidth=boundary_linewidth,
+                                          linestyle=si_linestyle, alpha=boundary_alpha)
+                    if show_mgo_line:
+                        target_ax.axvline(sign * _mgo_bound, color=mgo_color,
+                                          linewidth=boundary_linewidth,
+                                          linestyle=mgo_linestyle, alpha=boundary_alpha)
+
+        def _apply_xlim(target_ax, z_arrays):
+            _z_max = float(max(np.max(np.abs(z)) for z in z_arrays)) if z_arrays else 30.0
+            if xlim is not None:
+                target_ax.set_xlim(xlim)
+            elif show_half == 'positive':
+                target_ax.set_xlim(0.0, _z_max)
+            elif show_half == 'negative':
+                target_ax.set_xlim(-_z_max, 0.0)
+            if ylim is not None:
+                target_ax.set_ylim(ylim)
+            # shifted tick labels
+            if _x_shift != 0.0:
+                _tick_step = 10
+                _xlo, _xhi = target_ax.get_xlim()
+                if _x_flip:
+                    _lab_lo = _x_shift - _xhi
+                    _lab_hi = _x_shift - _xlo
+                else:
+                    _lab_lo = _xlo - _x_shift
+                    _lab_hi = _xhi - _x_shift
+                _t1   = int(_math.ceil (_lab_lo / _tick_step)) * _tick_step
+                _t2   = int(_math.floor(_lab_hi / _tick_step)) * _tick_step
+                _labs = list(range(_t1, _t2 + 1, _tick_step))
+                _pos  = [(_x_shift - L if _x_flip else L + _x_shift) for L in _labs]
+                target_ax.set_xticks(_pos)
+                target_ax.set_xticklabels([str(L) for L in _labs],
+                                          fontsize=tick_fontsize,
+                                          fontweight=tick_fontweight)
+            for _tl in target_ax.get_xticklabels() + target_ax.get_yticklabels():
+                _tl.set_fontweight(tick_fontweight)
+
+        def _add_panel_label(target_ax, text):
+            """Annotate ion label inside panel corner."""
+            _loc_map = {
+                'upper left':  (0.05, 0.95, 'left',   'top'),
+                'upper right': (0.95, 0.95, 'right',  'top'),
+                'lower left':  (0.05, 0.05, 'left',   'bottom'),
+                'lower right': (0.95, 0.05, 'right',  'bottom'),
+            }
+            _x, _y, _ha, _va = _loc_map.get(panel_label_loc, (0.05, 0.95, 'left', 'top'))
+            target_ax.text(_x, _y, text,
+                           transform=target_ax.transAxes,
+                           fontsize=panel_label_fontsize, fontweight='bold',
+                           ha=_ha, va=_va,
+                           bbox=dict(facecolor='white', alpha=0.0, edgecolor='none'))
+
+        def _style_ax(target_ax, show_ylabel=True):
+            target_ax.set_xlabel(xlabel, fontsize=label_fontsize, fontweight=label_fontweight)
+            if show_ylabel:
+                target_ax.set_ylabel(ylabel, fontsize=label_fontsize, fontweight=label_fontweight)
+            else:
+                target_ax.set_ylabel('')
+                target_ax.tick_params(labelleft=False)
+            target_ax.tick_params(labelsize=tick_fontsize)
+            target_ax.axhline(0, color='black', linewidth=0.8, linestyle=':')
+            for _tl in target_ax.get_xticklabels() + target_ax.get_yticklabels():
+                _tl.set_fontweight(tick_fontweight)
+
+        # ── determine panel order ─────────────────────────────────────────────
+        # Map: salt_key → primary cation type
+        _salt_ion_map = {sk: None for sk in salt_collections}
+        for sk, coll in salt_collections.items():
+            for entry in coll.values():
+                for ion in entry['pmf']:
+                    if ion != 'CL':
+                        _salt_ion_map[sk] = ion
+                        break
+                if _salt_ion_map[sk]:
+                    break
+
+        # Default panel order: monovalents first (Na, K), then divalents (Ca, Mg)
+        _VALENCE_ORDER = {'NA': 0, 'K': 1, 'CA': 2, 'MG': 3, 'CL': 99}
+        _ordered_salts = sorted(
+            salt_collections.keys(),
+            key=lambda sk: _VALENCE_ORDER.get(_salt_ion_map.get(sk, ''), 50)
+        )
+
+        # ══════════════════════════════════════════════════════════════════════
+        # LAYOUT: 2×2
+        # ══════════════════════════════════════════════════════════════════════
+        if layout == '2x2':
+            _fig_w, _fig_h = figsize if figsize else (14, 12)
+            fig, axes2d = plt.subplots(2, 2, figsize=(_fig_w, _fig_h),
+                                       sharey='row' if sharey else False,
+                                       sharex=True)
+            _flat_axes = [axes2d[0, 0], axes2d[0, 1], axes2d[1, 0], axes2d[1, 1]]
+
+            _conc_handles_ref = []   # for shared legend
+            _ref_salt_concs   = None
+
+            for idx, sk in enumerate(_ordered_salts[:4]):
+                ax  = _flat_axes[idx]
+                coll = salt_collections[sk]
+                ion_type = _salt_ion_map.get(sk)
+                if ion_type is None:
+                    ax.set_visible(False)
+                    continue
+                info = _ion_display.get(ion_type,
+                    {'label': ion_type, 'linestyle': '-',
+                     'base_color': 'blue', 'color_override': None})
+                _sorted_labels = sorted(coll.keys(), key=_parse_conc)
+                _colors = dict(zip(_sorted_labels,
+                                   _gradient_colors(info['base_color'], len(_sorted_labels))))
+
+                for conc_label in _sorted_labels:
+                    entry = coll[conc_label]
+                    if ion_type not in entry['pmf']:
+                        continue
+                    ir = entry['pmf'][ion_type]
+                    ax.plot(ir['z_centers'], ir['pmf'],
+                            color=info['color_override'] or _colors[conc_label],
+                            linestyle=info['linestyle'],
+                            linewidth=linewidth, alpha=line_alpha)
+
+                # collect shared legend handles from first salt
+                if idx == 0 or (_ref_salt_concs is None):
+                    _ref_salt_concs = _sorted_labels
+                    _ref_ion_info   = info
+                    _ref_ion_colors = _colors
+
+                _draw_clay(ax)
+                _z_all = [coll[lbl]['pmf'][ion_type]['z_centers']
+                          for lbl in _sorted_labels if ion_type in coll[lbl]['pmf']]
+                _apply_xlim(ax, _z_all)
+                _row, _col = divmod(idx, 2)
+                _style_ax(ax, show_ylabel=(_col == 0))
+                if show_panel_labels:
+                    _add_panel_label(ax, info['label'])
+                if not shared_conc_legend:
+                    _handles = [mlines.Line2D([], [],
+                                    color=info['color_override'] or _colors[lbl],
+                                    linestyle=info['linestyle'], linewidth=linewidth,
+                                    label=lbl)
+                                for lbl in _sorted_labels]
+                    ax.legend(handles=_handles,
+                              prop={'size': legend_fontsize, 'weight': legend_fontweight},
+                              framealpha=legend_framealpha, loc=legend_loc)
+
+            # shared concentration legend (uses first salt's color gradient → gray)
+            if shared_conc_legend and _ref_salt_concs is not None:
+                _gray_shades = dict(zip(_ref_salt_concs,
+                                        _gradient_colors('dimgray', len(_ref_salt_concs))))
+                _sh = [mlines.Line2D([], [],
+                            color=_ref_ion_colors[lbl],
+                            linestyle=_ref_ion_info['linestyle'],
+                            linewidth=linewidth, label=lbl)
+                       for lbl in _ref_salt_concs]
+                fig.legend(handles=_sh,
+                           title=shared_legend_title,
+                           prop={'size': shared_legend_fontsize,
+                                 'weight': legend_fontweight},
+                           title_fontsize=shared_legend_fontsize,
+                           framealpha=legend_framealpha,
+                           loc=shared_legend_loc,
+                           bbox_to_anchor=(0.98, 0.02))
+
+            plt.subplots_adjust(wspace=wspace, hspace=hspace)
+
+        # ══════════════════════════════════════════════════════════════════════
+        # LAYOUT: 1×4
+        # ══════════════════════════════════════════════════════════════════════
+        elif layout == '1x4':
+            _fig_w, _fig_h = figsize if figsize else (28, 7)
+            fig, flat_axes = plt.subplots(1, 4, figsize=(_fig_w, _fig_h),
+                                          sharey=sharey,
+                                          sharex=True)
+
+            _ref_salt_concs = None
+            for idx, sk in enumerate(_ordered_salts[:4]):
+                ax   = flat_axes[idx]
+                coll = salt_collections[sk]
+                ion_type = _salt_ion_map.get(sk)
+                if ion_type is None:
+                    ax.set_visible(False)
+                    continue
+                info = _ion_display.get(ion_type,
+                    {'label': ion_type, 'linestyle': '-',
+                     'base_color': 'blue', 'color_override': None})
+                _sorted_labels = sorted(coll.keys(), key=_parse_conc)
+                _colors = dict(zip(_sorted_labels,
+                                   _gradient_colors(info['base_color'], len(_sorted_labels))))
+
+                if idx == 0:
+                    _ref_salt_concs = _sorted_labels
+                    _ref_ion_info   = info
+                    _ref_ion_colors = _colors
+
+                for conc_label in _sorted_labels:
+                    entry = coll[conc_label]
+                    if ion_type not in entry['pmf']:
+                        continue
+                    ir = entry['pmf'][ion_type]
+                    ax.plot(ir['z_centers'], ir['pmf'],
+                            color=info['color_override'] or _colors[conc_label],
+                            linestyle=info['linestyle'],
+                            linewidth=linewidth, alpha=line_alpha)
+
+                _draw_clay(ax)
+                _z_all = [coll[lbl]['pmf'][ion_type]['z_centers']
+                          for lbl in _sorted_labels if ion_type in coll[lbl]['pmf']]
+                _apply_xlim(ax, _z_all)
+                _style_ax(ax, show_ylabel=(idx == 0))
+                if show_panel_labels:
+                    _add_panel_label(ax, info['label'])
+                if not shared_conc_legend:
+                    _handles = [mlines.Line2D([], [],
+                                    color=info['color_override'] or _colors[lbl],
+                                    linestyle=info['linestyle'], linewidth=linewidth,
+                                    label=lbl)
+                                for lbl in _sorted_labels]
+                    ax.legend(handles=_handles,
+                              prop={'size': legend_fontsize, 'weight': legend_fontweight},
+                              framealpha=legend_framealpha, loc=legend_loc)
+
+            if shared_conc_legend and _ref_salt_concs is not None:
+                _sh = [mlines.Line2D([], [],
+                            color=_ref_ion_colors[lbl],
+                            linestyle=_ref_ion_info['linestyle'],
+                            linewidth=linewidth, label=lbl)
+                       for lbl in _ref_salt_concs]
+                fig.legend(handles=_sh,
+                           title=shared_legend_title,
+                           prop={'size': shared_legend_fontsize,
+                                 'weight': legend_fontweight},
+                           title_fontsize=shared_legend_fontsize,
+                           framealpha=legend_framealpha,
+                           loc=shared_legend_loc,
+                           bbox_to_anchor=(0.98, 0.02))
+
+            plt.subplots_adjust(wspace=wspace)
+
+        # ══════════════════════════════════════════════════════════════════════
+        # LAYOUT: overlay
+        # ══════════════════════════════════════════════════════════════════════
+        elif layout == 'overlay':
+            _fig_w, _fig_h = figsize if figsize else (10, 7)
+            fig, ax = plt.subplots(figsize=(_fig_w, _fig_h))
+            _overlay_handles = []
+            _z_all_overlay   = []
+
+            for sk in _ordered_salts:
+                coll     = salt_collections[sk]
+                ion_type = _salt_ion_map.get(sk)
+                if ion_type is None:
+                    continue
+                info = _ion_display.get(ion_type,
+                    {'label': ion_type, 'linestyle': '-',
+                     'base_color': 'blue', 'color_override': None})
+                _sorted_labels = sorted(coll.keys(), key=_parse_conc)
+                _colors = dict(zip(_sorted_labels,
+                                   _gradient_colors(info['base_color'], len(_sorted_labels))))
+
+                if overlay_use_darkest:
+                    # one line per salt: highest concentration (darkest shade)
+                    _plot_labels = [_sorted_labels[-1]]
+                else:
+                    _plot_labels = _sorted_labels
+
+                for conc_label in _plot_labels:
+                    entry = coll[conc_label]
+                    if ion_type not in entry['pmf']:
+                        continue
+                    ir    = entry['pmf'][ion_type]
+                    color = info['color_override'] or _colors[conc_label]
+                    lbl   = info['label'] if overlay_use_darkest else f"{info['label']} {conc_label}"
+                    ax.plot(ir['z_centers'], ir['pmf'],
+                            color=color, linestyle=info['linestyle'],
+                            linewidth=linewidth, alpha=line_alpha, label=lbl)
+                    _overlay_handles.append(
+                        mlines.Line2D([], [], color=color, linestyle=info['linestyle'],
+                                      linewidth=linewidth, label=lbl))
+                    _z_all_overlay.append(ir['z_centers'])
+
+            _draw_clay(ax)
+            _apply_xlim(ax, _z_all_overlay)
+            _style_ax(ax, show_ylabel=True)
+            ax.legend(handles=_overlay_handles,
+                      prop={'size': legend_fontsize, 'weight': legend_fontweight},
+                      framealpha=legend_framealpha, loc=legend_loc)
+            if overlay_use_darkest:
+                ax.set_title('Cation PMF comparison (highest concentration)',
+                             fontsize=panel_label_fontsize, fontweight='bold')
+
+        else:
+            raise ValueError(f"layout must be '2x2', '1x4', or 'overlay'. Got '{layout}'.")
+
+        plt.tight_layout()
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"Saved: {filename}")
+        plt.show()
+        return fig
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def plot_pmf_multi_salt_3d(
+        self,
+        salt_collections,
+        # ── ion display ──────────────────────────────────────────────────────
+        ion_display=None,
+        use_salt_labels=False,      # True: show salt names (CaCl₂); False: show ion types (Ca²⁺)
+        # ── half-plot / x-origin ─────────────────────────────────────────────
+        show_half='negative',
+        x_origin='si',
+        zlim=None,                  # ylim in PMF sense (PMF axis = Z in 3D)
+        # ── 3D layout ────────────────────────────────────────────────────────
+        elevation=20,
+        azimuth=225,
+        figsize=(16, 10),
+        conc_x_spread=0.0,          # total X width to spread concentrations within a salt group
+        salt_x_spacing=2.0,          # X-axis distance between adjacent salt groups
+        box_aspect=None,               # (x, y, z) visual proportions e.g. (3,1,1) to widen X; None = auto
+        salt_order=None,             # explicit list of salt_keys in desired X order, e.g. ['NaCl','KCl','MgCl2','CaCl2']
+        # ── line style ───────────────────────────────────────────────────────
+        linewidth=2.5,
+        line_alpha=0.9,
+        # ── fill under curve ─────────────────────────────────────────────────
+        fill_under_curve=True,
+        fill_alpha=0.12,
+        # ── clay boundary planes ──────────────────────────────────────────────
+        show_clay_planes=True,
+        clay_plane_alpha=0.12,
+        clay_plane_color='goldenrod',
+        show_si_plane=True,
+        show_mgo_plane=False,
+        si_plane_color='orange',
+        mgo_plane_color='green',
+        # ── axes labels / fonts ───────────────────────────────────────────────
+        xlabel='Distance from surface (Å)',   # Y-axis label (distance)
+        ylabel='PMF (kJ/mol)',                 # Z-axis label (PMF)
+        ion_type_label='Ion type',             # X-axis label
+        xlabel_pad=12,
+        zlabel_x=0.03,                         # normalized figure x for Z-axis label (0=left edge, 1=right)
+        ion_type_label_pad=12,
+        conc_pair_map=None,                    # list of (divalent_label, monovalent_label) tuples, light→dark
+        legend_loc='upper left',               # matplotlib loc string
+        legend_bbox=(0.01, 0.99),             # bbox_to_anchor (x, y) in axes fraction
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        legend_fontsize=None,                  # defaults to tick_fontsize if None
+        legend_fontweight='normal',
+        title_fontsize=14,
+        invert_distance_axis=True,   # True: y=0 (surface) at back; False: y=0 at front
+        surface_cutoff_A=0.0,        # trim data within this Å of the surface (removes repulsive-wall tails)
+        ztick_spacing=None,          # float: step between Z-axis ticks, e.g. 5.0; None = matplotlib auto
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ─────────────────────────────────────────────────────────────
+        save_fig=True,
+        filename='pmf_multi_salt_3d.png',
+        dpi=300,
+        additional_formats=None,  # e.g. ['svg', 'pdf'] to save additional formats beyond filename
+    ):
+        """3D PMF comparison: X = salt type, Y = distance from surface, Z = PMF.
+
+        Each salt occupies one X-position.  Concentrations are distinguished by
+        line style (light→dark shade is used when ``fill_under_curve=True``).
+        Ion colour comes from ``_DEFAULT_ION_DISPLAY``.
+
+        Parameters
+        ----------
+        salt_collections : dict
+            ``{salt_key: pmf_collection}`` as returned by ``compare_pmf_vs_z``.
+        ion_display : dict, optional
+            Override default ion display properties.
+        use_salt_labels : bool
+            If True, x-axis shows salt names (e.g., CaCl₂, MgCl₂).
+            If False (default), shows ion types (e.g., Ca²⁺, Mg²⁺).
+        show_half : str
+            ``'negative'`` (toward surface), ``'positive'``, or ``'both'``.
+        x_origin : str
+            ``'si'``, ``'mgo'``, or ``'center'``. Controls tick relabelling.
+        zlim : tuple, optional
+            ``(zmin, zmax)`` limits for the PMF (Z) axis.
+        elevation, azimuth : float
+            3D viewing angles.
+        fill_under_curve : bool
+            Render a semi-transparent ribbon from PMF=0 down to the curve.
+        show_clay_planes : bool
+            Draw a vertical plane at the Si/MgO surface position.
+        """
+        import math as _math
+        import re
+        import matplotlib.colors as mc
+        import matplotlib.lines as mlines
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401 (registers 3d projection)
+
+        # ── ion defaults ──────────────────────────────────────────────────────
+        _DEFAULT_ION_DISPLAY = {
+            'MG': {'label': 'Mg²⁺', 'base_color': 'green'},
+            'CA': {'label': 'Ca²⁺', 'base_color': 'darkorange'},
+            'NA': {'label': 'Na⁺',  'base_color': 'steelblue'},
+            'K' : {'label': 'K⁺',   'base_color': 'mediumpurple'},
+            'CL': {'label': 'Cl⁻',  'base_color': 'crimson'},
+        }
+        _ion_display = {**_DEFAULT_ION_DISPLAY, **(ion_display or {})}
+
+        def _parse_conc(label):
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        def _gradient_colors(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        # ── clay boundaries ───────────────────────────────────────────────────
+        clay_boundaries = getattr(self, '_clay_boundaries', None)
+
+        def _sym(pos, neg):
+            vals = [v for v in [pos, neg] if v is not None]
+            return float(np.mean(np.abs(vals))) if vals else None
+
+        _si_bound = _mgo_bound = None
+        if clay_boundaries is not None:
+            _si_bound  = _sym(clay_boundaries.get('si_average_z_positive'),
+                               clay_boundaries.get('si_average_z_negative'))
+            _mgo_bound = _sym(clay_boundaries.get('mgo_average_z_positive'),
+                               clay_boundaries.get('mgo_average_z_negative'))
+
+        # ── x-origin / half-plot shift ────────────────────────────────────────
+        _x_flip  = False
+        _x_shift = 0.0
+        if x_origin == 'si' and _si_bound is not None:
+            if show_half == 'negative':
+                _x_shift = -_si_bound
+            elif show_half == 'positive':
+                _x_shift = _si_bound
+                _x_flip  = True
+        elif x_origin == 'mgo' and _mgo_bound is not None:
+            if show_half == 'negative':
+                _x_shift = -_mgo_bound
+            elif show_half == 'positive':
+                _x_shift = _mgo_bound
+                _x_flip  = True
+
+        # ── determine salt order ───────────────────────────────────────────────
+        # If salt_order is given explicitly, use that; otherwise auto-sort
+        # monovalents first then divalents (ascending valence/well depth).
+        _VALENCE_ORDER = {'NA': 0, 'K': 1, 'CA': 2, 'MG': 3, 'CL': 99}
+
+        def _primary_ion(coll):
+            for entry in coll.values():
+                for ion in entry['pmf']:
+                    if ion != 'CL':
+                        return ion
+            return None
+
+        if salt_order is not None:
+            # Use the explicit order; any missing keys are appended at the end
+            _ordered_salts = [sk for sk in salt_order if sk in salt_collections]
+            _ordered_salts += [sk for sk in salt_collections if sk not in _ordered_salts]
+        else:
+            _ordered_salts = sorted(
+                salt_collections.keys(),
+                key=lambda sk: _VALENCE_ORDER.get(_primary_ion(salt_collections[sk]) or '', 50)
+            )
+
+        # ── line-style cycle (one per concentration rank) ─────────────────────
+        # (removed – concentrations are distinguished by color gradient only)
+
+        # ── figure ────────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize)
+        ax  = fig.add_subplot(111, projection='3d')
+
+        x_positions  = np.arange(len(_ordered_salts)) * salt_x_spacing
+        _all_y_vals  = []   # collect all z-data for axis range
+        _all_z_vals  = []   # collect all PMF values
+
+        legend_elements = []
+        _conc_sorted_all = []   # collect all conc labels seen (for legend)
+
+        # ── main plot loop ────────────────────────────────────────────────────
+        for salt_idx, salt_key in enumerate(_ordered_salts):
+            coll     = salt_collections[salt_key]
+            ion_type = _primary_ion(coll)
+            if ion_type is None:
+                continue
+
+            info       = _ion_display.get(ion_type, {'label': ion_type, 'base_color': 'blue'})
+            base_color = info['base_color']
+            x_pos      = x_positions[salt_idx]
+
+            _sorted_labels = sorted(coll.keys(), key=_parse_conc)
+            _colors        = _gradient_colors(base_color, len(_sorted_labels))
+            n_conc         = len(_sorted_labels)
+            # Spread concentrations symmetrically around the salt's X position
+            if n_conc > 1:
+                _x_offsets = np.linspace(-conc_x_spread / 2.0,
+                                          conc_x_spread / 2.0, n_conc)
+            else:
+                _x_offsets = np.array([0.0])
+
+            for ci, conc_label in enumerate(_sorted_labels):
+                entry = coll[conc_label]
+                if ion_type not in entry['pmf']:
+                    continue
+
+                ir       = entry['pmf'][ion_type]
+                z_raw    = np.array(ir['z_centers'])
+                pmf_vals = np.array(ir['pmf'])
+
+                # ── half-plot filter ──────────────────────────────────────────
+                if show_half == 'negative':
+                    mask = z_raw <= 0.0
+                elif show_half == 'positive':
+                    mask = z_raw >= 0.0
+                else:
+                    mask = np.ones(len(z_raw), dtype=bool)
+                z_raw    = z_raw[mask]
+                pmf_vals = pmf_vals[mask]
+
+                if len(z_raw) == 0:
+                    continue
+
+                # ── clip PMF data to zlim so 3D lines don't extend beyond axis ─
+                if zlim is not None:
+                    pmf_vals = np.clip(pmf_vals, zlim[0], zlim[1])
+
+                # ── transform to surface-origin distance ──────────────────────
+                # y=0 at the reference surface, positive = into solution
+                if _x_flip:
+                    y_plot = _x_shift - z_raw
+                else:
+                    y_plot = z_raw - _x_shift
+
+                # ── surface cutoff: trim repulsive-wall tails ─────────────────
+                if surface_cutoff_A > 0.0:
+                    surf_mask = y_plot >= surface_cutoff_A
+                    y_plot    = y_plot[surf_mask]
+                    pmf_vals  = pmf_vals[surf_mask]
+                    if len(y_plot) == 0:
+                        continue
+
+                _all_y_vals.extend(y_plot.tolist())
+                _all_z_vals.extend(pmf_vals.tolist())
+
+                x_line = np.full_like(y_plot, x_pos + _x_offsets[ci])
+                color  = _colors[ci]
+                # Use dashed line for 0.0 M baseline, solid for all other concentrations
+                ls     = '--' if conc_label == '0.0 M' else '-'
+                if conc_label not in _conc_sorted_all:
+                    _conc_sorted_all.append(conc_label)
+
+                ax.plot(x_line, y_plot, pmf_vals,
+                        color=color, linestyle=ls,
+                        linewidth=linewidth, alpha=line_alpha)
+
+                # ── ribbon fill (only where PMF < 0; clip positive values to 0) ──
+                if fill_under_curve and len(y_plot) > 1:
+                    pmf_clipped = np.minimum(pmf_vals, 0.0)
+                    x_surf = np.vstack([x_line, x_line])
+                    y_surf = np.vstack([y_plot, y_plot])
+                    z_surf = np.vstack([np.zeros_like(pmf_clipped), pmf_clipped])
+                    ax.plot_surface(x_surf, y_surf, z_surf,
+                                    color=color, alpha=fill_alpha,
+                                    linewidth=0, shade=False)
+
+        # ── clay surface planes ───────────────────────────────────────────────
+        if _all_y_vals:
+            _y_lo, _y_hi = min(_all_y_vals), max(_all_y_vals)
+            _z_lo, _z_hi = min(_all_z_vals), max(_all_z_vals)
+            if zlim is not None:
+                if zlim[0] is not None: _z_lo = zlim[0]
+                if zlim[1] is not None: _z_hi = zlim[1]
+
+            _x_lo = -0.5 * salt_x_spacing
+            _x_hi = (len(_ordered_salts) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+
+            def _draw_plane(r_val, color, alpha):
+                """Vertical plane at y = r_val spanning full x and z range."""
+                xs = np.array([[_x_lo, _x_hi], [_x_lo, _x_hi]])
+                ys = np.array([[r_val, r_val], [r_val, r_val]])
+                zs = np.array([[_z_lo, _z_lo], [_z_hi, _z_hi]])
+                ax.plot_surface(xs, ys, zs, color=color, alpha=alpha, linewidth=0)
+
+            if show_clay_planes and show_si_plane and _si_bound is not None:
+                # In transformed coords y=0 is always the Si surface
+                _draw_plane(0.0, si_plane_color, clay_plane_alpha)
+
+            if show_clay_planes and show_mgo_plane and _mgo_bound is not None:
+                # MgO is inside the clay: negative distance from Si surface
+                _mgo_y = _si_bound - _mgo_bound
+                _draw_plane(_mgo_y, mgo_plane_color, clay_plane_alpha)
+
+        # ── axes formatting ───────────────────────────────────────────────────
+        # Map each salt key to its display label
+        def _fmt_salt(sk):
+            if use_salt_labels:
+                # Show salt names with proper subscripting: CaCl2 → CaCl₂
+                return re.sub(r'(\d+)', r'$_{\1}$', sk)
+            else:
+                # Show ion types: extract cation and use ion_display label
+                ion = _primary_ion(salt_collections.get(sk, {}))
+                if ion and ion in _ion_display:
+                    return _ion_display[ion]['label']
+                # fallback: subscript digits
+                return re.sub(r'(\d+)', r'$_{\1}$', sk)
+
+        ax.set_xticks([i * salt_x_spacing for i in range(len(_ordered_salts))])
+        ax.set_xticklabels(
+            [_fmt_salt(sk) for sk in _ordered_salts],
+            fontsize=tick_fontsize, fontweight=tick_fontweight
+        )
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+
+        # Y axis: coords are already surface-origin distances (0 = surface).
+        # When invert_distance_axis=True, y=0 (surface) sits at the back-left
+        # corner next to the Z-axis, and distance increases toward the viewer.
+        if _all_y_vals:
+            _y_max = max(_all_y_vals)
+            if invert_distance_axis:
+                ax.set_ylim(_y_max, 0.0)   # inverted: 0 at back, max at front
+            else:
+                ax.set_ylim(0.0, _y_max)   # normal:   0 at front, max at back
+
+        ax.set_ylabel(xlabel, fontsize=label_fontsize, fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')   # cleared — placed via fig.text to avoid 3D clipping
+        ax.set_xlabel(ion_type_label, fontsize=label_fontsize, fontweight=label_fontweight, labelpad=ion_type_label_pad)
+
+        if zlim is not None:
+            _z_axis_lo = zlim[0] if zlim[0] is not None else (min(_all_z_vals) if _all_z_vals else None)
+            _z_axis_hi = zlim[1] if zlim[1] is not None else (max(_all_z_vals) if _all_z_vals else None)
+            if _z_axis_lo is not None and _z_axis_hi is not None:
+                ax.set_zlim(_z_axis_lo, _z_axis_hi)
+
+        if ztick_spacing is not None:
+            import matplotlib.ticker as mticker
+            _z_lo2, _z_hi2 = ax.get_zlim()
+            ax.set_zticks(np.arange(
+                np.ceil(_z_lo2 / ztick_spacing) * ztick_spacing,
+                _z_hi2 + ztick_spacing * 0.001,
+                ztick_spacing,
+            ))
+
+        # ── legend ────────────────────────────────────────────────────────────
+        # Ion names already shown on X-axis ticks — only show concentrations.
+        if conc_pair_map is not None:
+            # Two-column paired legend: M²⁺ column vs M⁺ column, one gray-shade swatch per tier.
+            # Column header is inserted as the first entry (invisible swatch) so it goes through
+            # the same rendering path as data rows — ensures perfect alignment.
+            _pair_shades = _gradient_colors('dimgray', len(conc_pair_map))
+            _leg_fontsize = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            # size must be inside prop — passing fontsize kwarg is ignored when prop is given
+            _mono = {'family': 'monospace', 'size': _leg_fontsize}
+            # Strip trailing " M" suffix if present so columns align neatly
+            def _strip(s):
+                return s.replace(' M', '').strip()
+            # All three header lines use invisible swatches so they align with data rows.
+            # "Conc. (M)" title + column header both left-aligned with the number columns.
+            legend_elements.append(
+                mlines.Line2D([0], [0], color='none', linewidth=0,
+                              label='Conc. (M)'))
+            legend_elements.append(
+                mlines.Line2D([0], [0], color='none', linewidth=0,
+                              label='M²⁺/M⁺'))
+            for ci2, (d_conc, m_conc) in enumerate(conc_pair_map):
+                label = f"{_strip(d_conc)} {_strip(m_conc)}"
+                # Use dashed line for 0.0 M baseline in legend
+                ls_legend = '--' if d_conc == '0.0 M' else '-'
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color=_pair_shades[ci2],
+                                  linestyle=ls_legend, linewidth=2, label=label))
+            _leg_fontsize = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            leg = ax.legend(handles=legend_elements,
+                            loc=legend_loc, bbox_to_anchor=legend_bbox,
+                            fontsize=_leg_fontsize, framealpha=0.0,
+                            prop=_mono)
+            # Bold the two header rows (first two entries)
+            for i in range(2):
+                leg.get_texts()[i].set_fontweight('bold')
+            for txt in leg.get_texts()[2:]:
+                txt.set_fontweight(legend_fontweight)
+        else:
+            # Flat list fallback
+            _all_concs_sorted = sorted(set(_conc_sorted_all), key=_parse_conc)
+            _conc_shades      = _gradient_colors('dimgray', max(len(_all_concs_sorted), 1))
+            for ci2, conc_label in enumerate(_all_concs_sorted):
+                # Use dashed line for 0.0 M baseline in legend
+                ls_legend = '--' if conc_label == '0.0 M' else '-'
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color=_conc_shades[ci2],
+                                  linestyle=ls_legend, linewidth=2, label=conc_label))
+            _leg_fontsize = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            ax.legend(handles=legend_elements,
+                      loc=legend_loc, bbox_to_anchor=legend_bbox,
+                      fontsize=_leg_fontsize, framealpha=0.0)
+
+        # ── grid / pane style ─────────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)   # e.g. (3,1,1) stretches X visually
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        # Place Z-axis label as figure-level text — immune to 3D axes clipping
+        # Adjust zlabel_x (0–1 normalised) to move it horizontally closer to the axis
+        fig.text(zlabel_x, 0.5, ylabel, fontsize=label_fontsize,
+                 fontweight=label_fontweight, va='center', ha='left', rotation=90)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight', transparent=True)
+            print(f"Saved: {filename}")
+            # Save additional formats if requested
+            if additional_formats:
+                import os
+                base, _ = os.path.splitext(filename)
+                for fmt in additional_formats:
+                    fmt_filename = f"{base}.{fmt}"
+                    fig.savefig(fmt_filename, dpi=dpi, bbox_inches='tight', transparent=True)
+                    print(f"Saved: {fmt_filename}")
+        plt.show()
+        return fig
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def plot_pmf_multi_system_3d(
+        self,
+        system_collections,          # {system_name: {salt_key: {conc: {'pmf': {ion: ...}}}}}
+        # ── system ordering / labeling ────────────────────────────────────────
+        system_order=None,            # explicit list of system names in desired X order
+        system_display_names=None,    # {name: r'CIP$^-$'} for X-tick labels
+        salt_order_within=None,       # order of salts within each system group
+        # ── half-plot / x-origin ─────────────────────────────────────────────
+        show_half='negative',
+        x_origin='si',
+        zlim=None,
+        # ── 3D layout ────────────────────────────────────────────────────────
+        elevation=20,
+        azimuth=45,
+        figsize=(14, 8),
+        system_x_spacing=6.0,        # X-distance between adjacent system groups
+        box_aspect=None,
+        # ── line style ───────────────────────────────────────────────────────
+        linewidth=2.5,
+        line_alpha=0.9,
+        # ── fill under curve ─────────────────────────────────────────────────
+        fill_under_curve=True,
+        fill_alpha=0.12,
+        # ── clay boundary planes ──────────────────────────────────────────────
+        show_clay_planes=True,
+        clay_plane_alpha=0.12,
+        show_si_plane=True,
+        show_mgo_plane=False,
+        si_plane_color='orange',
+        mgo_plane_color='green',
+        # ── axes labels / fonts ───────────────────────────────────────────────
+        xlabel='d (Å)',
+        ylabel='PMF (kJ/mol)',
+        system_axis_label='',
+        xlabel_pad=12,
+        zlabel_x=0.03,
+        system_label_pad=12,
+        legend_loc='upper right',
+        legend_bbox=(0.92, 0.55),
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        legend_fontsize=None,
+        legend_fontweight='normal',
+        invert_distance_axis=False,
+        surface_cutoff_A=0.0,
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ─────────────────────────────────────────────────────────────
+        save_fig=True,
+        filename='pmf_multi_system_3d.png',
+        dpi=300,
+        additional_formats=None,  # e.g. ['svg', 'pdf'] to save additional formats beyond filename
+    ):
+        """3D PMF comparison across charge states / systems.
+
+        X = CIP system (e.g. CIP⁻, CIP⁺/⁻, CIP⁺), Y = distance from surface, Z = PMF.
+        Within each system all salts are plotted using their ion base-colour, with
+        lighter→darker shades for increasing concentration.
+
+        Parameters
+        ----------
+        system_collections : dict
+            ``{system_name: salt_collection}`` where ``salt_collection`` matches the
+            structure expected by ``plot_pmf_multi_salt_3d``:
+            ``{salt_key: {conc_label: {'pmf': {ion_key: {'z_centers': …, 'pmf': …}}}}}``.
+        system_order : list, optional
+            Explicit ordering of system names along the X axis.
+        system_display_names : dict, optional
+            ``{system_name: display_label}`` for the X-axis tick labels.
+            Supports LaTeX, e.g. ``{'CIP-': r'CIP$^-$'}``.
+        """
+        import re
+        import matplotlib.colors as mc
+        import matplotlib.lines as mlines
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        # ── ion colour defaults ───────────────────────────────────────────────
+        _DEFAULT_ION_DISPLAY = {
+            'MG': {'label': 'Mg²⁺', 'base_color': 'green'},
+            'CA': {'label': 'Ca²⁺', 'base_color': 'darkorange'},
+            'NA': {'label': 'Na⁺',  'base_color': 'steelblue'},
+            'K' : {'label': 'K⁺',   'base_color': 'mediumpurple'},
+            'CL': {'label': 'Cl⁻',  'base_color': 'crimson'},
+        }
+
+        def _parse_conc(label):
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        def _gradient_colors(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _primary_ion(coll):
+            for entry in coll.values():
+                for ion in entry['pmf']:
+                    if ion != 'CL':
+                        return ion
+            return None
+
+        # ── clay boundaries ───────────────────────────────────────────────────
+        clay_boundaries = getattr(self, '_clay_boundaries', None)
+
+        def _sym(pos, neg):
+            vals = [v for v in [pos, neg] if v is not None]
+            return float(np.mean(np.abs(vals))) if vals else None
+
+        _si_bound = _mgo_bound = None
+        if clay_boundaries is not None:
+            _si_bound  = _sym(clay_boundaries.get('si_average_z_positive'),
+                               clay_boundaries.get('si_average_z_negative'))
+            _mgo_bound = _sym(clay_boundaries.get('mgo_average_z_positive'),
+                               clay_boundaries.get('mgo_average_z_negative'))
+
+        # ── half-plot shift ───────────────────────────────────────────────────
+        _x_flip  = False
+        _x_shift = 0.0
+        if x_origin == 'si' and _si_bound is not None:
+            if show_half == 'negative':
+                _x_shift = -_si_bound
+            elif show_half == 'positive':
+                _x_shift = _si_bound
+                _x_flip  = True
+        elif x_origin == 'mgo' and _mgo_bound is not None:
+            if show_half == 'negative':
+                _x_shift = -_mgo_bound
+            elif show_half == 'positive':
+                _x_shift = _mgo_bound
+                _x_flip  = True
+
+        # ── system ordering ───────────────────────────────────────────────────
+        if system_order is not None:
+            _ordered_systems = [s for s in system_order if s in system_collections]
+            _ordered_systems += [s for s in system_collections if s not in _ordered_systems]
+        else:
+            _ordered_systems = list(system_collections.keys())
+
+        _display = system_display_names or {}
+        _VALENCE_ORDER = {'NA': 0, 'K': 1, 'CA': 2, 'MG': 3, 'CL': 99}
+
+        # ── figure ────────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize)
+        ax  = fig.add_subplot(111, projection='3d')
+
+        _all_y_vals = []
+        _all_z_vals = []
+        legend_elements = []
+        _seen_salts = {}   # salt_key → (display_label, darkest_color)
+
+        # ── main loop: systems (X positions) ─────────────────────────────────
+        for sys_idx, sys_name in enumerate(_ordered_systems):
+            salt_coll = system_collections[sys_name]
+            x_pos = sys_idx * system_x_spacing
+
+            # salt order within this system
+            if salt_order_within is not None:
+                _salts = [sk for sk in salt_order_within if sk in salt_coll]
+                _salts += [sk for sk in salt_coll if sk not in _salts]
+            else:
+                _salts = sorted(
+                    salt_coll.keys(),
+                    key=lambda sk: _VALENCE_ORDER.get(_primary_ion(salt_coll[sk]) or '', 50)
+                )
+
+            for salt_key in _salts:
+                coll     = salt_coll[salt_key]
+                ion_type = _primary_ion(coll)
+                if ion_type is None:
+                    continue
+
+                info       = _DEFAULT_ION_DISPLAY.get(ion_type, {'label': ion_type, 'base_color': 'blue'})
+                base_color = info['base_color']
+
+                _sorted_labels = sorted(coll.keys(), key=_parse_conc)
+                _colors        = _gradient_colors(base_color, len(_sorted_labels))
+
+                if salt_key not in _seen_salts:
+                    _seen_salts[salt_key] = (info['label'], _colors[-1])
+
+                for ci, conc_label in enumerate(_sorted_labels):
+                    entry = coll[conc_label]
+                    if ion_type not in entry['pmf']:
+                        continue
+
+                    ir       = entry['pmf'][ion_type]
+                    z_raw    = np.array(ir['z_centers'])
+                    pmf_vals = np.array(ir['pmf'])
+
+                    if show_half == 'negative':
+                        mask = z_raw <= 0.0
+                    elif show_half == 'positive':
+                        mask = z_raw >= 0.0
+                    else:
+                        mask = np.ones(len(z_raw), dtype=bool)
+                    z_raw    = z_raw[mask]
+                    pmf_vals = pmf_vals[mask]
+                    if len(z_raw) == 0:
+                        continue
+
+                    if zlim is not None:
+                        pmf_vals = np.clip(pmf_vals, zlim[0], zlim[1])
+
+                    if _x_flip:
+                        y_plot = _x_shift - z_raw
+                    else:
+                        y_plot = z_raw - _x_shift
+
+                    if surface_cutoff_A > 0.0:
+                        surf_mask = y_plot >= surface_cutoff_A
+                        y_plot    = y_plot[surf_mask]
+                        pmf_vals  = pmf_vals[surf_mask]
+                        if len(y_plot) == 0:
+                            continue
+
+                    _all_y_vals.extend(y_plot.tolist())
+                    _all_z_vals.extend(pmf_vals.tolist())
+
+                    x_line = np.full_like(y_plot, x_pos)
+                    color  = _colors[ci]
+
+                    ax.plot(x_line, y_plot, pmf_vals,
+                            color=color, linestyle='-',
+                            linewidth=linewidth, alpha=line_alpha)
+
+                    if fill_under_curve and len(y_plot) > 1:
+                        pmf_clipped = np.minimum(pmf_vals, 0.0)
+                        x_surf = np.vstack([x_line, x_line])
+                        y_surf = np.vstack([y_plot, y_plot])
+                        z_surf = np.vstack([np.zeros_like(pmf_clipped), pmf_clipped])
+                        ax.plot_surface(x_surf, y_surf, z_surf,
+                                        color=color, alpha=fill_alpha,
+                                        linewidth=0, shade=False)
+
+        # ── clay surface planes ───────────────────────────────────────────────
+        if _all_y_vals:
+            _z_lo, _z_hi = min(_all_z_vals), max(_all_z_vals)
+            if zlim:
+                _z_lo, _z_hi = zlim
+
+            _x_lo = -0.5 * system_x_spacing
+            _x_hi = (len(_ordered_systems) - 1) * system_x_spacing + 0.5 * system_x_spacing
+
+            def _draw_plane(r_val, color, alpha):
+                xs = np.array([[_x_lo, _x_hi], [_x_lo, _x_hi]])
+                ys = np.array([[r_val, r_val], [r_val, r_val]])
+                zs = np.array([[_z_lo, _z_lo], [_z_hi, _z_hi]])
+                ax.plot_surface(xs, ys, zs, color=color, alpha=alpha, linewidth=0)
+
+            if show_clay_planes and show_si_plane and _si_bound is not None:
+                _draw_plane(0.0, si_plane_color, clay_plane_alpha)
+            if show_clay_planes and show_mgo_plane and _mgo_bound is not None:
+                _draw_plane(_si_bound - _mgo_bound, mgo_plane_color, clay_plane_alpha)
+
+        # ── axes formatting ───────────────────────────────────────────────────
+        def _fmt_salt(sk):
+            return re.sub(r'(\d+)', r'$_{\1}$', sk)
+
+        ax.set_xticks([i * system_x_spacing for i in range(len(_ordered_systems))])
+        ax.set_xticklabels(
+            [_display.get(s, s) for s in _ordered_systems],
+            fontsize=tick_fontsize, fontweight=tick_fontweight
+        )
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+
+        if _all_y_vals:
+            _y_max = max(_all_y_vals)
+            if invert_distance_axis:
+                ax.set_ylim(_y_max, 0.0)
+            else:
+                ax.set_ylim(0.0, _y_max)
+
+        ax.set_ylabel(xlabel, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')
+        ax.set_xlabel(system_axis_label, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=system_label_pad)
+
+        if zlim:
+            ax.set_zlim(zlim)
+
+        # ── legend: one entry per salt (darkest shade = highest concentration) ─
+        _leg_fontsize = legend_fontsize if legend_fontsize is not None else tick_fontsize
+        _mono = {'family': 'monospace', 'size': _leg_fontsize}
+        for salt_key in (salt_order_within or sorted(_seen_salts)):
+            if salt_key not in _seen_salts:
+                continue
+            lbl, color = _seen_salts[salt_key]
+            legend_elements.append(
+                mlines.Line2D([0], [0], color=color, linestyle='-',
+                              linewidth=2, label=_fmt_salt(salt_key))
+            )
+        if legend_elements:
+            leg = ax.legend(handles=legend_elements,
+                            loc=legend_loc, bbox_to_anchor=legend_bbox,
+                            framealpha=0.0, prop=_mono)
+            for txt in leg.get_texts():
+                txt.set_fontweight(legend_fontweight)
+
+        # ── grid / pane style ─────────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        fig.text(zlabel_x, 0.5, ylabel, fontsize=label_fontsize,
+                 fontweight=label_fontweight, va='center', ha='left', rotation=90)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight', transparent=True)
+            print(f"Saved: {filename}")
+            # Save additional formats if requested
+            if additional_formats:
+                import os
+                base, _ = os.path.splitext(filename)
+                for fmt in additional_formats:
+                    fmt_filename = f"{base}.{fmt}"
+                    fig.savefig(fmt_filename, dpi=dpi, bbox_inches='tight', transparent=True)
+                    print(f"Saved: {fmt_filename}")
+        plt.show()
+        return fig
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def plot_pmf_salt_grouped_3d(
+        self,
+        system_collections,          # {form_name: {salt_key: {conc: {'pmf': {ion: ...}}}}}
+        # ── salt ordering / labeling ──────────────────────────────────────────
+        salt_order=None,             # ['CaCl2', 'MgCl2', 'NaCl', 'KCl']
+        salt_display_names=None,     # {salt_key: r'CaCl$_2$'}
+        # ── form (charge state) ordering / labeling ──────────────────────────
+        form_order=None,             # ['negative', 'zwitterionic', 'positive']
+        form_display_names=None,     # {form_name: r'CIP$^-$'}
+        form_colors=None,            # {form_name: 'steelblue'} — base color per form
+        # ── X-axis spacing ────────────────────────────────────────────────────
+        form_x_spacing=2.5,          # spacing between forms within a salt group
+        salt_x_spacing=10.0,         # spacing between salt groups
+        # ── half-plot / x-origin ─────────────────────────────────────────────
+        show_half='negative',
+        x_origin='si',
+        zlim=None,
+        # ── 3D layout ────────────────────────────────────────────────────────
+        elevation=20,
+        azimuth=45,
+        figsize=(14, 8),
+        box_aspect=None,
+        # ── line style ───────────────────────────────────────────────────────
+        linewidth=2.5,
+        line_alpha=0.9,
+        # ── fill under curve ─────────────────────────────────────────────────
+        fill_under_curve=True,
+        fill_alpha=0.12,
+        # ── clay boundary planes ──────────────────────────────────────────────
+        show_clay_planes=True,
+        clay_plane_alpha=0.12,
+        show_si_plane=True,
+        show_mgo_plane=False,
+        si_plane_color='orange',
+        mgo_plane_color='green',
+        # ── axes labels / fonts ───────────────────────────────────────────────
+        xlabel='d (Å)',
+        ylabel='PMF (kJ/mol)',
+        salt_axis_label='',
+        xlabel_pad=12,
+        zlabel_x=0.03,
+        salt_label_pad=12,
+        legend_loc='upper right',
+        legend_bbox=(0.92, 0.55),
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        legend_fontsize=None,
+        legend_fontweight='normal',
+        invert_distance_axis=False,
+        surface_cutoff_A=0.0,
+        ztick_spacing=None,          # float: step between Z-axis ticks, e.g. 5.0; None = matplotlib auto
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ─────────────────────────────────────────────────────────────
+        save_fig=True,
+        filename='pmf_salt_grouped_3d.png',
+        dpi=300,
+    ):
+        """3D PMF grouped by salt — CIP charge states spaced within each salt group.
+
+        X axis = salt system (CaCl₂, MgCl₂, NaCl, KCl).
+        Within each salt: one sub-group per CIP form (CIP⁻, CIP⁺/⁻, CIP⁺),
+        separated by ``form_x_spacing``.  Each form uses its own base colour with
+        a light→dark shade gradient across concentrations.
+
+        Parameters
+        ----------
+        system_collections : dict
+            ``{form_name: {salt_key: {conc_label: {'pmf': {ion_key: {'z_centers': …, 'pmf': …}}}}}}``
+            i.e. the same ``cip_collections`` dict already built by the loader cell.
+        salt_order : list, optional
+            Explicit salt ordering along the X axis.
+        salt_display_names : dict, optional
+            ``{salt_key: display_label}`` for the X-axis tick labels.
+        form_order : list, optional
+            Explicit ordering of CIP forms within each salt group.
+        form_display_names : dict, optional
+            ``{form_name: display_label}`` used in the legend.
+        form_colors : dict, optional
+            ``{form_name: base_color}``.  Defaults: negative→steelblue,
+            zwitterionic→mediumpurple, positive→firebrick.
+        form_x_spacing : float
+            Spacing (in the same X units) between adjacent form sub-groups
+            within a salt group.
+        salt_x_spacing : float
+            Spacing between adjacent salt groups.
+        """
+        import re
+        import matplotlib.colors as mc
+        import matplotlib.lines as mlines
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        # ── default form colors ───────────────────────────────────────────────
+        _DEFAULT_FORM_COLORS = {
+            'negative':      'steelblue',
+            'zwitterionic':  'mediumpurple',
+            'positive':      'firebrick',
+        }
+        _form_colors = {**_DEFAULT_FORM_COLORS, **(form_colors or {})}
+
+        def _parse_conc(label):
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        def _gradient_colors(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _primary_ion(coll):
+            for entry in coll.values():
+                for ion in entry['pmf']:
+                    if ion != 'CL':
+                        return ion
+            return None
+
+        # ── clay boundaries ───────────────────────────────────────────────────
+        clay_boundaries = getattr(self, '_clay_boundaries', None)
+
+        def _sym(pos, neg):
+            vals = [v for v in [pos, neg] if v is not None]
+            return float(np.mean(np.abs(vals))) if vals else None
+
+        _si_bound = _mgo_bound = None
+        if clay_boundaries is not None:
+            _si_bound  = _sym(clay_boundaries.get('si_average_z_positive'),
+                               clay_boundaries.get('si_average_z_negative'))
+            _mgo_bound = _sym(clay_boundaries.get('mgo_average_z_positive'),
+                               clay_boundaries.get('mgo_average_z_negative'))
+
+        # ── half-plot shift ───────────────────────────────────────────────────
+        _x_flip  = False
+        _x_shift = 0.0
+        if x_origin == 'si' and _si_bound is not None:
+            if show_half == 'negative':
+                _x_shift = -_si_bound
+            elif show_half == 'positive':
+                _x_shift = _si_bound
+                _x_flip  = True
+        elif x_origin == 'mgo' and _mgo_bound is not None:
+            if show_half == 'negative':
+                _x_shift = -_mgo_bound
+            elif show_half == 'positive':
+                _x_shift = _mgo_bound
+                _x_flip  = True
+
+        # ── ordering ──────────────────────────────────────────────────────────
+        # forms
+        all_forms = list(system_collections.keys())
+        if form_order is not None:
+            _ordered_forms = [f for f in form_order if f in system_collections]
+            _ordered_forms += [f for f in all_forms if f not in _ordered_forms]
+        else:
+            _ordered_forms = all_forms
+        n_forms = len(_ordered_forms)
+
+        # salts — union across all forms
+        all_salts = set()
+        for form_coll in system_collections.values():
+            all_salts.update(form_coll.keys())
+        if salt_order is not None:
+            _ordered_salts = [sk for sk in salt_order if sk in all_salts]
+            _ordered_salts += [sk for sk in all_salts if sk not in _ordered_salts]
+        else:
+            _ordered_salts = sorted(all_salts)
+        n_salts = len(_ordered_salts)
+
+        _salt_display = salt_display_names or {}
+        _form_display = form_display_names or {}
+
+        def _fmt_salt(sk):
+            return re.sub(r'(\d+)', r'$_{\1}$', sk)
+
+        # ── figure ────────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize, facecolor='white')
+        ax  = fig.add_subplot(111, projection='3d', facecolor='white')
+
+        _all_y_vals = []
+        _all_z_vals = []
+        # legend: one entry per form (darkest shade = highest conc)
+        legend_elements = []
+        _seen_forms = {}  # form_name → (display_label, darkest_color)
+
+        # ── main loop: salts (major X groups) ────────────────────────────────
+        for salt_idx, salt_key in enumerate(_ordered_salts):
+            x_group_base = salt_idx * salt_x_spacing
+
+            # inner loop: forms (sub-positions within the salt group)
+            for form_idx, form_name in enumerate(_ordered_forms):
+                form_coll = system_collections.get(form_name, {})
+                if salt_key not in form_coll:
+                    continue
+
+                coll       = form_coll[salt_key]
+                base_color = _form_colors.get(form_name, 'grey')
+                x_pos      = x_group_base + form_idx * form_x_spacing
+
+                _sorted_labels = sorted(coll.keys(), key=_parse_conc)
+                _colors        = _gradient_colors(base_color, len(_sorted_labels))
+
+                if form_name not in _seen_forms:
+                    _seen_forms[form_name] = (
+                        _form_display.get(form_name, form_name),
+                        _colors[-1],
+                    )
+
+                ion_type = _primary_ion(coll)
+                if ion_type is None:
+                    continue
+
+                for ci, conc_label in enumerate(_sorted_labels):
+                    entry = coll[conc_label]
+                    if ion_type not in entry['pmf']:
+                        continue
+
+                    ir       = entry['pmf'][ion_type]
+                    z_raw    = np.array(ir['z_centers'])
+                    pmf_vals = np.array(ir['pmf'])
+
+                    if show_half == 'negative':
+                        mask = z_raw <= 0.0
+                    elif show_half == 'positive':
+                        mask = z_raw >= 0.0
+                    else:
+                        mask = np.ones(len(z_raw), dtype=bool)
+                    z_raw    = z_raw[mask]
+                    pmf_vals = pmf_vals[mask]
+                    if len(z_raw) == 0:
+                        continue
+
+                    if zlim is not None:
+                        pmf_vals = np.clip(pmf_vals, zlim[0], zlim[1])
+
+                    if _x_flip:
+                        y_plot = _x_shift - z_raw
+                    else:
+                        y_plot = z_raw - _x_shift
+
+                    if surface_cutoff_A > 0.0:
+                        surf_mask = y_plot >= surface_cutoff_A
+                        y_plot    = y_plot[surf_mask]
+                        pmf_vals  = pmf_vals[surf_mask]
+                        if len(y_plot) == 0:
+                            continue
+
+                    _all_y_vals.extend(y_plot.tolist())
+                    _all_z_vals.extend(pmf_vals.tolist())
+
+                    x_line = np.full_like(y_plot, x_pos)
+                    color  = _colors[ci]
+
+                    ax.plot(x_line, y_plot, pmf_vals,
+                            color=color, linestyle='-',
+                            linewidth=linewidth, alpha=line_alpha)
+
+                    if fill_under_curve and len(y_plot) > 1:
+                        pmf_clipped = np.minimum(pmf_vals, 0.0)
+                        x_surf = np.vstack([x_line, x_line])
+                        y_surf = np.vstack([y_plot, y_plot])
+                        z_surf = np.vstack([np.zeros_like(pmf_clipped), pmf_clipped])
+                        ax.plot_surface(x_surf, y_surf, z_surf,
+                                        color=color, alpha=fill_alpha,
+                                        linewidth=0, shade=False)
+
+        # ── clay surface planes ───────────────────────────────────────────────
+        if _all_y_vals:
+            _z_lo = min(_all_z_vals)
+            _z_hi = max(_all_z_vals)
+            if zlim is not None:
+                if zlim[0] is not None:
+                    _z_lo = zlim[0]
+                if zlim[1] is not None:
+                    _z_hi = zlim[1]
+
+            _x_lo = -0.5 * form_x_spacing
+            _x_hi = ((n_salts - 1) * salt_x_spacing
+                     + (n_forms - 1) * form_x_spacing
+                     + 0.5 * form_x_spacing)
+
+            def _draw_plane(r_val, color, alpha):
+                xs = np.array([[_x_lo, _x_hi], [_x_lo, _x_hi]])
+                ys = np.array([[r_val, r_val], [r_val, r_val]])
+                zs = np.array([[_z_lo, _z_lo], [_z_hi, _z_hi]])
+                ax.plot_surface(xs, ys, zs, color=color, alpha=alpha, linewidth=0)
+
+            if show_clay_planes and show_si_plane and _si_bound is not None:
+                _draw_plane(0.0, si_plane_color, clay_plane_alpha)
+            if show_clay_planes and show_mgo_plane and _mgo_bound is not None:
+                _draw_plane(_si_bound - _mgo_bound, mgo_plane_color, clay_plane_alpha)
+
+        # ── X-axis ticks: one tick per salt, placed at the center of the form sub-group ─
+        _salt_tick_positions = [
+            i * salt_x_spacing + (n_forms - 1) * form_x_spacing / 2.0
+            for i in range(n_salts)
+        ]
+        ax.set_xticks(_salt_tick_positions)
+        ax.set_xticklabels(
+            [_salt_display.get(sk, _fmt_salt(sk)) for sk in _ordered_salts],
+            fontsize=tick_fontsize, fontweight=tick_fontweight,
+        )
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+
+        if _all_y_vals:
+            _y_max = max(_all_y_vals)
+            if invert_distance_axis:
+                ax.set_ylim(_y_max, 0.0)
+            else:
+                ax.set_ylim(0.0, _y_max)
+
+        ax.set_ylabel(xlabel, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')
+        ax.set_xlabel(salt_axis_label, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=salt_label_pad)
+
+        if zlim is not None:
+            _z_axis_lo = zlim[0] if zlim[0] is not None else (min(_all_z_vals) if _all_z_vals else None)
+            _z_axis_hi = zlim[1] if zlim[1] is not None else (max(_all_z_vals) if _all_z_vals else None)
+            if _z_axis_lo is not None and _z_axis_hi is not None:
+                ax.set_zlim(_z_axis_lo, _z_axis_hi)
+
+        if ztick_spacing is not None:
+            _z_lo2, _z_hi2 = ax.get_zlim()
+            ax.set_zticks(np.arange(
+                np.ceil(_z_lo2 / ztick_spacing) * ztick_spacing,
+                _z_hi2 + ztick_spacing * 0.001,
+                ztick_spacing,
+            ))
+
+        # ── legend: one entry per CIP form (darkest shade) ───────────────────
+        _leg_fontsize = legend_fontsize if legend_fontsize is not None else tick_fontsize
+        _mono = {'family': 'monospace', 'size': _leg_fontsize}
+        for form_name in _ordered_forms:
+            if form_name not in _seen_forms:
+                continue
+            lbl, color = _seen_forms[form_name]
+            legend_elements.append(
+                mlines.Line2D([0], [0], color=color, linestyle='-',
+                              linewidth=2, label=lbl)
+            )
+        if legend_elements:
+            leg = ax.legend(handles=legend_elements,
+                            loc=legend_loc, bbox_to_anchor=legend_bbox,
+                            framealpha=0.0, prop=_mono)
+            for txt in leg.get_texts():
+                txt.set_fontweight(legend_fontweight)
+
+        # ── grid / pane style ─────────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        fig.patch.set_facecolor('white')
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        fig.text(zlabel_x, 0.5, ylabel, fontsize=label_fontsize,
+                 fontweight=label_fontweight, va='center', ha='left', rotation=90)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"Saved: {filename}")
+        plt.show()
+        return fig
+
+    # ─────────────────────────────────────────────────────────────────────────
     def compare_water_dipole_distributions(
         self,
         ion_type,
@@ -8277,6 +13856,7 @@ class SaltComparison:
         show_per_cn=False,
         cn_alpha=0.4,
         cn_linewidth=1.2,
+        cn_filter=None,          # list of CN ints to include, e.g. [5] or [5, 6]; None = all
         # KDE
         kde_bandwidth=None,
         kde_npoints=500,
@@ -8432,12 +14012,16 @@ class SaltComparison:
                 # Payload format: {'dipole_by_coordination': {ion_type: {cn: array}}}
                 # Fall back gracefully if the outer wrapper is absent.
                 data = payload.get('dipole_by_coordination', payload)
-                if ion_type_up not in data:
+                # exact match first, then case-insensitive fallback
+                actual_key = ion_type_up if ion_type_up in data else next(
+                    (k for k in data if k.upper() == ion_type_up), None
+                )
+                if actual_key is None:
                     print(f"    ⚠  ion_type '{ion_type_up}' not found in {p.name}. "
                           f"Available keys: {list(data.keys())}")
                     sys.stdout.flush()
                     return None
-                result = data[ion_type_up]   # {cn: np.ndarray of angles}
+                result = data[actual_key]   # {cn: np.ndarray of angles}
                 if save_cache:
                     self._loaded_dipole_caches[cache_key] = result
                 return result
@@ -8554,6 +14138,11 @@ class SaltComparison:
         for i, d in enumerate(datasets):
             dipole_data = d['dipole']   # {cn: np.ndarray}
             cns    = sorted(dipole_data.keys())
+            if cn_filter is not None:
+                cns = [cn for cn in cns if cn in cn_filter]
+                if not cns:
+                    print(f"  ⚠  No matching CNs for {d['label']} after cn_filter={cn_filter}, skipping.")
+                    continue
             arrays = [dipole_data[cn] for cn in cns if len(dipole_data[cn]) > 1]
             if not arrays:
                 print(f"  ⚠  No angle data for {d['label']}, skipping.")
@@ -8568,8 +14157,8 @@ class SaltComparison:
             if fill_curves:
                 ax.fill_between(x_grid, y_grid, alpha=fill_alpha, color=d['color'])
 
-            # Optional per-CN overlay
-            if show_per_cn:
+            # Optional per-CN overlay — skip when only one CN (pooled line is already that CN)
+            if show_per_cn and len(cns) > 1:
                 for j, cn in enumerate(cns):
                     arr = dipole_data[cn]
                     if len(arr) < 2:
@@ -8646,3 +14235,7670 @@ class SaltComparison:
 
         plt.show()
         return plot_data
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def compare_pmf2d_salts(
+        self,
+        salt_roots,
+        n_salt_to_conc,
+        # ── grid ──────────────────────────────────────────────────────────────
+        d_min=0.0,
+        d_max=2.7,
+        n_d_grid=300,
+        clay_selection='resname MMT',
+        # ── figure layout ─────────────────────────────────────────────────────
+        salts=None,
+        salt_titles=None,
+        salt_cmaps=None,
+        color_range=(0.40, 1.0),       # (vmin, vmax) for per-salt colormap linspace
+        figsize=(18, 8),
+        wspace=None,
+        hspace=None,
+        sharey_rows=False,             # share y-axis within each row
+        # ── line / fill style ─────────────────────────────────────────────────
+        linewidth=1.8,
+        line_alpha=0.9,
+        fill_alpha=0.18,
+        # ── axes labels ───────────────────────────────────────────────────────
+        xlabel_r='Distance from clay, d (nm)',
+        xlabel_th='Tilt θ (°)',
+        ylabel_r='W(r)  (kJ/mol)',
+        ylabel_th='W(θ)  (kJ/mol)',
+        label_fontsize=10,
+        label_fontweight='normal',
+        # ── tick formatting ───────────────────────────────────────────────────
+        tick_fontsize=9,
+        tick_fontweight='normal',
+        # ── panel titles ──────────────────────────────────────────────────────
+        show_title=True,
+        title_fontsize=12,
+        title_fontweight='bold',
+        # ── suptitle ──────────────────────────────────────────────────────────
+        show_suptitle=True,
+        suptitle_text=(
+            'CIP⁻  2D-WHAM marginals — all salts × concentrations\n'
+            '(replicates interpolated onto common d-grid, then averaged)'
+        ),
+        suptitle_fontsize=13,
+        suptitle_fontweight='bold',
+        # ── legend ────────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_title='[salt]',
+        legend_fontsize=8,
+        legend_title_fontsize=None,    # defaults to legend_fontsize
+        legend_fontweight='normal',
+        legend_framealpha=0.85,
+        legend_location='best',
+        legend_bbox=None,
+        legend_ncol=1,
+        # ── grid / reference lines ────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.25,
+        show_hline=True,               # horizontal zero line on every panel
+        show_vline_r=True,             # vertical clay-surface line on W(r) panels
+        # ── axis limits ───────────────────────────────────────────────────────
+        xlim_r=None,
+        ylim_r=None,
+        xlim_th=None,
+        ylim_th=None,
+        # ── data trimming ─────────────────────────────────────────────────────
+        surface_cutoff_A=2.5,          # NaN-out bins within this distance (Å) of the clay surface
+        # ── save ──────────────────────────────────────────────────────────────
+        save_combined=False,
+        save_individual=False,
+        filename='pmf2d_salt_comparison.png',
+        filename_prefix='pmf2d',
+        figsize_individual=(8, 6),     # figsize for each individual panel when save_individual=True
+        dpi=300,
+        # ── 3D W(r) plot ──────────────────────────────────────────────────────
+        plot_3d_Wr=False,
+        figsize_3d_Wr=(10, 7),
+        salt_order_3d=None,            # explicit salt order on X axis; None = use `salts`
+        salt_x_spacing_3d=2.0,
+        conc_x_spread_3d=0.0,
+        elevation_3d=20,
+        azimuth_3d=225,
+        box_aspect_3d=None,
+        invert_distance_axis_3d=True,
+        zlim_3d=None,
+        ztick_spacing_3d=None,
+        fill_under_curve_3d=True,
+        fill_alpha_3d=0.12,
+        conc_pair_map_3d=None,         # list of (label_a, label_b) pairs for paired legend
+        xlabel_3d='d (nm)',
+        ylabel_3d='W(r)  (kJ/mol)',
+        ion_type_label_3d='',
+        xlabel_pad_3d=12,
+        zlabel_x_3d=0.09,
+        ion_type_label_pad_3d=12,
+        legend_loc_3d='upper left',
+        legend_bbox_3d=(0.01, 0.99),
+        show_grid_3d=True,
+        grid_alpha_3d=0.18,
+        show_legend_3d_Wr=True,
+        save_3d_Wr=False,
+        filename_3d_Wr='pmf2d_Wr_3d.png',
+        # ── 3D W(θ) plot ──────────────────────────────────────────────────────
+        plot_3d_Wth=False,
+        figsize_3d_Wth=(10, 7),
+        elevation_3d_Wth=20,
+        azimuth_3d_Wth=225,
+        box_aspect_3d_Wth=None,
+        invert_theta_axis_3d=False,
+        zlim_3d_Wth=None,
+        ztick_spacing_3d_Wth=None,
+        fill_under_curve_3d_Wth=True,
+        show_errorbands_3d_Wr=True,
+        show_errorbands_3d_Wth=True,
+        errorbands_alpha_3d=0.18,
+        show_clay_planes=True,
+        show_si_plane=True,
+        show_mgo_plane=False,
+        si_plane_color='orange',
+        clay_plane_alpha=0.12,
+        si_plane_theta=0.0,
+        conc_pair_map_3d_Wth=None,
+        xlabel_3d_Wth='Tilt θ (°)',
+        ylabel_3d_Wth='W(θ)  (kJ/mol)',
+        ion_type_label_3d_Wth='',
+        xlabel_pad_3d_Wth=12,
+        zlabel_x_3d_Wth=0.09,
+        ion_type_label_pad_3d_Wth=12,
+        legend_loc_3d_Wth='upper left',
+        legend_bbox_3d_Wth=(0.01, 0.99),
+        show_grid_3d_Wth=True,
+        grid_alpha_3d_Wth=0.18,
+        show_legend_3d_Wth=False,
+        save_3d_Wth=False,
+        filename_3d_Wth='pmf2d_Wth_3d.png',
+    ):
+        """Load 2D-WHAM marginals (W(r) and W(θ)) from saved ``pmf2d.npz`` files
+        across multiple salts and concentrations, average replicates onto a
+        common distance grid, and plot a 2×N panel comparison figure.
+
+        Parameters
+        ----------
+        salt_roots : dict
+            ``{salt_key: root_directory}`` — root folder containing replicate
+            sub-directories, each with ``ExtraAnalysis_results/pmf2d.npz``.
+        n_salt_to_conc : dict
+            ``{salt_key: {n_ions: concentration_M}}`` mapping the integer ion-count
+            encoded in the directory name to a physical concentration in mol/L.
+        d_min, d_max : float
+            Range of the common distance grid (nm).  Clay surface is at d = 0.
+        n_d_grid : int
+            Number of points on the common distance grid.
+        clay_selection : str
+            MDAnalysis selection string for clay atoms (default ``'resname MMT'``).
+        salts : list, optional
+            Ordered list of salt keys to plot.
+        salt_titles : dict, optional
+            Display titles per salt key.
+        salt_cmaps : dict, optional
+            Matplotlib colormaps per salt key.
+        color_range : tuple
+            ``(vmin, vmax)`` passed to each colormap's ``linspace`` call
+            (default ``(0.40, 1.0)``).
+        figsize : tuple
+            Figure size in inches.
+        wspace, hspace : float, optional
+            ``subplots_adjust`` spacing overrides.
+        sharey_rows : bool
+            Share the y-axis within each row of panels.
+        linewidth : float
+            Line width for PMF curves.
+        line_alpha : float
+            Opacity of PMF lines.
+        fill_alpha : float
+            Opacity of the ±1σ fill.
+        xlabel_r, xlabel_th : str
+            X-axis labels for the W(r) and W(θ) rows.
+        ylabel_r, ylabel_th : str
+            Y-axis labels for the left-most W(r) and W(θ) panels.
+        label_fontsize, label_fontweight : float / str
+            Font size and weight for all axis labels.
+        tick_fontsize, tick_fontweight : float / str
+            Font size and weight for all tick labels.
+        show_title : bool
+            Draw per-column salt name titles.
+        title_fontsize, title_fontweight : float / str
+            Font for panel titles.
+        show_suptitle : bool
+            Draw the figure suptitle.
+        suptitle_text : str
+            Suptitle string (may include newlines).
+        suptitle_fontsize, suptitle_fontweight : float / str
+            Font for suptitle.
+        show_legend : bool
+            Draw a legend on each panel.
+        legend_title : str
+            Legend title text.
+        legend_fontsize : float
+            Legend entry font size.
+        legend_title_fontsize : float, optional
+            Legend title font size (defaults to ``legend_fontsize``).
+        legend_fontweight : str
+            Font weight for legend entries.
+        legend_framealpha : float
+            Legend background alpha.
+        legend_location : str
+            Matplotlib legend ``loc`` string.
+        legend_bbox : tuple, optional
+            ``bbox_to_anchor`` for legend placement.
+        legend_ncol : int
+            Number of columns in the legend.
+        show_grid : bool
+            Draw grid lines on each panel.
+        grid_alpha : float
+            Opacity of grid lines.
+        show_hline : bool
+            Draw a dashed horizontal line at y = 0.
+        show_vline_r : bool
+            Draw a dotted vertical line at d = 0 (clay surface) on W(r) panels.
+        xlim_r, ylim_r : tuple, optional
+            Axis limits for the W(r) row.
+        xlim_th, ylim_th : tuple, optional
+            Axis limits for the W(θ) row.
+        surface_cutoff_A : float
+            Distance from the clay surface in **Å** below which W(r) values are
+            set to NaN (removes the steep repulsive-wall artefact at d ≈ 0).
+            Default 2.5 Å.  Set to 0 to keep all data.
+        save_combined : bool
+            Save the full multi-panel figure to *filename*.
+        save_individual : bool
+            Save each panel (salt × row) as a separate file using
+            ``{filename_prefix}_{salt}_{row}.png``.
+        filename : str
+            Output filename for the combined figure.
+        filename_prefix : str
+            Prefix for individual panel files.
+        dpi : int
+            Resolution for saved figures.
+
+        Returns
+        -------
+        pmf2d_data : dict
+            ``{(salt, conc): dict(d, W_r, dW_r, theta, W_th, dW_th)}``
+        fig : matplotlib.figure.Figure
+        axes : numpy.ndarray of Axes  (shape 2 × N)
+        """
+        import os
+        import re
+        import glob
+        import warnings
+        from collections import defaultdict
+        from scipy.interpolate import interp1d
+        try:
+            import MDAnalysis as mda
+            _MDA = True
+        except ImportError:
+            _MDA = False
+            print("WARNING: MDAnalysis not available — z_clay cannot be read from GRO files.")
+
+        D_GRID = np.linspace(d_min, d_max, n_d_grid)
+
+        # ── helper: get z_clay from sibling Umbrella directory ────────────────
+        def _get_z_clay(npz_path):
+            if not _MDA:
+                return None
+            umbrella_dir = os.path.join(
+                os.path.dirname(os.path.dirname(npz_path)), 'Umbrella'
+            )
+            gro_files = (
+                sorted(glob.glob(os.path.join(umbrella_dir, 'umbrella*.gro')))
+                or sorted(glob.glob(os.path.join(umbrella_dir, 'preumbrella*.gro')))
+            )
+            if not gro_files:
+                return None
+            u   = mda.Universe(gro_files[0])
+            Lz  = float(u.dimensions[2])
+            si  = u.select_atoms(
+                f'({clay_selection}) and '
+                '(name Si or name SI or name Sio or name SIO)'
+            )
+            atoms = si if len(si) > 0 else u.select_atoms(clay_selection)
+            z     = atoms.positions[:, 2] - Lz / 2.0
+            upper = z[z > 0]
+            if len(upper) == 0:
+                upper = np.abs(z)
+            return float(np.mean(upper)) / 10.0   # Å → nm
+
+        # ── load all replicates ───────────────────────────────────────────────
+        _raw = defaultdict(lambda: {'Wr_reps': [], 'Wth_reps': [], 'theta': None})
+
+        for salt, root in salt_roots.items():
+            pattern = os.path.join(root, '**', 'ExtraAnalysis_results', 'pmf2d.npz')
+            for p in sorted(glob.glob(pattern, recursive=True)):
+                m = re.search(r'nosalt_(\d+)' + re.escape(salt) + r'_', p)
+                if not m:
+                    continue
+                n = int(m.group(1))
+                if n not in n_salt_to_conc.get(salt, {}):
+                    continue
+                conc = n_salt_to_conc[salt][n]
+
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')
+                    d_npz = np.load(p)
+
+                z_clay = _get_z_clay(p)
+                if z_clay is None:
+                    print(f'WARNING: no GRO found for {p} — skipping')
+                    continue
+
+                r_abs = d_npz['r_centers']
+                dist  = z_clay - r_abs           # distance from clay (nm)
+                W_r   = d_npz['pmf_abs'].copy()
+                W_th  = d_npz['pmf_theta'].copy()
+                W_th -= np.nanmin(W_th)
+
+                fin = np.isfinite(W_r) & np.isfinite(dist)
+                if fin.sum() < 4:
+                    print(f'WARNING: too few finite points in {p}')
+                    continue
+
+                d_rep = dist[fin]
+                sort_idx  = np.argsort(d_rep)
+                d_sorted  = d_rep[sort_idx]
+                Wr_sorted = W_r[fin][sort_idx]
+
+                f_Wr      = interp1d(d_sorted, Wr_sorted, kind='linear',
+                                     bounds_error=False, fill_value=np.nan)
+                Wr_interp = f_Wr(D_GRID)
+                # mask repulsive-wall region (d_grid is in nm; cutoff is in Å)
+                if surface_cutoff_A > 0.0:
+                    Wr_interp[D_GRID < surface_cutoff_A / 10.0] = np.nan
+
+                fin_th = np.isfinite(W_th)
+                theta  = d_npz['theta_centers']
+                key    = (salt, conc)
+                if _raw[key]['theta'] is None:
+                    _raw[key]['theta'] = theta[fin_th]
+
+                _raw[key]['Wr_reps'].append(Wr_interp)
+                _raw[key]['Wth_reps'].append(W_th[fin_th] if fin_th.sum() > 0 else None)
+
+                rep_label = re.search(r'kReplicate(\d+)', p)
+                rep_str   = rep_label.group(1) if rep_label else '?'
+                dmin_idx  = np.nanargmin(Wr_interp)
+                print(f'{salt:6s} {conc:.2f}M  rep{rep_str}  z_clay={z_clay:.3f} nm  '
+                      f'binding min at d={D_GRID[dmin_idx]:.3f} nm')
+
+        # ── average replicates onto common grid ───────────────────────────────
+        pmf2d_data = {}
+        for (salt, conc), v in _raw.items():
+            rr   = np.array(v['Wr_reps'])
+            W_r  = np.nanmean(rr, 0)
+            dW_r = np.nanstd(rr, 0) / np.sqrt(np.sum(np.isfinite(rr), axis=0).clip(1))
+
+            th_valid = [x for x in v['Wth_reps'] if x is not None]
+            if th_valid:
+                min_len = min(len(x) for x in th_valid)
+                th_arr  = np.array([x[:min_len] for x in th_valid])
+                W_th    = np.nanmean(th_arr, 0)
+                W_th   -= np.nanmin(W_th)
+                dW_th   = np.nanstd(th_arr, 0) / np.sqrt(len(th_arr))
+                theta   = v['theta'][:min_len]
+            else:
+                W_th = dW_th = theta = None
+
+            pmf2d_data[(salt, conc)] = dict(
+                d=D_GRID, W_r=W_r, dW_r=dW_r,
+                theta=theta, W_th=W_th, dW_th=dW_th,
+            )
+            dmin_idx = np.nanargmin(W_r)
+            print(f'{salt:6s}  {conc:.2f}M  ({len(rr)} reps)  '
+                  f'W_r min={np.nanmin(W_r):.1f} kJ/mol  '
+                  f'at d={D_GRID[dmin_idx]:.3f} nm')
+
+        # ── plot ──────────────────────────────────────────────────────────────
+        _salts = salts or ['NaCl', 'KCl', 'MgCl2', 'CaCl2']
+        _titles = salt_titles or {
+            'NaCl': 'NaCl', 'KCl': 'KCl', 'MgCl2': 'MgCl₂', 'CaCl2': 'CaCl₂'
+        }
+        import matplotlib.pyplot as plt
+        _cmaps = salt_cmaps or {
+            'NaCl':  plt.cm.Blues,
+            'KCl':   plt.cm.Greens,
+            'MgCl2': plt.cm.Purples,
+            'CaCl2': plt.cm.Oranges,
+        }
+
+        _ncols = len(_salts)
+        _sharey = 'row' if sharey_rows else False
+        fig, axes = plt.subplots(2, _ncols, figsize=figsize, sharey=_sharey)
+
+        _leg_title_fs = legend_title_fontsize if legend_title_fontsize is not None else legend_fontsize
+
+        for col, salt in enumerate(_salts):
+            concs  = sorted(c for (s, c) in pmf2d_data if s == salt)
+            colors = _cmaps[salt](np.linspace(color_range[0], color_range[1], max(len(concs), 1)))
+            ax_r, ax_th = axes[0, col], axes[1, col]
+
+            for ci, conc in enumerate(concs):
+                v   = pmf2d_data[(salt, conc)]
+                c   = colors[ci]
+                lbl = f'{conc:.2f}'
+
+                fin = np.isfinite(v['W_r'])
+                ax_r.plot(v['d'][fin], v['W_r'][fin],
+                          color=c, lw=linewidth, alpha=line_alpha, label=lbl)
+                ax_r.fill_between(
+                    v['d'][fin],
+                    v['W_r'][fin] - v['dW_r'][fin],
+                    v['W_r'][fin] + v['dW_r'][fin],
+                    color=c, alpha=fill_alpha,
+                )
+
+                if v['theta'] is not None:
+                    fin2 = np.isfinite(v['W_th'])
+                    ax_th.plot(v['theta'][fin2], v['W_th'][fin2],
+                               color=c, lw=linewidth, alpha=line_alpha, label=lbl)
+                    ax_th.fill_between(
+                        v['theta'][fin2],
+                        v['W_th'][fin2] - v['dW_th'][fin2],
+                        v['W_th'][fin2] + v['dW_th'][fin2],
+                        color=c, alpha=fill_alpha,
+                    )
+
+            for ax in (ax_r, ax_th):
+                if show_hline:
+                    ax.axhline(0, color='k', lw=0.6, ls='--')
+                if show_title:
+                    ax.set_title(_titles.get(salt, salt),
+                                 fontsize=title_fontsize, fontweight=title_fontweight)
+                if show_legend:
+                    leg = ax.legend(
+                        title=legend_title,
+                        fontsize=legend_fontsize,
+                        title_fontsize=_leg_title_fs,
+                        framealpha=legend_framealpha,
+                        loc=legend_location,
+                        bbox_to_anchor=legend_bbox,
+                        ncol=legend_ncol,
+                    )
+                    for txt in leg.get_texts():
+                        txt.set_fontweight(legend_fontweight)
+                if show_grid:
+                    ax.grid(True, alpha=grid_alpha)
+                ax.tick_params(axis='both', labelsize=tick_fontsize)
+                for lbl_obj in ax.get_xticklabels() + ax.get_yticklabels():
+                    lbl_obj.set_fontweight(tick_fontweight)
+
+            if show_vline_r:
+                ax_r.axvline(0, color='gray', lw=0.8, ls=':', alpha=0.6)
+
+            ax_r.set_xlabel(xlabel_r, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax_th.set_xlabel(xlabel_th, fontsize=label_fontsize, fontweight=label_fontweight)
+
+            if xlim_r is not None:
+                ax_r.set_xlim(xlim_r)
+            if ylim_r is not None:
+                ax_r.set_ylim(ylim_r)
+            if xlim_th is not None:
+                ax_th.set_xlim(xlim_th)
+            if ylim_th is not None:
+                ax_th.set_ylim(ylim_th)
+
+        axes[0, 0].set_ylabel(ylabel_r,
+                              fontsize=label_fontsize, fontweight=label_fontweight)
+        axes[1, 0].set_ylabel(ylabel_th,
+                              fontsize=label_fontsize, fontweight=label_fontweight)
+
+        if show_suptitle:
+            fig.suptitle(suptitle_text,
+                         fontsize=suptitle_fontsize, fontweight=suptitle_fontweight)
+
+        _adj = {}
+        if wspace is not None:
+            _adj['wspace'] = wspace
+        if hspace is not None:
+            _adj['hspace'] = hspace
+        fig.tight_layout()
+        if _adj:
+            fig.subplots_adjust(**_adj)
+
+        if save_combined:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'Saved combined: {filename}')
+
+        if save_individual:
+            row_names = ['Wr', 'Wth']
+            for col, salt in enumerate(_salts):
+                concs_i  = sorted(c for (s, c) in pmf2d_data if s == salt)
+                colors_i = _cmaps[salt](np.linspace(color_range[0], color_range[1], max(len(concs_i), 1)))
+                for row in range(2):
+                    _ind_fname = f'{filename_prefix}_{salt}_{row_names[row]}.png'
+                    _ext_fig, _ext_ax = plt.subplots(figsize=figsize_individual)
+
+                    for ci, conc in enumerate(concs_i):
+                        v   = pmf2d_data[(salt, conc)]
+                        c   = colors_i[ci]
+                        lbl = f'{conc:.2f}'
+
+                        if row == 0:                         # W(r) panel
+                            fin = np.isfinite(v['W_r'])
+                            _ext_ax.plot(v['d'][fin], v['W_r'][fin],
+                                         color=c, lw=linewidth, alpha=line_alpha, label=lbl)
+                            _ext_ax.fill_between(
+                                v['d'][fin],
+                                v['W_r'][fin] - v['dW_r'][fin],
+                                v['W_r'][fin] + v['dW_r'][fin],
+                                color=c, alpha=fill_alpha,
+                            )
+                        else:                                # W(θ) panel
+                            if v['theta'] is None:
+                                continue
+                            fin2 = np.isfinite(v['W_th'])
+                            _ext_ax.plot(v['theta'][fin2], v['W_th'][fin2],
+                                         color=c, lw=linewidth, alpha=line_alpha, label=lbl)
+                            _ext_ax.fill_between(
+                                v['theta'][fin2],
+                                v['W_th'][fin2] - v['dW_th'][fin2],
+                                v['W_th'][fin2] + v['dW_th'][fin2],
+                                color=c, alpha=fill_alpha,
+                            )
+
+                    # reference lines
+                    if show_hline:
+                        _ext_ax.axhline(0, color='k', lw=0.6, ls='--')
+                    if row == 0 and show_vline_r:
+                        _ext_ax.axvline(0, color='gray', lw=0.8, ls=':', alpha=0.6)
+
+                    # grid
+                    if show_grid:
+                        _ext_ax.grid(True, alpha=grid_alpha)
+
+                    # axis limits
+                    if row == 0:
+                        if xlim_r is not None:
+                            _ext_ax.set_xlim(xlim_r)
+                        if ylim_r is not None:
+                            _ext_ax.set_ylim(ylim_r)
+                        _ext_ax.set_xlabel(xlabel_r, fontsize=label_fontsize,
+                                           fontweight=label_fontweight)
+                        _ext_ax.set_ylabel(ylabel_r, fontsize=label_fontsize,
+                                           fontweight=label_fontweight)
+                    else:
+                        if xlim_th is not None:
+                            _ext_ax.set_xlim(xlim_th)
+                        if ylim_th is not None:
+                            _ext_ax.set_ylim(ylim_th)
+                        _ext_ax.set_xlabel(xlabel_th, fontsize=label_fontsize,
+                                           fontweight=label_fontweight)
+                        _ext_ax.set_ylabel(ylabel_th, fontsize=label_fontsize,
+                                           fontweight=label_fontweight)
+
+                    # title
+                    if show_title:
+                        _ext_ax.set_title(_titles.get(salt, salt),
+                                          fontsize=title_fontsize,
+                                          fontweight=title_fontweight)
+
+                    # ticks
+                    _ext_ax.tick_params(axis='both', labelsize=tick_fontsize)
+                    for _lobj in _ext_ax.get_xticklabels() + _ext_ax.get_yticklabels():
+                        _lobj.set_fontweight(tick_fontweight)
+
+                    # legend
+                    if show_legend:
+                        _leg_i = _ext_ax.legend(
+                            title=legend_title,
+                            fontsize=legend_fontsize,
+                            title_fontsize=_leg_title_fs,
+                            framealpha=legend_framealpha,
+                            loc=legend_location,
+                            bbox_to_anchor=legend_bbox,
+                            ncol=legend_ncol,
+                        )
+                        for _txt in _leg_i.get_texts():
+                            _txt.set_fontweight(legend_fontweight)
+
+                    _ext_fig.tight_layout()
+                    _ext_fig.savefig(_ind_fname, dpi=dpi, bbox_inches='tight')
+                    plt.close(_ext_fig)
+                    print(f'Saved individual: {_ind_fname}')
+
+        plt.show()
+
+        # ══════════════════════════════════════════════════════════════════════
+        # 3D plots (W(r) and/or W(θ))
+        # ══════════════════════════════════════════════════════════════════════
+        if plot_3d_Wr or plot_3d_Wth:
+            from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+            import matplotlib.colors as mc
+            import matplotlib.lines as mlines
+
+            def _gradient_colors_3d(base_color, n):
+                rgba  = np.array(mc.to_rgba(base_color))
+                white = np.array([1.0, 1.0, 1.0, 1.0])
+                fracs = np.linspace(0.35, 1.0, n)
+                return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+            def _parse_conc_3d(c):
+                return float(c)
+
+            # ── determine X ordering ──────────────────────────────────────────
+            _3d_order = salt_order_3d or _salts
+            # keep only keys that have data
+            _3d_order = [s for s in _3d_order if any(sk == s for (sk, _) in pmf2d_data)]
+
+            # base colors per salt (match 2-D panel colormaps)
+            _BASE_COLORS = {
+                'NaCl':  '#1565C0',   # deep blue
+                'KCl':   '#2E7D32',   # deep green
+                'MgCl2': '#6A1B9A',   # deep purple
+                'CaCl2': '#E65100',   # deep orange
+            }
+
+            def _fmt_salt_3d(sk):
+                return re.sub(r'(\d+)', r'$_{\1}$', sk)
+
+            # ── helper: build a single 3-D figure for one marginal ────────────
+            def _make_3d_fig(
+                y_key,          # 'W_r' or 'W_th'
+                dy_key,         # 'dW_r' or 'dW_th'
+                x_key,          # 'd' or 'theta'
+                figsize_3d,
+                elevation, azimuth,
+                box_aspect,
+                invert_x_axis,
+                zlim,
+                ztick_spacing,
+                fill_under,
+                fill_alpha_val,
+                show_errorbands,
+                errorbands_alpha_val,
+                show_clay_planes_val,
+                show_si_plane_val,
+                show_mgo_plane_val,
+                si_plane_color_val,
+                clay_plane_alpha_val,
+                plane_y_pos,
+                conc_pair_map,
+                xlabel_3d_val,
+                ylabel_3d_val,
+                ion_type_label_val,
+                xlabel_pad_val,
+                zlabel_x_val,
+                ion_type_label_pad_val,
+                legend_loc_val,
+                legend_bbox_val,
+                show_legend_val,
+                show_grid_val,
+                grid_alpha_val,
+                x_spacing,
+                conc_spread,
+            ):
+                fig3 = plt.figure(figsize=figsize_3d, facecolor='white')
+                ax3  = fig3.add_subplot(111, projection='3d', facecolor='white')
+
+                x_positions   = np.arange(len(_3d_order)) * x_spacing
+                _all_y_3d     = []
+                _all_z_3d     = []
+                _conc_seen    = []
+                legend_els    = []
+
+                for si, salt in enumerate(_3d_order):
+                    concs_s = sorted(
+                        c for (sk, c) in pmf2d_data if sk == salt
+                    )
+                    if not concs_s:
+                        continue
+                    base_color = _BASE_COLORS.get(salt, 'steelblue')
+                    colors_s   = _gradient_colors_3d(base_color, len(concs_s))
+                    n_c        = len(concs_s)
+                    x_offsets  = (
+                        np.linspace(-conc_spread / 2.0, conc_spread / 2.0, n_c)
+                        if n_c > 1 else np.array([0.0])
+                    )
+
+                    for ci, conc in enumerate(sorted(concs_s, key=_parse_conc_3d)):
+                        v = pmf2d_data[(salt, conc)]
+                        if v[x_key] is None or v[y_key] is None:
+                            continue
+
+                        x_data = np.asarray(v[x_key])
+                        z_data = np.asarray(v[y_key]).copy()
+                        # NaN where dy is also NaN (no data)
+                        bad = ~np.isfinite(z_data)
+                        z_data[bad] = np.nan
+
+                        if zlim is not None:
+                            if zlim[0] is not None:
+                                z_data = np.where(z_data < zlim[0], zlim[0], z_data)
+                            if zlim[1] is not None:
+                                z_data = np.where(z_data > zlim[1], zlim[1], z_data)
+
+                        fin = np.isfinite(z_data) & np.isfinite(x_data)
+                        x_pl = x_data[fin]
+                        z_pl = z_data[fin]
+                        if len(x_pl) < 2:
+                            continue
+
+                        _all_y_3d.extend(x_pl.tolist())
+                        _all_z_3d.extend(z_pl.tolist())
+
+                        x_line  = np.full_like(x_pl, x_positions[si] + x_offsets[ci])
+                        color_c = colors_s[ci]
+                        lbl_c   = f'{conc:.2f}'
+                        if lbl_c not in _conc_seen:
+                            _conc_seen.append(lbl_c)
+
+                        ax3.plot(x_line, x_pl, z_pl,
+                                 color=color_c, linestyle='-',
+                                 linewidth=linewidth, alpha=line_alpha)
+
+                        # ── ±SEM error-band ribbon ────────────────────────────
+                        if show_errorbands and v[dy_key] is not None:
+                            dz_data = np.asarray(v[dy_key])
+                            dz_fin  = dz_data[fin]
+                            z_lo    = z_pl - dz_fin
+                            z_hi    = z_pl + dz_fin
+                            # clamp to zlim so the band doesn't explode outside axis
+                            if zlim is not None:
+                                if zlim[0] is not None:
+                                    z_lo = np.maximum(z_lo, zlim[0])
+                                    z_hi = np.maximum(z_hi, zlim[0])
+                                if zlim[1] is not None:
+                                    z_lo = np.minimum(z_lo, zlim[1])
+                                    z_hi = np.minimum(z_hi, zlim[1])
+                            xs_b = np.vstack([x_line, x_line])
+                            ys_b = np.vstack([x_pl,   x_pl])
+                            zs_b = np.vstack([z_lo,   z_hi])
+                            ax3.plot_surface(xs_b, ys_b, zs_b,
+                                             color=color_c, alpha=errorbands_alpha_val,
+                                             linewidth=0, shade=False)
+
+                        if fill_under and len(x_pl) > 1:
+                            z_clipped = np.minimum(z_pl, 0.0)
+                            xs = np.vstack([x_line, x_line])
+                            ys = np.vstack([x_pl,   x_pl])
+                            zs = np.vstack([np.zeros_like(z_clipped), z_clipped])
+                            ax3.plot_surface(xs, ys, zs, color=color_c,
+                                             alpha=fill_alpha_val, linewidth=0, shade=False)
+
+                # ── axis limits / labels ──────────────────────────────────────
+                ax3.set_xticks([i * x_spacing for i in range(len(_3d_order))])
+                ax3.set_xticklabels(
+                    [_fmt_salt_3d(s) for s in _3d_order],
+                    fontsize=tick_fontsize, fontweight=tick_fontweight,
+                )
+                ax3.tick_params(axis='both', labelsize=tick_fontsize)
+
+                if _all_y_3d:
+                    _y_max = max(_all_y_3d)
+                    if invert_x_axis:
+                        ax3.set_ylim(_y_max, 0.0)
+                    else:
+                        ax3.set_ylim(0.0, _y_max)
+
+                if zlim is not None:
+                    _zlo = zlim[0] if (zlim[0] is not None) else (min(_all_z_3d) if _all_z_3d else None)
+                    _zhi = zlim[1] if (zlim[1] is not None) else (max(_all_z_3d) if _all_z_3d else None)
+                    if _zlo is not None and _zhi is not None:
+                        ax3.set_zlim(_zlo, _zhi)
+
+                if ztick_spacing is not None:
+                    _zlo2, _zhi2 = ax3.get_zlim()
+                    ax3.set_zticks(np.arange(
+                        np.ceil(_zlo2 / ztick_spacing) * ztick_spacing,
+                        _zhi2 + ztick_spacing * 0.001,
+                        ztick_spacing,
+                    ))
+
+                ax3.set_ylabel(xlabel_3d_val, fontsize=label_fontsize,
+                               fontweight=label_fontweight, labelpad=xlabel_pad_val)
+                ax3.set_xlabel(ion_type_label_val, fontsize=label_fontsize,
+                               fontweight=label_fontweight, labelpad=ion_type_label_pad_val)
+                ax3.zaxis.set_rotate_label(False)
+                ax3.set_zlabel('')
+
+                # ── clay surface / reference planes ──────────────────────────
+                if show_clay_planes_val and _all_y_3d and _all_z_3d:
+                    _zlo_p, _zhi_p = ax3.get_zlim()
+                    _x_lo_p = -0.5 * x_spacing
+                    _x_hi_p = (len(_3d_order) - 1) * x_spacing + 0.5 * x_spacing
+
+                    def _draw_clay_plane(d_val, color, alpha):
+                        """Semi-transparent plane at y=d_val spanning x and z extents."""
+                        _xs = np.array([[_x_lo_p, _x_hi_p], [_x_lo_p, _x_hi_p]])
+                        _ys = np.array([[d_val,   d_val  ], [d_val,   d_val  ]])
+                        _zs = np.array([[_zlo_p,  _zlo_p ], [_zhi_p,  _zhi_p ]])
+                        ax3.plot_surface(_xs, _ys, _zs, color=color, alpha=alpha,
+                                         linewidth=0, shade=False)
+
+                    # Primary reference plane (d=0 for W(r); si_plane_theta for W(θ))
+                    if show_si_plane_val:
+                        _draw_clay_plane(plane_y_pos, si_plane_color_val, clay_plane_alpha_val)
+
+                    # MgO layer: only meaningful for W(r) (distance axis)
+                    if show_mgo_plane_val and x_key == 'd':
+                        _cb = getattr(self, '_clay_boundaries', None)
+                        if _cb is not None:
+                            def _sym_cb(*vals):
+                                v = [x for x in vals if x is not None]
+                                return float(np.mean(np.abs(v))) if v else None
+                            _si_b  = _sym_cb(_cb.get('si_average_z_positive'),
+                                             _cb.get('si_average_z_negative'))
+                            _mgo_b = _sym_cb(_cb.get('mgo_average_z_positive'),
+                                             _cb.get('mgo_average_z_negative'))
+                            if _si_b is not None and _mgo_b is not None:
+                                # boundaries stored in Å; d-axis is nm
+                                _mgo_d = -(_si_b - _mgo_b) / 10.0
+                                _draw_clay_plane(_mgo_d, si_plane_color_val, clay_plane_alpha_val)
+
+                # ── grid / pane style ─────────────────────────────────────────
+                ax3.xaxis.pane.fill = False
+                ax3.yaxis.pane.fill = False
+                ax3.zaxis.pane.fill = False
+                if show_grid_val:
+                    for pane in (ax3.xaxis.pane, ax3.yaxis.pane, ax3.zaxis.pane):
+                        pane.set_edgecolor('black')
+                        pane.set_alpha(grid_alpha_val)
+                    ax3.grid(True, alpha=grid_alpha_val, linestyle='-', linewidth=0.5)
+                else:
+                    for pane in (ax3.xaxis.pane, ax3.yaxis.pane, ax3.zaxis.pane):
+                        pane.set_edgecolor('none')
+                        pane.set_alpha(0)
+                    ax3.grid(False)
+
+                # ── legend ────────────────────────────────────────────────────
+                _leg_fs = legend_fontsize if legend_fontsize is not None else tick_fontsize
+                if show_legend_val:
+                    if conc_pair_map is not None:
+                        _pair_shades = _gradient_colors_3d('dimgray', len(conc_pair_map))
+                        _mono = {'family': 'monospace', 'size': _leg_fs}
+                        def _strip(s):
+                            return str(s).replace(' M', '').strip()
+                        legend_els.append(mlines.Line2D([0], [0], color='none', linewidth=0,
+                                                        label='Conc. (M)'))
+                        legend_els.append(mlines.Line2D([0], [0], color='none', linewidth=0,
+                                                        label='M²⁺ / M⁺'))
+                        for ci2, pair in enumerate(conc_pair_map):
+                            a, b = pair[0], pair[1]
+                            legend_els.append(mlines.Line2D(
+                                [0], [0], color=_pair_shades[ci2],
+                                linestyle='-', linewidth=2,
+                                label=f'{_strip(a)}  {_strip(b)}',
+                            ))
+                        leg3 = ax3.legend(handles=legend_els,
+                                          loc=legend_loc_val, bbox_to_anchor=legend_bbox_val,
+                                          fontsize=_leg_fs, framealpha=0.0, prop=_mono)
+                        for i in range(2):
+                            leg3.get_texts()[i].set_fontweight('bold')
+                        for txt in leg3.get_texts()[2:]:
+                            txt.set_fontweight(legend_fontweight)
+                    else:
+                        _conc_sorted = sorted(set(_conc_seen), key=_parse_conc_3d)
+                        _shades      = _gradient_colors_3d('dimgray', max(len(_conc_sorted), 1))
+                        for ci2, cl in enumerate(_conc_sorted):
+                            legend_els.append(mlines.Line2D(
+                                [0], [0], color=_shades[ci2],
+                                linestyle='-', linewidth=2, label=cl,
+                            ))
+                        ax3.legend(handles=legend_els,
+                                   loc=legend_loc_val, bbox_to_anchor=legend_bbox_val,
+                                   fontsize=_leg_fs, framealpha=0.0)
+
+                fig3.patch.set_facecolor('white')
+                ax3.view_init(elev=elevation, azim=azimuth)
+                if box_aspect is not None:
+                    ax3.set_box_aspect(box_aspect)
+                fig3.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+                fig3.text(zlabel_x_val, 0.5, ylabel_3d_val,
+                          fontsize=label_fontsize, fontweight=label_fontweight,
+                          va='center', ha='left', rotation=90)
+                return fig3
+
+            # ── W(r) 3D ───────────────────────────────────────────────────────
+            fig_3d_Wr = None
+            if plot_3d_Wr:
+                fig_3d_Wr = _make_3d_fig(
+                    y_key='W_r',  dy_key='dW_r',  x_key='d',
+                    figsize_3d=figsize_3d_Wr,
+                    elevation=elevation_3d,       azimuth=azimuth_3d,
+                    box_aspect=box_aspect_3d,
+                    invert_x_axis=invert_distance_axis_3d,
+                    zlim=zlim_3d,                 ztick_spacing=ztick_spacing_3d,
+                    fill_under=fill_under_curve_3d, fill_alpha_val=fill_alpha_3d,
+                    show_errorbands=show_errorbands_3d_Wr,
+                    errorbands_alpha_val=errorbands_alpha_3d,
+                    show_clay_planes_val=show_clay_planes,
+                    show_si_plane_val=show_si_plane,
+                    show_mgo_plane_val=show_mgo_plane,
+                    si_plane_color_val=si_plane_color,
+                    clay_plane_alpha_val=clay_plane_alpha,
+                    plane_y_pos=0.0,
+                    conc_pair_map=conc_pair_map_3d,
+                    xlabel_3d_val=xlabel_3d,      ylabel_3d_val=ylabel_3d,
+                    ion_type_label_val=ion_type_label_3d,
+                    xlabel_pad_val=xlabel_pad_3d, zlabel_x_val=zlabel_x_3d,
+                    ion_type_label_pad_val=ion_type_label_pad_3d,
+                    legend_loc_val=legend_loc_3d, legend_bbox_val=legend_bbox_3d,
+                    show_legend_val=show_legend_3d_Wr,
+                    show_grid_val=show_grid_3d,   grid_alpha_val=grid_alpha_3d,
+                    x_spacing=salt_x_spacing_3d,  conc_spread=conc_x_spread_3d,
+                )
+                if save_3d_Wr:
+                    fig_3d_Wr.savefig(filename_3d_Wr, dpi=dpi, bbox_inches='tight')
+                    print(f'Saved 3D W(r): {filename_3d_Wr}')
+                plt.show()
+
+            # ── W(θ) 3D ───────────────────────────────────────────────────────
+            fig_3d_Wth = None
+            if plot_3d_Wth:
+                fig_3d_Wth = _make_3d_fig(
+                    y_key='W_th', dy_key='dW_th', x_key='theta',
+                    figsize_3d=figsize_3d_Wth,
+                    elevation=elevation_3d_Wth,   azimuth=azimuth_3d_Wth,
+                    box_aspect=box_aspect_3d_Wth,
+                    invert_x_axis=invert_theta_axis_3d,
+                    zlim=zlim_3d_Wth,             ztick_spacing=ztick_spacing_3d_Wth,
+                    fill_under=fill_under_curve_3d_Wth, fill_alpha_val=fill_alpha_3d,
+                    show_errorbands=show_errorbands_3d_Wth,
+                    errorbands_alpha_val=errorbands_alpha_3d,
+                    show_clay_planes_val=show_clay_planes,
+                    show_si_plane_val=show_si_plane,
+                    show_mgo_plane_val=False,
+                    si_plane_color_val=si_plane_color,
+                    clay_plane_alpha_val=clay_plane_alpha,
+                    plane_y_pos=si_plane_theta,
+                    conc_pair_map=conc_pair_map_3d_Wth,
+                    xlabel_3d_val=xlabel_3d_Wth,  ylabel_3d_val=ylabel_3d_Wth,
+                    ion_type_label_val=ion_type_label_3d_Wth,
+                    xlabel_pad_val=xlabel_pad_3d_Wth, zlabel_x_val=zlabel_x_3d_Wth,
+                    ion_type_label_pad_val=ion_type_label_pad_3d_Wth,
+                    legend_loc_val=legend_loc_3d_Wth, legend_bbox_val=legend_bbox_3d_Wth,
+                    show_legend_val=show_legend_3d_Wth,
+                    show_grid_val=show_grid_3d_Wth, grid_alpha_val=grid_alpha_3d_Wth,
+                    x_spacing=salt_x_spacing_3d,  conc_spread=conc_x_spread_3d,
+                )
+                if save_3d_Wth:
+                    fig_3d_Wth.savefig(filename_3d_Wth, dpi=dpi, bbox_inches='tight')
+                    print(f'Saved 3D W(θ): {filename_3d_Wth}')
+                plt.show()
+
+        else:
+            fig_3d_Wr = fig_3d_Wth = None
+
+        return pmf2d_data, fig, axes, fig_3d_Wr, fig_3d_Wth
+
+    # ================================================================== #
+    # MFEP comparison across salts and concentrations                     #
+    # ================================================================== #
+
+    def compare_mfep_salts(
+        self,
+        salt_roots,
+        n_salt_to_conc,
+        # ── which salts to process ─────────────────────────────────────────
+        salts=None,
+        salt_titles=None,
+        salt_cmaps=None,
+        color_range=(0.35, 1.0),
+        # ── which figures to produce ───────────────────────────────────────
+        plot_energetics=True,
+        plot_saddle=True,
+        plot_profiles=True,
+        # ── figure sizes ──────────────────────────────────────────────────
+        figsize_energetics=(16, 6),
+        figsize_saddle=(16, 6),
+        figsize_profiles=(16, 4),
+        # ── profile options ────────────────────────────────────────────────
+        profile_normalize_arc=True,
+        profile_fill_alpha=0.18,
+        # ── line / error-bar style ─────────────────────────────────────────
+        linewidth=1.8,
+        capsize=4,
+        errorbar_lw=1.2,
+        marker='o',
+        markersize=5,
+        # ── fonts ─────────────────────────────────────────────────────────
+        label_fontsize=11,
+        tick_fontsize=9,
+        title_fontsize=12,
+        title_fontweight='bold',
+        # ── decorations ───────────────────────────────────────────────────
+        show_title=True,
+        show_legend=True,
+        legend_title='[salt]',
+        legend_fontsize=9,
+        legend_framealpha=0.85,
+        legend_location='best',
+        show_grid=True,
+        grid_alpha=0.25,
+        show_hline=True,
+        # ── axis labels ────────────────────────────────────────────────────
+        ylabel_dGads='ΔG_ads  (kJ/mol)',
+        ylabel_dGfwd='ΔG‡_fwd  (kJ/mol)',
+        ylabel_dGrev='ΔG‡_rev  (kJ/mol)',
+        ylabel_saddle_r='Saddle r  (nm)',
+        ylabel_saddle_theta='Saddle θ  (°)',
+        xlabel_conc='Concentration  (M)',
+        ylabel_profile='W  (kJ/mol)',
+        xlabel_profile_norm='Normalised arc-length',
+        xlabel_profile_phys='Arc-length (a.u.)',
+        # ── save ───────────────────────────────────────────────────────────
+        save_figs=False,
+        output_dir=None,
+        filename_energetics='mfep_energetics.png',
+        filename_saddle='mfep_saddle.png',
+        filename_profiles='mfep_profiles.png',
+        dpi=300,
+    ):
+        """Compare MFEP (string-method) paths across salt types and concentrations.
+
+        Loads ``clay_path.npz`` files saved by :class:`ClayPath` for every
+        replicate of every (salt, concentration) combination, aggregates
+        thermodynamic quantities (ΔG_ads, ΔG‡_fwd, ΔG‡_rev, saddle geometry)
+        as mean ± SEM across replicates, and optionally produces three figures:
+
+        1. **Energetics** — ΔG_ads and ΔG‡_fwd vs concentration (line + error-bar)
+        2. **Saddle geometry** — saddle *r* and saddle *θ* vs concentration
+        3. **MFEP profiles** — mean W(s) profiles overlaid per concentration
+
+        Parameters
+        ----------
+        salt_roots : dict
+            ``{salt_name: root_directory}`` where each root contains the
+            ``kReplicate*/{cip_folder}/US_*nosalt_{n}{salt}_50ns/…`` tree.
+        n_salt_to_conc : dict
+            ``{salt_name: {n_ions: concentration_label}}`` e.g.
+            ``{'NaCl': {11: '0.11 M', 22: '0.22 M'}, …}``.
+        salts : list, optional
+            Subset of salts to process (default: all keys of *salt_roots*).
+        salt_titles : dict, optional
+            Custom panel title per salt.  Default: the salt name itself.
+        salt_cmaps : dict, optional
+            Matplotlib colormap name per salt used to colour concentration
+            lines.  Default: ``'Blues'`` for NaCl, ``'Greens'`` for KCl,
+            ``'Reds'`` for MgCl2, ``'Purples'`` for CaCl2, ``'Oranges'``
+            otherwise.
+
+        Returns
+        -------
+        mfep_data : dict
+            Keyed by ``(salt, conc_label)``.  Each value is a dict with keys:
+            ``dG_ads_mean``, ``dG_ads_sem``, ``dG_fwd_mean``, ``dG_fwd_sem``,
+            ``dG_rev_mean``, ``dG_rev_sem``,
+            ``saddle_r_mean``, ``saddle_r_sem``,
+            ``saddle_theta_mean``, ``saddle_theta_sem``,
+            ``saddle_pmf_mean``, ``saddle_pmf_sem``,
+            ``n_reps``, ``paths``.
+        fig_energetics : Figure or None
+        fig_saddle : Figure or None
+        fig_profiles : Figure or None
+        """
+        import glob
+        import os
+        import sys
+
+        # ── lazy import of ClayPath (same directory as this file) ──────────
+        _script_dir = os.path.dirname(os.path.abspath(__file__))
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from ClayPath import ClayPath  # noqa: E402
+
+        # ── resolve salt list ──────────────────────────────────────────────
+        if salts is None:
+            salts = list(salt_roots.keys())
+
+        _default_cmaps = {
+            'NaCl':  'Blues',
+            'KCl':   'Greens',
+            'MgCl2': 'Reds',
+            'CaCl2': 'Purples',
+        }
+        if salt_titles is None:
+            salt_titles = {s: s for s in salts}
+        if salt_cmaps is None:
+            salt_cmaps = {s: _default_cmaps.get(s, 'Oranges') for s in salts}
+
+        # ── collect data ───────────────────────────────────────────────────
+        mfep_data = {}
+
+        for salt in salts:
+            root = salt_roots[salt]
+            conc_map = n_salt_to_conc.get(salt, {})
+
+            for n_ions, conc_label in conc_map.items():
+                pattern = os.path.join(
+                    root,
+                    'kReplicate*', '*',
+                    f'US_*nosalt_{n_ions}{salt}_50ns',
+                    'ExtraAnalysis_results', 'clay_path.npz',
+                )
+                found = sorted(glob.glob(pattern))
+
+                if not found:
+                    print(f'[compare_mfep_salts] No files for {salt} {conc_label}: {pattern}')
+                    continue
+
+                dG_ads_vals    = []
+                dG_fwd_vals    = []
+                dG_rev_vals    = []
+                saddle_r_vals  = []
+                saddle_th_vals = []
+                saddle_W_vals  = []
+                paths          = []
+
+                for fp in found:
+                    try:
+                        cp = ClayPath.load(fp)
+                        ae = cp.activation_energy()
+                        sp = cp.saddle_point()
+                        dG_ads_vals.append(cp.adsorption_energy())
+                        dG_fwd_vals.append(ae['forward'])
+                        dG_rev_vals.append(ae['reverse'])
+                        saddle_r_vals.append(sp['r'])
+                        saddle_th_vals.append(sp['theta'])
+                        saddle_W_vals.append(sp['pmf'])
+                        paths.append(cp)
+                    except Exception as exc:
+                        print(f'[compare_mfep_salts] Skipping {fp}: {exc}')
+
+                if not dG_ads_vals:
+                    continue
+
+                n = len(dG_ads_vals)
+                _sem = lambda v: float(np.std(v, ddof=1) / np.sqrt(n)) if n > 1 else 0.0  # noqa: E731
+
+                mfep_data[(salt, conc_label)] = dict(
+                    dG_ads_mean       = float(np.mean(dG_ads_vals)),
+                    dG_ads_sem        = _sem(dG_ads_vals),
+                    dG_fwd_mean       = float(np.mean(dG_fwd_vals)),
+                    dG_fwd_sem        = _sem(dG_fwd_vals),
+                    dG_rev_mean       = float(np.mean(dG_rev_vals)),
+                    dG_rev_sem        = _sem(dG_rev_vals),
+                    saddle_r_mean     = float(np.mean(saddle_r_vals)),
+                    saddle_r_sem      = _sem(saddle_r_vals),
+                    saddle_theta_mean = float(np.mean(saddle_th_vals)),
+                    saddle_theta_sem  = _sem(saddle_th_vals),
+                    saddle_pmf_mean   = float(np.mean(saddle_W_vals)),
+                    saddle_pmf_sem    = _sem(saddle_W_vals),
+                    n_reps            = n,
+                    paths             = paths,
+                )
+                print(
+                    f'[compare_mfep_salts] {salt} {conc_label}: '
+                    f'n={n}, ΔG_ads={mfep_data[(salt,conc_label)]["dG_ads_mean"]:.1f} kJ/mol, '
+                    f'ΔG‡_fwd={mfep_data[(salt,conc_label)]["dG_fwd_mean"]:.1f} kJ/mol'
+                )
+
+        if not mfep_data:
+            print('[compare_mfep_salts] No data loaded — check salt_roots and n_salt_to_conc.')
+            return mfep_data, None, None, None
+
+        # ── helper: build per-salt concentration series ────────────────────
+        def _salt_series(salt, key_mean, key_sem):
+            """Return (conc_labels, means, sems) for one salt."""
+            conc_map   = n_salt_to_conc.get(salt, {})
+            conc_order = list(conc_map.values())
+            labels, means, sems = [], [], []
+            for lbl in conc_order:
+                k = (salt, lbl)
+                if k in mfep_data:
+                    labels.append(lbl)
+                    means.append(mfep_data[k][key_mean])
+                    sems.append(mfep_data[k][key_sem])
+            return labels, np.array(means), np.array(sems)
+
+        n_salts = len(salts)
+
+        # ================================================================= #
+        # Figure 1: Energetics (ΔG_ads  +  ΔG‡_fwd  +  ΔG‡_rev)           #
+        # ================================================================= #
+        fig_energetics = None
+        if plot_energetics:
+            fig_e, axes_e = plt.subplots(
+                3, n_salts,
+                figsize=figsize_energetics,
+                squeeze=False,
+                constrained_layout=True,
+            )
+
+            row_specs = [
+                ('dG_ads_mean',  'dG_ads_sem',  ylabel_dGads,  'ΔG_ads'),
+                ('dG_fwd_mean',  'dG_fwd_sem',  ylabel_dGfwd,  'ΔG‡_fwd'),
+                ('dG_rev_mean',  'dG_rev_sem',  ylabel_dGrev,  'ΔG‡_rev'),
+            ]
+
+            for col_idx, salt in enumerate(salts):
+                cmap  = plt.get_cmap(salt_cmaps[salt])
+                conc_map   = n_salt_to_conc.get(salt, {})
+                all_concs  = [v for k, v in conc_map.items() if (salt, v) in mfep_data]
+                n_concs    = max(len(all_concs), 1)
+                colors     = cmap(np.linspace(color_range[0], color_range[1], n_concs))
+
+                for row_idx, (km, ks, ylabel, row_title) in enumerate(row_specs):
+                    ax = axes_e[row_idx, col_idx]
+                    labels, means, sems = _salt_series(salt, km, ks)
+
+                    for i, (lbl, mean_val, sem_val) in enumerate(
+                        zip(labels, means, sems)
+                    ):
+                        ax.errorbar(
+                            [lbl], [mean_val], yerr=[sem_val],
+                            fmt=marker, color=colors[i],
+                            markersize=markersize, linewidth=errorbar_lw,
+                            capsize=capsize, capthick=errorbar_lw,
+                            label=lbl,
+                        )
+
+                    if show_hline:
+                        ax.axhline(0, color='k', lw=0.6, ls='--', alpha=0.5)
+                    if show_grid:
+                        ax.grid(True, alpha=grid_alpha)
+                    ax.set_ylabel(ylabel, fontsize=label_fontsize)
+                    ax.set_xlabel(xlabel_conc, fontsize=label_fontsize)
+                    ax.tick_params(labelsize=tick_fontsize)
+
+                    if show_title and row_idx == 0:
+                        ax.set_title(
+                            salt_titles.get(salt, salt),
+                            fontsize=title_fontsize,
+                            fontweight=title_fontweight,
+                        )
+
+                    if show_legend and row_idx == 0 and col_idx == 0:
+                        ax.legend(
+                            title=legend_title,
+                            fontsize=legend_fontsize,
+                            framealpha=legend_framealpha,
+                            loc=legend_location,
+                        )
+
+            if save_figs:
+                _outdir = output_dir or '.'
+                os.makedirs(_outdir, exist_ok=True)
+                fpath = os.path.join(_outdir, filename_energetics)
+                fig_e.savefig(fpath, dpi=dpi, bbox_inches='tight')
+                print(f'Saved energetics figure: {fpath}')
+
+            plt.show()
+            fig_energetics = fig_e
+
+        # ================================================================= #
+        # Figure 2: Saddle geometry (r  +  θ)                               #
+        # ================================================================= #
+        fig_saddle = None
+        if plot_saddle:
+            fig_s, axes_s = plt.subplots(
+                2, n_salts,
+                figsize=figsize_saddle,
+                squeeze=False,
+                constrained_layout=True,
+            )
+
+            saddle_specs = [
+                ('saddle_r_mean',     'saddle_r_sem',     ylabel_saddle_r,     'Saddle r'),
+                ('saddle_theta_mean', 'saddle_theta_sem', ylabel_saddle_theta, 'Saddle θ'),
+            ]
+
+            for col_idx, salt in enumerate(salts):
+                cmap  = plt.get_cmap(salt_cmaps[salt])
+                conc_map  = n_salt_to_conc.get(salt, {})
+                all_concs = [v for k, v in conc_map.items() if (salt, v) in mfep_data]
+                n_concs   = max(len(all_concs), 1)
+                colors    = cmap(np.linspace(color_range[0], color_range[1], n_concs))
+
+                for row_idx, (km, ks, ylabel, row_title) in enumerate(saddle_specs):
+                    ax = axes_s[row_idx, col_idx]
+                    labels, means, sems = _salt_series(salt, km, ks)
+
+                    for i, (lbl, mean_val, sem_val) in enumerate(
+                        zip(labels, means, sems)
+                    ):
+                        ax.errorbar(
+                            [lbl], [mean_val], yerr=[sem_val],
+                            fmt=marker, color=colors[i],
+                            markersize=markersize, linewidth=errorbar_lw,
+                            capsize=capsize, capthick=errorbar_lw,
+                            label=lbl,
+                        )
+
+                    if show_grid:
+                        ax.grid(True, alpha=grid_alpha)
+                    ax.set_ylabel(ylabel, fontsize=label_fontsize)
+                    ax.set_xlabel(xlabel_conc, fontsize=label_fontsize)
+                    ax.tick_params(labelsize=tick_fontsize)
+
+                    if show_title and row_idx == 0:
+                        ax.set_title(
+                            salt_titles.get(salt, salt),
+                            fontsize=title_fontsize,
+                            fontweight=title_fontweight,
+                        )
+
+                    if show_legend and row_idx == 0 and col_idx == 0:
+                        ax.legend(
+                            title=legend_title,
+                            fontsize=legend_fontsize,
+                            framealpha=legend_framealpha,
+                            loc=legend_location,
+                        )
+
+            if save_figs:
+                _outdir = output_dir or '.'
+                os.makedirs(_outdir, exist_ok=True)
+                fpath = os.path.join(_outdir, filename_saddle)
+                fig_s.savefig(fpath, dpi=dpi, bbox_inches='tight')
+                print(f'Saved saddle figure: {fpath}')
+
+            plt.show()
+            fig_saddle = fig_s
+
+        # ================================================================= #
+        # Figure 3: Mean MFEP profiles overlaid per concentration           #
+        # ================================================================= #
+        fig_profiles = None
+        if plot_profiles:
+            fig_p, axes_p = plt.subplots(
+                1, n_salts,
+                figsize=figsize_profiles,
+                squeeze=False,
+                constrained_layout=True,
+            )
+
+            for col_idx, salt in enumerate(salts):
+                ax   = axes_p[0, col_idx]
+                cmap = plt.get_cmap(salt_cmaps[salt])
+                conc_map  = n_salt_to_conc.get(salt, {})
+                all_concs = [v for k, v in conc_map.items() if (salt, v) in mfep_data]
+                n_concs   = max(len(all_concs), 1)
+                colors    = cmap(np.linspace(color_range[0], color_range[1], n_concs))
+
+                for ci, conc_label in enumerate(all_concs):
+                    k   = (salt, conc_label)
+                    dat = mfep_data[k]
+                    _paths = dat['paths']
+                    if not _paths:
+                        continue
+
+                    # Interpolate every replicate's profile onto a common
+                    # arc-length grid (100 points) then average.
+                    n_pts   = 100
+                    s_grid  = np.linspace(0.0, 1.0, n_pts)
+                    w_stack = []
+
+                    for cp in _paths:
+                        s_raw = cp.arc_length.copy()
+                        if s_raw[-1] > 0:
+                            s_norm = s_raw / s_raw[-1]
+                        else:
+                            s_norm = s_raw
+                        # Interpolate onto common grid
+                        w_interp = np.interp(s_grid, s_norm, cp.pmf_path)
+                        # Shift so the start is 0 for cleaner overlay
+                        w_interp -= w_interp[0]
+                        w_stack.append(w_interp)
+
+                    w_stack = np.array(w_stack)
+                    w_mean  = np.mean(w_stack, axis=0)
+                    w_sem   = (
+                        np.std(w_stack, ddof=1, axis=0) / np.sqrt(len(w_stack))
+                        if len(w_stack) > 1
+                        else np.zeros(n_pts)
+                    )
+
+                    color = colors[ci]
+                    xlabel_profile = (
+                        xlabel_profile_norm if profile_normalize_arc
+                        else xlabel_profile_phys
+                    )
+
+                    ax.plot(
+                        s_grid, w_mean,
+                        color=color, lw=linewidth, label=conc_label,
+                    )
+                    ax.fill_between(
+                        s_grid,
+                        w_mean - w_sem,
+                        w_mean + w_sem,
+                        color=color, alpha=profile_fill_alpha,
+                    )
+
+                if show_hline:
+                    ax.axhline(0, color='k', lw=0.6, ls='--', alpha=0.5)
+                if show_grid:
+                    ax.grid(True, alpha=grid_alpha)
+
+                ax.set_xlabel(xlabel_profile, fontsize=label_fontsize)
+                ax.set_ylabel(ylabel_profile, fontsize=label_fontsize)
+                ax.tick_params(labelsize=tick_fontsize)
+
+                if show_title:
+                    ax.set_title(
+                        salt_titles.get(salt, salt),
+                        fontsize=title_fontsize,
+                        fontweight=title_fontweight,
+                    )
+                if show_legend:
+                    ax.legend(
+                        title=legend_title,
+                        fontsize=legend_fontsize,
+                        framealpha=legend_framealpha,
+                        loc=legend_location,
+                    )
+
+            if save_figs:
+                _outdir = output_dir or '.'
+                os.makedirs(_outdir, exist_ok=True)
+                fpath = os.path.join(_outdir, filename_profiles)
+                fig_p.savefig(fpath, dpi=dpi, bbox_inches='tight')
+                print(f'Saved profiles figure: {fpath}')
+
+            plt.show()
+            fig_profiles = fig_p
+
+        return mfep_data, fig_energetics, fig_saddle, fig_profiles
+
+    def compare_screening_functions(
+        self,
+        salt_data=None,
+        # ── which salts/concentrations ────────────────────────────────────
+        salts=None,
+        salt_titles=None,
+        # ── figure layout ─────────────────────────────────────────────────
+        figsize=(14, 5),
+        n_cols=4,                    # panels per row (one panel per salt)
+        # ── units ─────────────────────────────────────────────────────────
+        units='per_uc',              # 'per_uc' or 'per_A2'
+        unit_cell_area_A2=46.72,
+        # ── colours / lines ───────────────────────────────────────────────
+        salt_cmaps=None,
+        color_range=(0.35, 1.0),
+        linewidth=2.0,
+        line_alpha=0.9,
+        line_style='-',
+        # ── reference lines ───────────────────────────────────────────────
+        show_zero_line=True,
+        show_sigma_line=True,
+        show_inversion_line=True,
+        zero_color='k', zero_lw=0.8, zero_ls='--', zero_alpha=0.5,
+        sigma_color='gray', sigma_lw=1.0, sigma_ls=':', sigma_alpha=0.6,
+        inv_lw=1.2, inv_ls=':',
+        # ── axis limits ───────────────────────────────────────────────────
+        xlim=(0, 20),
+        ylim=None,
+        # ── axis labels ───────────────────────────────────────────────────
+        xlabel='Distance from surface (Å)',
+        ylabel=None,                 # auto from units
+        xlabel_fontsize=None,        # falls back to label_fontsize
+        ylabel_fontsize=None,        # falls back to label_fontsize
+        # ── fonts ─────────────────────────────────────────────────────────
+        label_fontsize=12,
+        tick_fontsize=10,
+        tick_direction='in',
+        tick_length=4,
+        tick_width=0.8,
+        # ── title ─────────────────────────────────────────────────────────
+        show_title=True,
+        title_fontsize=12,
+        title_fontweight='bold',
+        title_pad=6,
+        # ── legend ────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_fontsize=10,
+        legend_framealpha=0.85,
+        legend_location='best',
+        legend_ncol=1,
+        legend_title=None,
+        legend_title_fontsize=None,
+        legend_borderpad=0.4,
+        legend_labelspacing=0.4,
+        # ── grid ──────────────────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.25,
+        grid_linestyle=':',
+        grid_linewidth=0.6,
+        grid_color='gray',
+        # ── spines ────────────────────────────────────────────────────────
+        spine_linewidth=0.8,
+        top_spine=False,
+        right_spine=False,
+        # ── subplot spacing ───────────────────────────────────────────────
+        hspace=0.4,
+        wspace=0.35,
+        # ── save ──────────────────────────────────────────────────────────
+        save_fig=False,
+        filename='screening_functions.png',
+        dpi=300,
+        # ── display ───────────────────────────────────────────────────────
+        show_figures=True,
+    ):
+        """Compare Γ(d) screening functions across salts and concentrations.
+
+        For each (salt, concentration) pair this method:
+          1. Loads the two per-surface ``.npz`` cache files from ``.edl_cache/``.
+          2. Combines them into a distance-from-surface profile via
+             ``ClayOrganicIonWaterAnalysis.combine_edl_surfaces()``.
+          3. Computes Γ(d) via
+             ``ClayOrganicIonWaterAnalysis.validate_against_bourg2011()``.
+          4. Overlays all concentrations in one panel per salt (colour gradient
+             light → dark = low → high concentration).
+
+        Parameters
+        ----------
+        salt_data : dict, optional
+            Same structure as ``self.salt_data``; defaults to ``self.salt_data``.
+        salts : list, optional
+            Subset of salt keys to plot.  Default: all keys except ``'No_Salt'``.
+        salt_titles : dict, optional
+            ``{salt_key: title_string}``; defaults to salt key names.
+        units : str
+            ``'per_uc'`` (e/unit cell) or ``'per_A2'`` (e/Å²).
+        unit_cell_area_A2 : float
+            MMT unit-cell area used for unit conversion.
+        n_cols : int
+            Number of salt panels per figure row.
+        salt_cmaps : dict, optional
+            ``{salt_key: cmap_name}``; defaults to Blues/Greens/Reds/Purples.
+        color_range : tuple
+            (lo, hi) fractions into each cmap for the concentration gradient.
+        linewidth : float
+            Width of Γ(d) lines.
+        line_alpha : float
+            Opacity of Γ(d) lines.
+        line_style : str
+            Linestyle for Γ(d) lines (e.g. ``'-'``, ``'--'``).
+        show_zero_line, show_sigma_line, show_inversion_line : bool
+            Toggle horizontal zero, σ reference, and vertical inversion markers.
+        zero_color, zero_lw, zero_ls, zero_alpha : zero-line style.
+        sigma_color, sigma_lw, sigma_ls, sigma_alpha : σ-line style.
+        inv_lw, inv_ls : inversion-marker line style.
+        xlim : tuple
+            (xmin, xmax) in Å; auto if None.
+        ylim : tuple or None
+            (ymin, ymax) for Γ(d) axis; auto if None.
+        xlabel, ylabel : str
+            Axis label text; ylabel defaults to units label.
+        xlabel_fontsize, ylabel_fontsize : int or None
+            Override per-axis font size; falls back to ``label_fontsize``.
+        label_fontsize : int
+            Base font size for axis labels.
+        tick_fontsize : int
+            Font size for tick labels.
+        tick_direction : str
+            ``'in'``, ``'out'``, or ``'inout'``.
+        tick_length : float
+            Tick length in points.
+        tick_width : float
+            Tick width in points.
+        show_title : bool
+            Whether to display panel titles.
+        title_fontsize : int
+            Font size of panel titles.
+        title_fontweight : str
+            Font weight of panel titles (e.g. ``'bold'``, ``'normal'``).
+        title_pad : float
+            Padding above panel titles in points.
+        show_legend : bool
+            Whether to draw the legend.
+        legend_fontsize : int
+            Legend text font size.
+        legend_framealpha : float
+            Legend frame opacity.
+        legend_location : str
+            Matplotlib legend location string.
+        legend_ncol : int
+            Number of columns in the legend.
+        legend_title : str or None
+            Optional title text inside the legend box.
+        legend_title_fontsize : int or None
+            Font size for legend title; defaults to ``legend_fontsize``.
+        legend_borderpad : float
+            Whitespace inside the legend frame.
+        legend_labelspacing : float
+            Vertical space between legend entries.
+        show_grid : bool
+            Whether to draw the background grid.
+        grid_alpha : float
+            Grid opacity.
+        grid_linestyle : str
+            Grid line style.
+        grid_linewidth : float
+            Grid line width.
+        grid_color : str
+            Grid line colour.
+        spine_linewidth : float
+            Width of axis border lines.
+        top_spine, right_spine : bool
+            Whether to show the top and right spines.
+        hspace : float
+            Height spacing between subplot rows (passed to subplots_adjust).
+        wspace : float
+            Width spacing between subplot columns.
+        save_fig : bool
+            Save the figure to *filename*.
+        filename : str
+            Output file path.
+        dpi : int
+            Figure resolution when saving.
+        show_figures : bool
+            If False, build and return the figure without calling plt.show().
+
+        Returns
+        -------
+        screening_data : dict
+            Keyed by ``(salt, conc_label)``.  Each value is the full output of
+            ``validate_against_bourg2011()`` — containing ``'screening_function'``,
+            ``'gibbs_excess'``, ``'bourg_comparison'``, etc.
+        fig : matplotlib Figure
+        """
+        import glob
+        import os
+        import sys
+
+        # ── lazy-import the analysis class from the same directory ────────
+        _script_dir = os.path.dirname(os.path.abspath(__file__))
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from ClayOrganicIonWaterAnalysis import ClayOrganicIonWaterAnalysis as _COWA
+
+        # ── resolve inputs ────────────────────────────────────────────────
+        if salt_data is None:
+            salt_data = self.salt_data
+        if salts is None:
+            salts = [s for s in salt_data.keys() if s != 'No_Salt']
+        if salt_titles is None:
+            salt_titles = {s: s for s in salts}
+
+        _default_cmaps = {
+            'NaCl':  'Blues',
+            'KCl':   'Greens',
+            'MgCl2': 'Reds',
+            'CaCl2': 'Purples',
+        }
+        if salt_cmaps is None:
+            salt_cmaps = {s: _default_cmaps.get(s, 'Oranges') for s in salts}
+
+        _ylabel = ('Γ(d)  (e/unit cell)' if units == 'per_uc' else 'Γ(d)  (e/Å²)')
+        if ylabel is None:
+            ylabel = _ylabel
+        _scale = unit_cell_area_A2 if units == 'per_uc' else 1.0
+
+        # ── helper: load one .npz surface cache ───────────────────────────
+        def _load_npz(fp):
+            cached = np.load(fp, allow_pickle=True)
+            r = {}
+            for k in cached.files:
+                v = cached[k]
+                r[k] = v.item() if v.ndim == 0 else v
+            for k in ('ion_densities', 'stern_layer', 'debye_length',
+                      'adsorption_modes', 'gouy_chapman_comparison', 'metadata'):
+                if k in r and isinstance(r[k], np.ndarray):
+                    r[k] = r[k].item()
+            return r
+
+        # ── collect Γ(d) data ─────────────────────────────────────────────
+        screening_data = {}
+
+        for salt in salts:
+            salt_entry = salt_data.get(salt)
+            if salt_entry is None:
+                print(f'[compare_screening_functions] "{salt}" not in salt_data — skipping')
+                continue
+            conc_entries = salt_entry.get('concentrations', {})
+
+            for conc_key, v in conc_entries.items():
+                conc_label = v['label']
+                folder     = v['folder']
+                cache_dir  = os.path.join(folder, '.edl_cache')
+                pattern    = os.path.join(cache_dir, 'edl_analysis_*.npz')
+                found      = sorted(glob.glob(pattern), key=os.path.getmtime)
+
+                if not found:
+                    print(f'[compare_screening_functions] No cache: {cache_dir}')
+                    continue
+
+                # Partition by surface sign
+                surf_files = {'top': [], 'bottom': []}
+                for fp in found:
+                    try:
+                        r = _load_npz(fp)
+                        side = 'top' if float(r['surface_position']) > 0 else 'bottom'
+                        surf_files[side].append((fp, r))
+                    except Exception as e:
+                        print(f'[compare_screening_functions] Cannot read {fp}: {e}')
+
+                if not surf_files['top'] or not surf_files['bottom']:
+                    print(f'[compare_screening_functions] {salt} {conc_label}: '
+                          f'need both surfaces, got '
+                          f"top={len(surf_files['top'])} bot={len(surf_files['bottom'])} — skipping")
+                    continue
+
+                edl_top = surf_files['top'][-1][1]
+                edl_bot = surf_files['bottom'][-1][1]
+
+                # Build a lightweight proxy object with just the methods we need
+                _proxy = _COWA.__new__(_COWA)
+
+                try:
+                    combined = _proxy.combine_edl_surfaces(edl_top, edl_bot)
+                except Exception as e:
+                    print(f'[compare_screening_functions] combine failed for {salt} {conc_label}: {e}')
+                    continue
+
+                # Estimate bulk concentration from debye_length dict
+                try:
+                    _dl      = combined.get('debye_length', {})
+                    _bc      = _dl.get('bulk_concentrations', {})
+                    _conc_M  = float(conc_label.split()[0]) if conc_label else 0.5
+                except Exception:
+                    _conc_M  = 0.5
+
+                try:
+                    bourg_res = _proxy.validate_against_bourg2011(
+                        combined, _conc_M,
+                        unit_cell_area_A2=unit_cell_area_A2,
+                    )
+                    screening_data[(salt, conc_label)] = bourg_res
+                    inv = bourg_res['screening_function'].get('inversion_distance_A')
+                    print(f'[compare_screening_functions] {salt} {conc_label}: '
+                          f'Γ_max={bourg_res["screening_function"]["max_gamma"] * _scale:.4f}  '
+                          f'inversion={"%.2f Å" % inv if inv else "none"}')
+                except Exception as e:
+                    print(f'[compare_screening_functions] validate failed for {salt} {conc_label}: {e}')
+
+        if not screening_data:
+            print('[compare_screening_functions] No data — returning empty.')
+            return screening_data, None
+
+        # ── resolved per-axis font sizes ──────────────────────────────────
+        _xfs = xlabel_fontsize if xlabel_fontsize is not None else label_fontsize
+        _yfs = ylabel_fontsize if ylabel_fontsize is not None else label_fontsize
+        _ltfs = legend_title_fontsize if legend_title_fontsize is not None else legend_fontsize
+
+        # ── figure ────────────────────────────────────────────────────────
+        n_salts  = len(salts)
+        n_cols_f = min(n_cols, n_salts)
+        n_rows   = int(np.ceil(n_salts / n_cols_f))
+
+        fig, axes = plt.subplots(
+            n_rows, n_cols_f,
+            figsize=figsize, squeeze=False,
+        )
+        fig.subplots_adjust(hspace=hspace, wspace=wspace)
+
+        for s_idx, salt in enumerate(salts):
+            row = s_idx // n_cols_f
+            col = s_idx % n_cols_f
+            ax  = axes[row][col]
+
+            # ── spines ────────────────────────────────────────────────────
+            for spine in ax.spines.values():
+                spine.set_linewidth(spine_linewidth)
+            ax.spines['top'].set_visible(top_spine)
+            ax.spines['right'].set_visible(right_spine)
+
+            cmap        = plt.get_cmap(salt_cmaps[salt])
+            conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+            _labels_all  = [v['label'] for v in conc_entries.values()]
+            n_conc       = len(_labels_all)
+            _colors      = [cmap(color_range[0] + (color_range[1] - color_range[0]) * i / max(n_conc - 1, 1))
+                            for i in range(n_conc)]
+
+            # reference sigma line (drawn once per panel)
+            _sigma_plotted = False
+
+            for ci, (conc_key, v) in enumerate(conc_entries.items()):
+                conc_label = v['label']
+                key = (salt, conc_label)
+                if key not in screening_data:
+                    continue
+
+                scr    = screening_data[key]['screening_function']
+                d      = np.asarray(scr['d_centers'])
+                g      = np.asarray(scr['gamma']) * _scale
+                inv    = scr.get('inversion_distance_A')
+                sigma  = scr.get('surface_charge_density')
+
+                ax.plot(d, g, color=_colors[ci], linewidth=linewidth,
+                        linestyle=line_style, alpha=line_alpha, label=conc_label)
+
+                if show_inversion_line and inv is not None:
+                    ax.axvline(inv, color=_colors[ci], linewidth=inv_lw,
+                               linestyle=inv_ls, alpha=line_alpha)
+
+                if show_sigma_line and sigma is not None and not _sigma_plotted:
+                    ax.axhline(sigma * _scale, color=sigma_color,
+                               linewidth=sigma_lw, linestyle=sigma_ls,
+                               alpha=sigma_alpha,
+                               label=f'σ = {sigma * _scale:.4f}')
+                    _sigma_plotted = True
+
+            if show_zero_line:
+                ax.axhline(0, color=zero_color, linewidth=zero_lw,
+                           linestyle=zero_ls, alpha=zero_alpha)
+
+            ax.set_xlabel(xlabel, fontsize=_xfs)
+            ax.set_ylabel(ylabel, fontsize=_yfs)
+
+            if show_title:
+                ax.set_title(salt_titles.get(salt, salt),
+                             fontsize=title_fontsize,
+                             fontweight=title_fontweight,
+                             pad=title_pad)
+
+            ax.tick_params(labelsize=tick_fontsize,
+                           direction=tick_direction,
+                           length=tick_length,
+                           width=tick_width)
+
+            if show_grid:
+                ax.grid(True,
+                        alpha=grid_alpha,
+                        linestyle=grid_linestyle,
+                        linewidth=grid_linewidth,
+                        color=grid_color)
+
+            if xlim is not None:
+                ax.set_xlim(*xlim)
+            if ylim is not None:
+                lo = ylim[0] if ylim[0] is not None else ax.get_ylim()[0]
+                hi = ylim[1] if ylim[1] is not None else ax.get_ylim()[1]
+                ax.set_ylim(lo, hi)
+
+            if show_legend:
+                leg = ax.legend(
+                    fontsize=legend_fontsize,
+                    framealpha=legend_framealpha,
+                    loc=legend_location,
+                    ncol=legend_ncol,
+                    title=legend_title,
+                    borderpad=legend_borderpad,
+                    labelspacing=legend_labelspacing,
+                )
+                if legend_title is not None and leg.get_title() is not None:
+                    leg.get_title().set_fontsize(_ltfs)
+
+        # Hide any unused panels
+        for s_idx in range(n_salts, n_rows * n_cols_f):
+            axes[s_idx // n_cols_f][s_idx % n_cols_f].set_visible(False)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'[compare_screening_functions] Saved: {filename}')
+
+        if show_figures:
+            plt.show()
+        else:
+            plt.close(fig)
+
+        return screening_data, fig
+
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def compare_screening_functions_3d(
+        self,
+        salt_data=None,
+        # ── pre-computed data (skip recalculation if already run) ─────────
+        screening_data=None,
+        # ── which salts ───────────────────────────────────────────────────
+        salts=None,
+        salt_order=None,             # explicit X ordering, e.g. ['CaCl2','MgCl2','NaCl','KCl']
+        # ── units ─────────────────────────────────────────────────────────
+        units='per_uc',              # 'per_uc' or 'per_A2'
+        unit_cell_area_A2=46.72,
+        # ── 3D layout ─────────────────────────────────────────────────────
+        elevation=20,
+        azimuth=225,
+        figsize=(12, 7),
+        salt_x_spacing=5.0,
+        conc_x_spread=0.0,
+        box_aspect=None,             # (x,y,z) e.g. (2,1,1) to widen X
+        # ── x-axis extent ─────────────────────────────────────────────────
+        xlim=(0, 20),                # distance-from-surface range shown (Å)
+        # ── z-axis (Γ) limits ─────────────────────────────────────────────
+        zlim=None,                   # (zmin, zmax) or None for auto
+        ztick_spacing=None,          # float step for Z ticks, None = auto
+        invert_distance_axis=True,   # True: d=0 at back; False: d=0 at front
+        ytick_spacing=None,          # float step for Y (distance) ticks, None = auto
+        # ── colours ───────────────────────────────────────────────────────
+        salt_colors=None,            # {salt_key: base_color}; e.g. {'NaCl': 'steelblue'}
+        salt_cmaps=None,             # {salt_key: cmap_name}; used only if salt_colors not set
+        color_range=(0.35, 1.0),     # light→dark fraction for concentration gradient
+        # ── lines ─────────────────────────────────────────────────────────
+        linewidth=2.5,
+        line_alpha=0.9,
+        line_style='-',
+        # ── fill under Γ(d) ──────────────────────────────────────────────
+        fill_under_curve=True,
+        fill_alpha=0.12,
+        fill_clip_zero=True,         # only fill where Γ < 0 (screen below axis)
+        # ── reference planes/lines ────────────────────────────────────────
+        show_zero_plane=True,
+        zero_plane_color='lightgray',
+        zero_plane_alpha=0.18,
+        show_sigma_line=True,
+        sigma_color='gray', sigma_lw=0.8, sigma_ls=':',
+        show_inversion_line=True,
+        inv_lw=1.0, inv_ls=':',
+        # ── clay surface planes ───────────────────────────────────────────
+        show_clay_planes=True,       # master toggle for clay surface planes
+        show_si_plane=True,          # vertical plane at d=0 (Si surface)
+        show_mgo_plane=False,        # vertical plane at d=mgo_plane_d (MgO layer)
+        mgo_plane_d=2.6,             # distance of MgO layer from Si surface (Å)
+        si_plane_color='orange',
+        mgo_plane_color='green',
+        clay_plane_alpha=0.12,
+        # ── axis labels ───────────────────────────────────────────────────
+        xlabel='d (Å)',                        # Y-axis (distance) label
+        ylabel=None,                           # Z-axis (Γ); auto from units
+        z_unit=None,                           # override unit string in Z label, e.g. 'e/uc'
+        salt_axis_label='',                    # X-axis label
+        xlabel_pad=12,
+        zlabel_x=0.03,
+        salt_label_pad=12,
+        # ── fonts ─────────────────────────────────────────────────────────
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        # ── legend ────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_loc='upper left',
+        legend_bbox=(0.01, 0.99),
+        legend_fontsize=None,        # defaults to tick_fontsize
+        legend_fontweight='normal',
+        conc_pair_map=None,          # list of (lbl_a, lbl_b) tuples; light→dark pairing
+        legend_pair_header='M²⁺ / M⁺',  # header label for the pair column
+        # ── grid / panes ──────────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ──────────────────────────────────────────────────────────
+        save_fig=False,
+        filename='screening_functions_3d.png',
+        dpi=300,
+        show_figures=True,
+    ):
+        """3D Γ(d) screening-function comparison: X = salt, Y = distance from surface, Z = Γ(d).
+
+        Mirroring the :meth:`plot_pmf_multi_salt_3d` style, this method places one
+        salt per X position and overlays all concentrations as colour-gradient lines.
+
+        ``screening_data`` can be passed directly (the return value of
+        :meth:`compare_screening_functions`) to avoid re-computing the heavy
+        combine+validate step.  If *None*, it is computed automatically from
+        *salt_data*.
+
+        Parameters
+        ----------
+        salt_data : dict, optional
+            ``self.salt_data`` structure.  Required if *screening_data* is None.
+        screening_data : dict, optional
+            ``{(salt, conc_label): bourg_results}`` as returned by
+            :meth:`compare_screening_functions`.  Pass to skip recomputation.
+        salts : list, optional
+            Subset of salts.  Default: all keys except ``'No_Salt'``.
+        salt_order : list, optional
+            Explicit X-axis order, e.g. ``['CaCl2', 'MgCl2', 'NaCl', 'KCl']``.
+        units : str
+            ``'per_uc'`` or ``'per_A2'``.
+        xlim : tuple
+            ``(d_min, d_max)`` Å — the distance range shown on Y axis.
+        zlim : tuple or None
+            ``(z_min, z_max)`` — Γ axis limits.
+        invert_distance_axis : bool
+            If True, d=0 is at the back (surface behind); matches 3D PMF convention.
+        fill_under_curve : bool
+            Render a semi-transparent ribbon under each Γ(d) curve.
+        fill_clip_zero : bool
+            When filling, clip the ribbon at Γ=0 (only fill negative overscreening).
+        show_zero_plane : bool
+            Draw a horizontal plane at Γ=0 spanning all salts and distances.
+        conc_pair_map : list of (str, str), optional
+            ``[(lbl_a, lbl_b), ...]`` pairing entries for a two-column legend,
+            matching the ``plot_pmf_multi_salt_3d`` format.
+        show_figures : bool
+            If False, return the figure without calling plt.show().
+
+        Returns
+        -------
+        screening_data : dict
+        fig : matplotlib Figure
+        """
+        import glob
+        import os
+        import re
+        import sys
+        import matplotlib.colors as mc
+        import matplotlib.lines as mlines
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        # ── lazy-import analysis class ────────────────────────────────────
+        _script_dir = os.path.dirname(os.path.abspath(__file__))
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+
+        # ── resolve salt_data / screening_data ────────────────────────────
+        if salt_data is None:
+            salt_data = self.salt_data
+
+        if screening_data is None:
+            # Run the 2D method to compute; suppress figures
+            screening_data, _ = self.compare_screening_functions(
+                salt_data=salt_data,
+                salts=salts,
+                units=units,
+                unit_cell_area_A2=unit_cell_area_A2,
+                show_figures=False,
+            )
+
+        if not screening_data:
+            print('[compare_screening_functions_3d] No screening data — returning.')
+            return screening_data, None
+
+        # ── resolve salts / order ─────────────────────────────────────────
+        if salts is None:
+            salts = [s for s in salt_data.keys() if s != 'No_Salt']
+
+        if salt_order is not None:
+            _ordered = [s for s in salt_order if s in salts]
+            _ordered += [s for s in salts if s not in _ordered]
+        else:
+            _ordered = list(salts)
+
+        # ── unit scale ────────────────────────────────────────────────────
+        _scale = unit_cell_area_A2 if units == 'per_uc' else 1.0
+        if z_unit is not None:
+            _zlabel = f'Γ(d)  ({z_unit})'
+        else:
+            _zlabel = 'Γ(d)  (e/unit cell)' if units == 'per_uc' else 'Γ(d)  (e/Å²)'
+        if ylabel is None:
+            ylabel = _zlabel
+
+        # ── colour helpers ────────────────────────────────────────────────
+        _DEFAULT_COLORS = {
+            'NaCl':  'steelblue',
+            'KCl':   'mediumpurple',
+            'MgCl2': 'green',
+            'CaCl2': 'darkorange',
+        }
+        _DEFAULT_CMAPS = {
+            'NaCl':  'Blues',
+            'KCl':   'Purples',
+            'MgCl2': 'Greens',
+            'CaCl2': 'Oranges',
+        }
+        if salt_colors is None:
+            salt_colors = {s: _DEFAULT_COLORS.get(s, 'dimgray') for s in salts}
+        if salt_cmaps is None:
+            salt_cmaps = {s: _DEFAULT_CMAPS.get(s, 'Greys') for s in salts}
+
+        def _parse_conc(label):
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        def _gradient_colors_from_base(base_color, n):
+            """Light→dark gradient: white → base_color with n steps."""
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _gradient_colors_from_cmap(cmap_name, n):
+            cmap = plt.get_cmap(cmap_name)
+            lo, hi = color_range
+            return [cmap(lo + (hi - lo) * i / max(n - 1, 1)) for i in range(n)]
+
+        # ── figure ────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize, facecolor='white')
+        ax  = fig.add_subplot(111, projection='3d', facecolor='white')
+
+        x_positions = np.arange(len(_ordered)) * salt_x_spacing
+        _all_y_vals = []
+        _all_z_vals = []
+        _conc_seen  = []
+        legend_elements = []
+
+        for s_idx, salt in enumerate(_ordered):
+            conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+            _sorted_conc = sorted(conc_entries.keys(),
+                                  key=lambda k: _parse_conc(conc_entries[k]['label']))
+            n_conc  = len(_sorted_conc)
+            _base   = salt_colors.get(salt)
+            _colors = (_gradient_colors_from_base(_base, n_conc) if _base is not None
+                       else _gradient_colors_from_cmap(salt_cmaps.get(salt, 'Greys'), n_conc))
+            x_pos   = x_positions[s_idx]
+
+            if n_conc > 1:
+                _x_offsets = np.linspace(-conc_x_spread / 2.0,
+                                          conc_x_spread / 2.0, n_conc)
+            else:
+                _x_offsets = np.array([0.0])
+
+            for ci, conc_key in enumerate(_sorted_conc):
+                conc_label = conc_entries[conc_key]['label']
+                key = (salt, conc_label)
+                if key not in screening_data:
+                    continue
+
+                scr   = screening_data[key]['screening_function']
+                d     = np.asarray(scr['d_centers'])
+                g     = np.asarray(scr['gamma']) * _scale
+                inv   = scr.get('inversion_distance_A')
+                sigma = scr.get('surface_charge_density')
+
+                # ── distance filter ───────────────────────────────────────
+                if xlim is not None:
+                    mask = (d >= xlim[0]) & (d <= xlim[1])
+                    d = d[mask]; g = g[mask]
+                if len(d) == 0:
+                    continue
+
+                # ── clip to zlim ──────────────────────────────────────────
+                if zlim is not None:
+                    g = np.clip(g,
+                                zlim[0] if zlim[0] is not None else -np.inf,
+                                zlim[1] if zlim[1] is not None else  np.inf)
+
+                _all_y_vals.extend(d.tolist())
+                _all_z_vals.extend(g.tolist())
+
+                x_line = np.full_like(d, x_pos + _x_offsets[ci])
+                color  = _colors[ci]
+
+                ax.plot(x_line, d, g,
+                        color=color, linestyle=line_style,
+                        linewidth=linewidth, alpha=line_alpha)
+
+                # ── ribbon fill ───────────────────────────────────────────
+                if fill_under_curve and len(d) > 1:
+                    g_fill = np.clip(g, -np.inf, 0.0) if fill_clip_zero else g
+                    x_surf = np.vstack([x_line, x_line])
+                    y_surf = np.vstack([d, d])
+                    z_surf = np.vstack([np.zeros_like(g_fill), g_fill])
+                    ax.plot_surface(x_surf, y_surf, z_surf,
+                                    color=color, alpha=fill_alpha,
+                                    linewidth=0, shade=False)
+
+                # ── inversion marker ──────────────────────────────────────
+                if show_inversion_line and inv is not None and xlim[0] <= inv <= xlim[1]:
+                    ax.plot([x_pos + _x_offsets[ci]] * 2,
+                            [inv, inv],
+                            [g.min(), 0.0],
+                            color=color, linewidth=inv_lw,
+                            linestyle=inv_ls, alpha=line_alpha)
+
+                # ── sigma tick (once per salt) ─────────────────────────────
+                if show_sigma_line and ci == 0 and sigma is not None:
+                    _s_val = sigma * _scale
+                    _x_lo = x_pos - 0.4 * salt_x_spacing
+                    _x_hi = x_pos + 0.4 * salt_x_spacing
+                    ax.plot([_x_lo, _x_hi],
+                            [d.mean(), d.mean()],
+                            [_s_val, _s_val],
+                            color=sigma_color, linewidth=sigma_lw,
+                            linestyle=sigma_ls, alpha=0.7)
+
+                if conc_label not in _conc_seen:
+                    _conc_seen.append(conc_label)
+
+        # ── zero plane at Γ = 0 ───────────────────────────────────────────
+        if show_zero_plane and _all_y_vals:
+            _x_lo = -0.5 * salt_x_spacing
+            _x_hi = (len(_ordered) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _y_lo, _y_hi = (xlim[0], xlim[1]) if xlim is not None else (min(_all_y_vals), max(_all_y_vals))
+            xs = np.array([[_x_lo, _x_hi], [_x_lo, _x_hi]])
+            ys = np.array([[_y_lo, _y_lo], [_y_hi, _y_hi]])
+            zs = np.zeros_like(xs)
+            ax.plot_surface(xs, ys, zs,
+                            color=zero_plane_color, alpha=zero_plane_alpha,
+                            linewidth=0, shade=False)
+
+        # ── clay surface planes ───────────────────────────────────────────
+        if show_clay_planes and _all_y_vals and _all_z_vals:
+            _cp_x_lo = -0.5 * salt_x_spacing
+            _cp_x_hi = (len(_ordered) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _z_lo_cp = zlim[0] if (zlim is not None and zlim[0] is not None) else min(_all_z_vals)
+            _z_hi_cp = zlim[1] if (zlim is not None and zlim[1] is not None) else max(_all_z_vals)
+
+            def _draw_clay_plane(y_val, color, alpha):
+                """Vertical (XZ) plane at Y = y_val spanning all salts and Γ range."""
+                xs2 = np.array([[_cp_x_lo, _cp_x_hi], [_cp_x_lo, _cp_x_hi]])
+                ys2 = np.array([[y_val, y_val], [y_val, y_val]])
+                zs2 = np.array([[_z_lo_cp, _z_lo_cp], [_z_hi_cp, _z_hi_cp]])
+                ax.plot_surface(xs2, ys2, zs2,
+                                color=color, alpha=alpha,
+                                linewidth=0, shade=False)
+
+            if show_si_plane:
+                _draw_clay_plane(0.0, si_plane_color, clay_plane_alpha)
+            if show_mgo_plane:
+                _draw_clay_plane(mgo_plane_d, mgo_plane_color, clay_plane_alpha)
+
+        # ── X-axis ticks (salt names) ─────────────────────────────────────
+        def _fmt_salt_label(s):
+            """Convert trailing digits to LaTeX subscripts, e.g. CaCl2 → CaCl$_2$."""
+            import re as _re
+            return _re.sub(r'(\d+)', r'$_{\1}$', s)
+
+        ax.set_xticks([i * salt_x_spacing for i in range(len(_ordered))])
+        ax.set_xticklabels(
+            [_fmt_salt_label(s) for s in _ordered],
+            fontsize=tick_fontsize, fontweight=tick_fontweight,
+        )
+
+        # ── Y-axis (distance) ─────────────────────────────────────────────
+        if xlim is not None:
+            if invert_distance_axis:
+                ax.set_ylim(xlim[1], xlim[0])
+            else:
+                ax.set_ylim(xlim[0], xlim[1])
+        elif _all_y_vals:
+            _y_max = max(_all_y_vals)
+            if invert_distance_axis:
+                ax.set_ylim(_y_max, 0.0)
+            else:
+                ax.set_ylim(0.0, _y_max)
+
+        # ── Z-axis (Γ) ───────────────────────────────────────────────────
+        if zlim is not None:
+            _zlo = zlim[0] if zlim[0] is not None else (min(_all_z_vals) if _all_z_vals else None)
+            _zhi = zlim[1] if zlim[1] is not None else (max(_all_z_vals) if _all_z_vals else None)
+            if _zlo is not None and _zhi is not None:
+                ax.set_zlim(_zlo, _zhi)
+
+        if ztick_spacing is not None:
+            _z_lo2, _z_hi2 = ax.get_zlim()
+            ax.set_zticks(np.arange(
+                np.ceil(_z_lo2 / ztick_spacing) * ztick_spacing,
+                _z_hi2 + ztick_spacing * 0.001,
+                ztick_spacing,
+            ))
+
+        if ytick_spacing is not None:
+            _y_lo2, _y_hi2 = ax.get_ylim()
+            _y_start = min(_y_lo2, _y_hi2)
+            _y_end   = max(_y_lo2, _y_hi2)
+            ax.set_yticks(np.arange(
+                np.ceil(_y_start / ytick_spacing) * ytick_spacing,
+                _y_end + ytick_spacing * 0.001,
+                ytick_spacing,
+            ))
+
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+        ax.set_ylabel(xlabel, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.set_xlabel(salt_axis_label, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=salt_label_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')   # placed via fig.text to avoid 3D clipping
+
+        # ── grid / pane style ─────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)
+
+        fig.patch.set_facecolor('white')
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        fig.text(zlabel_x, 0.5, ylabel,
+                 fontsize=label_fontsize, fontweight=label_fontweight,
+                 va='center', ha='left', rotation=90)
+
+        # ── legend ────────────────────────────────────────────────────────
+        if show_legend:
+            _leg_fs = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            if conc_pair_map is not None:
+                _shades = [plt.get_cmap('Greys')(color_range[0] + (color_range[1] - color_range[0]) * i / max(len(conc_pair_map) - 1, 1))
+                           for i in range(len(conc_pair_map))]
+                _mono = {'family': 'monospace', 'size': _leg_fs}
+                def _strip(s):
+                    return s.replace(' M', '').strip()
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label='Conc. (M)'))
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label=legend_pair_header))
+                for ci2, (la, lb) in enumerate(conc_pair_map):
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_shades[ci2],
+                                      linestyle='-', linewidth=2,
+                                      label=f'{_strip(la)} {_strip(lb)}'))
+                leg = ax.legend(handles=legend_elements,
+                                loc=legend_loc, bbox_to_anchor=legend_bbox,
+                                fontsize=_leg_fs, framealpha=0.0, prop=_mono)
+                for i in range(2):
+                    leg.get_texts()[i].set_fontweight('bold')
+                for txt in leg.get_texts()[2:]:
+                    txt.set_fontweight(legend_fontweight)
+            else:
+                _all_concs = sorted(set(_conc_seen), key=_parse_conc)
+                _shades    = [plt.get_cmap('Greys')(color_range[0] + (color_range[1] - color_range[0]) * i / max(len(_all_concs) - 1, 1))
+                              for i in range(len(_all_concs))]
+                for ci2, lbl in enumerate(_all_concs):
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_shades[ci2],
+                                      linestyle='-', linewidth=2, label=lbl))
+                ax.legend(handles=legend_elements,
+                          loc=legend_loc, bbox_to_anchor=legend_bbox,
+                          fontsize=_leg_fs, framealpha=0.0)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'[compare_screening_functions_3d] Saved: {filename}')
+
+        if not show_figures:
+            plt.close(fig)
+
+        return screening_data, fig
+
+    # ================================================================== #
+    # Multi-salt ion density profile comparison                           #
+    # ================================================================== #
+
+    def compare_edl_density_profiles(
+        self,
+        salt_data=None,
+        # ── pre-computed data (skips re-loading NPZ caches) ───────────────
+        edl_data=None,               # {(salt, conc_label): combined_dict}
+        # ── which salts ───────────────────────────────────────────────────
+        salts=None,
+        salt_order=None,             # explicit panel order
+        salt_titles=None,            # {salt_key: title string}
+        # ── which ions ────────────────────────────────────────────────────
+        ions=None,                   # list of ion names; None = auto
+        ion_colors=None,             # {ion: base_color} — gradient per conc
+        # ── units ─────────────────────────────────────────────────────────
+        y_units='mol/dm3',           # 'mol/dm3', 'ions/A3', 'ions/nm3'
+        # ── concentration colour gradient ─────────────────────────────────
+        color_range=(0.35, 1.0),     # light→dark fraction for conc shading
+        # ── figure layout ─────────────────────────────────────────────────
+        n_cols=4,
+        figsize=None,                # auto if None
+        # ── axis limits ───────────────────────────────────────────────────
+        xlim=None,
+        ylim=None,
+        # ── lines ─────────────────────────────────────────────────────────
+        linewidth=2.0,
+        line_alpha=0.9,
+        line_style='-',
+        ion_line_styles=None,        # {ion: linestyle} or {(salt,ion): linestyle} — per-ion override
+        ion_linewidths=None,         # {ion: linewidth} or {(salt,ion): linewidth} — per-ion width
+        salt_native_cations=None,    # {salt: cation} — non-native cations use non_native_line_style
+        non_native_line_style='--',  # linestyle for foreign cations in a salt panel
+        salt_ion_order=None,         # {salt: [ion, ...]} — draw order back→front per panel
+        # ── Stern-plane markers ───────────────────────────────────────────
+        show_stern_planes=False,
+        stern_linestyle='--',
+        stern_linewidth=0.8,
+        stern_alpha=0.6,
+        # ── axis labels ───────────────────────────────────────────────────
+        xlabel='Distance from surface (Å)',
+        ylabel=None,                 # auto from y_units
+        xlabel_fontsize=None,
+        ylabel_fontsize=None,
+        label_fontsize=12,
+        # ── fonts ─────────────────────────────────────────────────────────
+        tick_fontsize=10,
+        tick_fontweight='normal',
+        # ── title ─────────────────────────────────────────────────────────
+        show_title=True,
+        title_fontsize=12,
+        title_fontweight='bold',
+        # ── legend ────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_fontsize=10,
+        legend_framealpha=0.7,
+        legend_location='upper right',
+        legend_ncol=1,
+        # ── grid ──────────────────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.25,
+        # ── subplot spacing ───────────────────────────────────────────────
+        hspace=0.4,
+        wspace=0.35,
+        # ── save ──────────────────────────────────────────────────────────
+        save_fig=False,
+        filename='edl_density_comparison.png',
+        dpi=300,
+        show_figures=True,
+    ):
+        """Compare ion density profiles (from combine_edl_surfaces) across salts.
+
+        One panel per salt; all concentrations overlaid per ion using a
+        light→dark colour gradient (low→high concentration).  Ion identity
+        is encoded by base colour; concentration level by shade.
+
+        Parameters
+        ----------
+        salt_data : dict, optional
+            ``self.salt_data`` structure.  Required if *edl_data* is None.
+        edl_data : dict, optional
+            Pre-computed ``{(salt, conc_label): combined_dict}`` as returned
+            by a previous call (the second return value, ``edl_data``).
+            Pass to skip reloading all NPZ caches.
+        salts : list, optional
+            Subset of salts.  Default: all keys except ``'No_Salt'``.
+        salt_order : list, optional
+            Explicit panel ordering.
+        salt_titles : dict, optional
+            ``{salt_key: display_title}``; defaults to the salt key.
+        ions : list, optional
+            Which ions to plot.  Default: all ions found in the first
+            ``combined`` dict.
+        ion_colors : dict, optional
+            ``{ion_name: base_color}`` — each ion gets a colour gradient
+            over concentrations.  Unspecified ions fall back to built-in
+            defaults (Na=darkblue, K=purple, Ca=orange, Mg=green, Cl=red).
+        y_units : str
+            ``'mol/dm3'`` (default), ``'ions/A3'``, or ``'ions/nm3'``.
+        color_range : tuple
+            (lo, hi) fractions for the light→dark concentration gradient.
+        n_cols : int
+            Panels per figure row.
+        figsize : tuple, optional
+            Figure size; auto-calculated if None.
+        xlim : tuple, optional
+            (xmin, xmax) in Å for the distance axis.
+        ylim : tuple, optional
+            (ymin, ymax) for the density axis.
+        linewidth : float
+        line_alpha : float
+        line_style : str
+        show_stern_planes : bool
+            Draw IHP/OHP vertical dashed lines from ``combined['stern_layer']``.
+        xlabel, ylabel : str
+            Axis label text.  ylabel defaults to the chosen y_units label.
+        label_fontsize : int
+        tick_fontsize : int
+        show_title : bool
+        title_fontsize : int
+        title_fontweight : str
+        show_legend : bool
+            Legend lists ions (colour) and concentrations (shade).
+        legend_fontsize : int
+        legend_framealpha : float
+        legend_location : str
+        legend_ncol : int
+        show_grid : bool
+        grid_alpha : float
+        hspace, wspace : float
+        save_fig : bool
+        filename : str
+        dpi : int
+        show_figures : bool
+
+        Returns
+        -------
+        edl_data : dict
+            ``{(salt, conc_label): combined_dict}`` — can be passed back as
+            *edl_data* on subsequent calls to avoid reloading.
+        fig : matplotlib Figure
+        """
+        import glob
+        import os
+        import sys
+        import numpy as np
+        import matplotlib.pyplot as plt
+        import matplotlib.lines as mlines
+        import matplotlib.colors as mc
+
+        NA = 6.02214076e23
+
+        # ── lazy-import the analysis class ────────────────────────────────
+        _script_dir = os.path.dirname(os.path.abspath(__file__))
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from ClayOrganicIonWaterAnalysis import ClayOrganicIonWaterAnalysis as _COWA
+
+        # ── unit conversion ───────────────────────────────────────────────
+        _units = y_units.lower().replace(' ', '')
+        if _units in ('mol/dm3', 'moldm3', 'm', 'molar'):
+            conv   = 1e27 / NA
+            _ylabel = r'$c$ (mol dm$^{-3}$)'
+        elif _units in ('ions/nm3', 'ionsnm3', 'nm-3'):
+            conv   = 1e3
+            _ylabel = r'$\rho$ (ions nm$^{-3}$)'
+        else:
+            conv   = 1.0
+            _ylabel = r'$\rho$ (ions Å$^{-3}$)'
+        if ylabel is None:
+            ylabel = _ylabel
+
+        # ── resolve inputs ────────────────────────────────────────────────
+        if salt_data is None:
+            salt_data = self.salt_data
+        if salts is None:
+            salts = [s for s in salt_data.keys() if s != 'No_Salt']
+        if salt_order is not None:
+            _ordered = [s for s in salt_order if s in salts]
+            _ordered += [s for s in salts if s not in _ordered]
+        else:
+            _ordered = list(salts)
+        if salt_titles is None:
+            salt_titles = {s: s for s in _ordered}
+
+        # ── default ion colours ───────────────────────────────────────────
+        _DEFAULT_ION_COLORS = {
+            'Na': 'darkblue',  'NA': 'darkblue',
+            'K':  'purple',    'K' : 'purple',
+            'Ca': 'darkorange','CA': 'darkorange',
+            'Mg': 'green',     'MG': 'green',
+            'Cl': 'red',       'CL': 'red',
+        }
+        if ion_colors is not None:
+            _DEFAULT_ION_COLORS.update(ion_colors)
+
+        # ── colour helpers ────────────────────────────────────────────────
+        def _gradient_from_base(base_color, n):
+            """White → base_color in n steps (light=low conc, dark=high conc)."""
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs  = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        def _parse_conc(label):
+            import re
+            m = re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        # ── helper: load one .npz surface cache ───────────────────────────
+        def _load_npz(fp):
+            cached = np.load(fp, allow_pickle=True)
+            r = {}
+            for k in cached.files:
+                v = cached[k]
+                r[k] = v.item() if v.ndim == 0 else v
+            for k in ('ion_densities', 'stern_layer', 'debye_length',
+                      'adsorption_modes', 'gouy_chapman_comparison', 'metadata'):
+                if k in r and isinstance(r[k], np.ndarray):
+                    r[k] = r[k].item()
+            return r
+
+        # ── load / reuse edl_data ─────────────────────────────────────────
+        if edl_data is None:
+            edl_data = {}
+            for salt in _ordered:
+                salt_entry = salt_data.get(salt)
+                if salt_entry is None:
+                    print(f'[compare_edl_density_profiles] "{salt}" not in salt_data — skipping')
+                    continue
+                conc_entries = salt_entry.get('concentrations', {})
+                for conc_key, v in conc_entries.items():
+                    conc_label = v['label']
+                    folder     = v['folder']
+                    cache_dir  = os.path.join(folder, '.edl_cache')
+                    pattern    = os.path.join(cache_dir, 'edl_analysis_*.npz')
+                    found      = sorted(glob.glob(pattern), key=os.path.getmtime)
+                    if not found:
+                        print(f'[compare_edl_density_profiles] No cache: {cache_dir}')
+                        continue
+                    surf_files = {'top': [], 'bottom': []}
+                    for fp in found:
+                        try:
+                            r    = _load_npz(fp)
+                            side = 'top' if float(r['surface_position']) > 0 else 'bottom'
+                            surf_files[side].append((fp, r))
+                        except Exception as e:
+                            print(f'[compare_edl_density_profiles] Cannot read {fp}: {e}')
+                    if not surf_files['top'] or not surf_files['bottom']:
+                        print(f'[compare_edl_density_profiles] {salt} {conc_label}: '
+                              f'need both surfaces — skipping')
+                        continue
+                    edl_top = surf_files['top'][-1][1]
+                    edl_bot = surf_files['bottom'][-1][1]
+                    _proxy  = _COWA.__new__(_COWA)
+                    try:
+                        combined = _proxy.combine_edl_surfaces(edl_top, edl_bot)
+                        edl_data[(salt, conc_label)] = combined
+                        print(f'[compare_edl_density_profiles] Loaded: {salt} {conc_label}')
+                    except Exception as e:
+                        print(f'[compare_edl_density_profiles] combine failed '
+                              f'for {salt} {conc_label}: {e}')
+
+        if not edl_data:
+            print('[compare_edl_density_profiles] No data — returning.')
+            return edl_data, None
+
+        # ── auto-detect ions from first available entry ───────────────────
+        if ions is None:
+            for _v in edl_data.values():
+                _candidate = list(_v.get('ion_densities', {}).keys())
+                if _candidate:
+                    ions = _candidate
+                    break
+        if ions is None:
+            ions = []
+
+        # ── figure layout ─────────────────────────────────────────────────
+        n_salts  = len(_ordered)
+        n_cols_f = min(n_cols, n_salts)
+        n_rows   = int(np.ceil(n_salts / n_cols_f))
+        if figsize is None:
+            figsize = (5 * n_cols_f, 4 * n_rows)
+
+        _xfs = xlabel_fontsize if xlabel_fontsize is not None else label_fontsize
+        _yfs = ylabel_fontsize if ylabel_fontsize is not None else label_fontsize
+
+        fig, axes = plt.subplots(n_rows, n_cols_f, figsize=figsize, squeeze=False)
+        fig.subplots_adjust(hspace=hspace, wspace=wspace)
+
+        # ── track which concentration labels appear (for legend) ──────────
+        _all_conc_labels = []
+
+        for s_idx, salt in enumerate(_ordered):
+            ax = axes[s_idx // n_cols_f][s_idx % n_cols_f]
+
+            conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+            _sorted_conc = sorted(
+                [v['label'] for v in conc_entries.values()],
+                key=_parse_conc,
+            )
+            n_conc = len(_sorted_conc)
+
+            _ions_plotted  = []   # ions actually drawn in this panel
+            _conc_plotted  = []   # conc labels actually drawn in this panel
+            _panel_ions    = salt_ion_order.get(salt, ions) if salt_ion_order else ions
+
+            for ion in _panel_ions:
+                base_col = _DEFAULT_ION_COLORS.get(ion, 'dimgray')
+                _shades  = _gradient_from_base(base_col, n_conc)
+                _ion_drawn = False
+
+                for ci, conc_label in enumerate(_sorted_conc):
+                    key = (salt, conc_label)
+                    if key not in edl_data:
+                        continue
+                    combined = edl_data[key]
+                    if ion not in combined.get('ion_densities', {}):
+                        continue
+
+                    d   = np.asarray(combined['d_centers'])
+                    rho = np.asarray(combined['ion_densities'][ion]) * conv
+
+                    if xlim is not None:
+                        mask = (d >= xlim[0]) & (d <= xlim[1])
+                        d = d[mask]; rho = rho[mask]
+
+                    _ls = line_style
+                    if ion_line_styles:
+                        _ls = ion_line_styles.get((salt, ion), ion_line_styles.get(ion, _ls))
+                    if _ls == line_style and salt_native_cations:
+                        _native = salt_native_cations.get(salt)
+                        if _native and ion != _native:
+                            _ls = non_native_line_style
+                    _lw = linewidth
+                    if ion_linewidths:
+                        _lw = ion_linewidths.get((salt, ion), ion_linewidths.get(ion, linewidth))
+                    ax.plot(d, rho, color=_shades[ci], linewidth=_lw,
+                            linestyle=_ls, alpha=line_alpha)
+
+                    _ion_drawn = True
+                    if conc_label not in _all_conc_labels:
+                        _all_conc_labels.append(conc_label)
+                    if conc_label not in _conc_plotted:
+                        _conc_plotted.append(conc_label)
+
+                if _ion_drawn and ion not in _ions_plotted:
+                    _ions_plotted.append(ion)
+
+            # ── Stern planes ──────────────────────────────────────────────
+            if show_stern_planes:
+                # Use the last loaded combined for this salt (first conc)
+                for conc_label in _sorted_conc:
+                    key = (salt, conc_label)
+                    if key not in edl_data:
+                        continue
+                    combined = edl_data[key]
+                    sl = combined.get('stern_layer', {}).get('mean', {})
+                    ihp_d = sl.get('ihp_distance')
+                    ohp_d = sl.get('ohp_distance')
+                    if ihp_d is not None:
+                        ax.axvline(ihp_d, color='grey', linestyle=stern_linestyle,
+                                   linewidth=stern_linewidth, alpha=stern_alpha)
+                    if ohp_d is not None:
+                        ax.axvline(ohp_d, color='black', linestyle=stern_linestyle,
+                                   linewidth=stern_linewidth, alpha=stern_alpha)
+                    break   # draw planes from lowest conc only
+
+            ax.set_xlabel(xlabel, fontsize=_xfs)
+            ax.set_ylabel(ylabel, fontsize=_yfs)
+            ax.tick_params(labelsize=tick_fontsize)
+            for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+                lbl.set_fontweight(tick_fontweight)
+
+            if xlim is not None:
+                ax.set_xlim(xlim)
+            if ylim is not None:
+                ax.set_ylim(ylim)
+
+            if show_grid:
+                ax.grid(True, alpha=grid_alpha, linestyle=':', linewidth=0.6)
+
+            if show_title:
+                ax.set_title(salt_titles.get(salt, salt),
+                             fontsize=title_fontsize, fontweight=title_fontweight)
+
+            # ── per-panel legend ──────────────────────────────────────────
+            if show_legend:
+                _leg_handles = []
+                # Only ions that were actually plotted in this panel
+                for ion in _ions_plotted:
+                    base_col  = _DEFAULT_ION_COLORS.get(ion, 'dimgray')
+                    _repr_col = _gradient_from_base(base_col, 4)[-1]
+                    _leg_handles.append(
+                        mlines.Line2D([0], [0], color=_repr_col,
+                                      linewidth=linewidth, linestyle=line_style,
+                                      label=ion))
+                # Concentration shade entries — only concs drawn in this panel
+                _sorted_panel = sorted(_conc_plotted, key=_parse_conc)
+                _g_shades     = plt.get_cmap('Greys')
+                lo, hi = color_range
+                for ci2, cl in enumerate(_sorted_panel):
+                    _g = _g_shades(lo + (hi - lo) * ci2 / max(len(_sorted_panel) - 1, 1))
+                    _leg_handles.append(
+                        mlines.Line2D([0], [0], color=_g,
+                                      linewidth=linewidth, linestyle=line_style,
+                                      label=cl))
+                ax.legend(handles=_leg_handles,
+                          fontsize=legend_fontsize, loc=legend_location,
+                          framealpha=legend_framealpha, ncol=legend_ncol)
+
+        # ── hide unused panels ────────────────────────────────────────────
+        for s_idx in range(n_salts, n_rows * n_cols_f):
+            axes[s_idx // n_cols_f][s_idx % n_cols_f].set_visible(False)
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'[compare_edl_density_profiles] Saved: {filename}')
+
+        if not show_figures:
+            plt.close(fig)
+
+        return edl_data, fig
+
+    # ================================================================== #
+    # 3-D multi-salt ion density profile comparison                       #
+    # ================================================================== #
+
+    def compare_edl_density_profiles_3d(
+        self,
+        salt_data=None,
+        # ── pre-computed data ─────────────────────────────────────────────
+        edl_data=None,               # {(salt, conc_label): combined_dict}
+        # ── which salts / ions ────────────────────────────────────────────
+        salts=None,
+        salt_order=None,             # explicit X ordering
+        ions=None,                   # list of ion names; None = auto
+        ion_colors=None,             # {ion: base_color}
+        # ── units ─────────────────────────────────────────────────────────
+        y_units='mol/dm3',           # 'mol/dm3', 'ions/A3', 'ions/nm3'
+        # ── 3D layout ─────────────────────────────────────────────────────
+        elevation=20,
+        azimuth=225,
+        figsize=(12, 7),
+        salt_x_spacing=5.0,          # spacing between salt groups on X
+        ion_x_spread=1.5,            # total X spread of ions within each salt
+        conc_x_spread=0.0,           # additional X spread of concs within each ion
+        box_aspect=None,             # (x,y,z) e.g. (2,1,1)
+        # ── axis limits ───────────────────────────────────────────────────
+        xlim=None,                   # (d_min, d_max) in Å for Y axis
+        zlim=None,                   # (zmin, zmax) for density axis
+        ztick_spacing=None,
+        invert_distance_axis=True,   # True: d=0 at back
+        ytick_spacing=None,
+        # ── colour gradient ───────────────────────────────────────────────
+        color_range=(0.35, 1.0),     # light→dark = low→high concentration
+        # ── lines ─────────────────────────────────────────────────────────
+        linewidth=2.5,
+        line_alpha=0.9,
+        line_style='-',
+        ion_line_styles=None,        # {ion: linestyle} or {(salt,ion): linestyle} — per-ion override
+        ion_linewidths=None,         # {ion: linewidth} or {(salt,ion): linewidth} — per-ion width
+        salt_native_cations=None,    # {salt: cation} — non-native cations use non_native_line_style
+        non_native_line_style='--',  # linestyle for foreign cations in a salt panel
+        salt_ion_order=None,         # {salt: [ion, ...]} — draw order back→front per panel
+        # ── fill under curve ─────────────────────────────────────────────
+        fill_under_curve=False,
+        fill_alpha=0.10,
+        # ── reference planes ─────────────────────────────────────────────
+        show_zero_plane=True,
+        zero_plane_color='lightgray',
+        zero_plane_alpha=0.18,
+        # ── surface planes ────────────────────────────────────────────────
+        show_clay_planes=True,
+        show_si_plane=True,
+        show_mgo_plane=False,
+        mgo_plane_d=2.6,
+        si_plane_color='gray',
+        mgo_plane_color='darkgray',
+        clay_plane_alpha=0.12,
+        # ── axis labels ───────────────────────────────────────────────────
+        xlabel='d (Å)',
+        ylabel=None,                 # Z-axis; auto from y_units
+        salt_axis_label='',
+        xlabel_pad=12,
+        zlabel_x=0.03,
+        salt_label_pad=12,
+        # ── fonts ─────────────────────────────────────────────────────────
+        label_fontsize=14,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        tick_fontweight='normal',
+        # ── legend ────────────────────────────────────────────────────────
+        show_legend=True,
+        legend_loc='upper right',
+        legend_bbox=(0.95, 0.65),
+        legend_fontsize=None,
+        legend_fontweight='normal',
+        legend_ncol=1,               # columns in legend (2 = ions | concs side-by-side)
+        show_cations_legend=True,    # False = omit ion colour entries, show concentrations only
+        conc_pair_map=None,          # [(lbl_a, lbl_b), ...] for paired legend
+        legend_pair_header='M²⁺  M⁺',
+        # ── grid / panes ──────────────────────────────────────────────────
+        show_grid=True,
+        grid_alpha=0.18,
+        # ── save ──────────────────────────────────────────────────────────
+        save_fig=False,
+        filename='edl_density_3d.png',
+        dpi=300,
+        show_figures=True,
+    ):
+        """3-D ion density profile comparison: X = salt, Y = distance, Z = density.
+
+        One group of lines per salt on the X axis.  Within each group, ions are
+        spread by *ion_x_spread* and concentrations by *conc_x_spread*.
+        Ion identity is encoded by base colour; concentration level by shade
+        (light → dark = low → high).
+
+        Parameters
+        ----------
+        salt_data : dict, optional
+            ``self.salt_data``.  Required if *edl_data* is None.
+        edl_data : dict, optional
+            ``{(salt, conc_label): combined_dict}`` — return value of a
+            previous :meth:`compare_edl_density_profiles` call.  Pass to
+            skip re-loading all NPZ caches.
+        salts : list, optional
+            Subset of salts.  Default: all except ``'No_Salt'``.
+        salt_order : list, optional
+            Explicit X ordering, e.g. ``['CaCl2', 'MgCl2', 'NaCl', 'KCl']``.
+        ions : list, optional
+            Which ions to plot.  None = auto-detect from first combined dict.
+        ion_colors : dict, optional
+            ``{ion_name: base_color}``.  Defaults: Na=darkblue, K=purple,
+            Mg=green, Ca=darkorange, Cl=red.
+        y_units : str
+            ``'mol/dm3'``, ``'ions/A3'``, or ``'ions/nm3'``.
+        salt_x_spacing : float
+            Distance between salt group centres on X.
+        ion_x_spread : float
+            Total X width used to spread ions within each salt group.
+        conc_x_spread : float
+            Additional X spread applied to concentrations within each ion.
+        invert_distance_axis : bool
+            If True, d=0 at the back (matches 3D PMF convention).
+        xlim : tuple, optional
+            ``(d_min, d_max)`` Å — distance range on Y axis.
+        zlim : tuple, optional
+            ``(zmin, zmax)`` — density axis limits.
+        fill_under_curve : bool
+            Draw a semi-transparent ribbon from Z=0 down to each curve.
+        show_zero_plane : bool
+            Horizontal plane at Z=0.
+        show_clay_planes : bool
+            Vertical planes marking the surface / boundary position(s).
+        conc_pair_map : list of (str, str), optional
+            Paired legend entries ``[(lbl_a, lbl_b), ...]``.
+        show_figures : bool
+            If False, return the figure without displaying it.
+
+        Returns
+        -------
+        edl_data : dict
+        fig : matplotlib Figure
+        """
+        import glob
+        import os
+        import sys
+        import re as _re
+        import numpy as np
+        import matplotlib.pyplot as plt
+        import matplotlib.lines as mlines
+        import matplotlib.colors as mc
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        NA = 6.02214076e23
+
+        # ── lazy-import analysis class ────────────────────────────────────
+        _script_dir = os.path.dirname(os.path.abspath(__file__))
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from ClayOrganicIonWaterAnalysis import ClayOrganicIonWaterAnalysis as _COWA
+
+        # ── unit conversion ───────────────────────────────────────────────
+        _units = y_units.lower().replace(' ', '')
+        if _units in ('mol/dm3', 'moldm3', 'm', 'molar'):
+            conv    = 1e27 / NA
+            _ylabel = r'$c$ (mol dm$^{-3}$)'
+        elif _units in ('ions/nm3', 'ionsnm3', 'nm-3'):
+            conv    = 1e3
+            _ylabel = r'$\rho$ (ions nm$^{-3}$)'
+        else:
+            conv    = 1.0
+            _ylabel = r'$\rho$ (ions Å$^{-3}$)'
+        if ylabel is None:
+            ylabel = _ylabel
+
+        # ── resolve inputs ────────────────────────────────────────────────
+        if salt_data is None:
+            salt_data = self.salt_data
+        if salts is None:
+            salts = [s for s in salt_data.keys() if s != 'No_Salt']
+        if salt_order is not None:
+            _ordered = [s for s in salt_order if s in salts]
+            _ordered += [s for s in salts if s not in _ordered]
+        else:
+            _ordered = list(salts)
+
+        # ── default ion colours ───────────────────────────────────────────
+        _DEFAULT_ION_COLORS = {
+            'Na': 'darkblue',  'NA': 'darkblue',
+            'K':  'purple',
+            'Ca': 'darkorange','CA': 'darkorange',
+            'Mg': 'green',     'MG': 'green',
+            'Cl': 'red',       'CL': 'red',
+        }
+        if ion_colors is not None:
+            _DEFAULT_ION_COLORS.update(ion_colors)
+
+        # ── helper: load one .npz surface cache ───────────────────────────
+        def _load_npz(fp):
+            cached = np.load(fp, allow_pickle=True)
+            r = {}
+            for k in cached.files:
+                v = cached[k]
+                r[k] = v.item() if v.ndim == 0 else v
+            for k in ('ion_densities', 'stern_layer', 'debye_length',
+                      'adsorption_modes', 'gouy_chapman_comparison', 'metadata'):
+                if k in r and isinstance(r[k], np.ndarray):
+                    r[k] = r[k].item()
+            return r
+
+        # ── load / reuse edl_data ─────────────────────────────────────────
+        if edl_data is None:
+            edl_data = {}
+            for salt in _ordered:
+                salt_entry = salt_data.get(salt)
+                if salt_entry is None:
+                    print(f'[compare_edl_density_profiles_3d] "{salt}" not in salt_data — skipping')
+                    continue
+                for conc_key, v in salt_entry.get('concentrations', {}).items():
+                    conc_label = v['label']
+                    folder     = v['folder']
+                    cache_dir  = os.path.join(folder, '.edl_cache')
+                    pattern    = os.path.join(cache_dir, 'edl_analysis_*.npz')
+                    found      = sorted(glob.glob(pattern), key=os.path.getmtime)
+                    if not found:
+                        print(f'[compare_edl_density_profiles_3d] No cache: {cache_dir}')
+                        continue
+                    surf_files = {'top': [], 'bottom': []}
+                    for fp in found:
+                        try:
+                            r    = _load_npz(fp)
+                            side = 'top' if float(r['surface_position']) > 0 else 'bottom'
+                            surf_files[side].append((fp, r))
+                        except Exception as e:
+                            print(f'[compare_edl_density_profiles_3d] Cannot read {fp}: {e}')
+                    if not surf_files['top'] or not surf_files['bottom']:
+                        print(f'[compare_edl_density_profiles_3d] {salt} {conc_label}: '
+                              f'need both surfaces — skipping')
+                        continue
+                    _proxy = _COWA.__new__(_COWA)
+                    try:
+                        combined = _proxy.combine_edl_surfaces(
+                            surf_files['top'][-1][1], surf_files['bottom'][-1][1])
+                        edl_data[(salt, conc_label)] = combined
+                        print(f'[compare_edl_density_profiles_3d] Loaded: {salt} {conc_label}')
+                    except Exception as e:
+                        print(f'[compare_edl_density_profiles_3d] combine failed '
+                              f'for {salt} {conc_label}: {e}')
+
+        if not edl_data:
+            print('[compare_edl_density_profiles_3d] No data — returning.')
+            return edl_data, None
+
+        # ── auto-detect ions ──────────────────────────────────────────────
+        if ions is None:
+            for _v in edl_data.values():
+                _candidate = list(_v.get('ion_densities', {}).keys())
+                if _candidate:
+                    ions = _candidate
+                    break
+        if ions is None:
+            ions = []
+
+        # ── colour helpers ────────────────────────────────────────────────
+        def _parse_conc(label):
+            m = _re.search(r'([\d.]+)', label)
+            return float(m.group(1)) if m else 0.0
+
+        def _gradient_from_base(base_color, n):
+            rgba  = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            lo, hi = color_range
+            fracs  = np.linspace(lo, hi, max(n, 1))
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+
+        # ── figure ────────────────────────────────────────────────────────
+        fig = plt.figure(figsize=figsize, facecolor='white')
+        ax  = fig.add_subplot(111, projection='3d', facecolor='white')
+
+        x_positions = np.arange(len(_ordered)) * salt_x_spacing
+        n_ions      = len(ions)
+        # Offsets for each ion within a salt group
+        if n_ions > 1:
+            _ion_offsets = np.linspace(-ion_x_spread / 2.0,
+                                        ion_x_spread / 2.0, n_ions)
+        else:
+            _ion_offsets = np.array([0.0])
+
+        _all_y_vals = []
+        _all_z_vals = []
+        _conc_seen  = []
+        legend_elements = []
+
+        for s_idx, salt in enumerate(_ordered):
+            conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+            _sorted_conc = sorted(
+                [v['label'] for v in conc_entries.values()],
+                key=_parse_conc,
+            )
+            n_conc = len(_sorted_conc)
+            x_pos  = x_positions[s_idx]
+
+            if n_conc > 1 and conc_x_spread > 0:
+                _cx_offsets = np.linspace(-conc_x_spread / 2.0,
+                                           conc_x_spread / 2.0, n_conc)
+            else:
+                _cx_offsets = np.zeros(n_conc)
+
+            _panel_ions = salt_ion_order.get(salt, ions) if salt_ion_order else ions
+
+            for ion in _panel_ions:
+                i_idx    = ions.index(ion)   # keep original offset mapping
+                base_col = _DEFAULT_ION_COLORS.get(ion, 'dimgray')
+                _shades  = _gradient_from_base(base_col, n_conc)
+                ion_x    = x_pos + _ion_offsets[i_idx]
+
+                for ci, conc_label in enumerate(_sorted_conc):
+                    key = (salt, conc_label)
+                    if key not in edl_data:
+                        continue
+                    combined = edl_data[key]
+                    if ion not in combined.get('ion_densities', {}):
+                        continue
+
+                    d   = np.asarray(combined['d_centers'])
+                    rho = np.asarray(combined['ion_densities'][ion]) * conv
+
+                    if xlim is not None:
+                        mask = (d >= xlim[0]) & (d <= xlim[1])
+                        d = d[mask]; rho = rho[mask]
+                    if len(d) == 0:
+                        continue
+
+                    if zlim is not None:
+                        rho = np.clip(rho,
+                                      zlim[0] if zlim[0] is not None else -np.inf,
+                                      zlim[1] if zlim[1] is not None else  np.inf)
+
+                    _all_y_vals.extend(d.tolist())
+                    _all_z_vals.extend(rho.tolist())
+
+                    x_line = np.full_like(d, ion_x + _cx_offsets[ci])
+                    color  = _shades[ci]
+
+                    _ls = line_style
+                    if ion_line_styles:
+                        _ls = ion_line_styles.get((salt, ion), ion_line_styles.get(ion, _ls))
+                    if _ls == line_style and salt_native_cations:
+                        _native = salt_native_cations.get(salt)
+                        if _native and ion != _native:
+                            _ls = non_native_line_style
+                    _lw = linewidth
+                    if ion_linewidths:
+                        _lw = ion_linewidths.get((salt, ion), ion_linewidths.get(ion, linewidth))
+                    ax.plot(x_line, d, rho,
+                            color=color, linestyle=_ls,
+                            linewidth=_lw, alpha=line_alpha)
+
+                    # ── ribbon fill ───────────────────────────────────────
+                    if fill_under_curve and len(d) > 1:
+                        x_surf = np.vstack([x_line, x_line])
+                        y_surf = np.vstack([d, d])
+                        z_surf = np.vstack([np.zeros_like(rho), rho])
+                        ax.plot_surface(x_surf, y_surf, z_surf,
+                                        color=color, alpha=fill_alpha,
+                                        linewidth=0, shade=False)
+
+                    if conc_label not in _conc_seen:
+                        _conc_seen.append(conc_label)
+
+        # ── zero plane at Z = 0 ───────────────────────────────────────────
+        if show_zero_plane and _all_y_vals:
+            _x_lo = -0.5 * salt_x_spacing
+            _x_hi = (len(_ordered) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _y_lo, _y_hi = (xlim[0], xlim[1]) if xlim is not None else (min(_all_y_vals), max(_all_y_vals))
+            xs = np.array([[_x_lo, _x_hi], [_x_lo, _x_hi]])
+            ys = np.array([[_y_lo, _y_lo], [_y_hi, _y_hi]])
+            zs = np.zeros_like(xs)
+            ax.plot_surface(xs, ys, zs,
+                            color=zero_plane_color, alpha=zero_plane_alpha,
+                            linewidth=0, shade=False)
+
+        # ── surface planes ────────────────────────────────────────────────
+        if show_clay_planes and _all_y_vals and _all_z_vals:
+            _cp_x_lo = -0.5 * salt_x_spacing
+            _cp_x_hi = (len(_ordered) - 1) * salt_x_spacing + 0.5 * salt_x_spacing
+            _z_lo_cp = zlim[0] if (zlim is not None and zlim[0] is not None) else min(_all_z_vals)
+            _z_hi_cp = zlim[1] if (zlim is not None and zlim[1] is not None) else max(_all_z_vals)
+
+            def _draw_clay_plane(y_val, color, alpha):
+                xs2 = np.array([[_cp_x_lo, _cp_x_hi], [_cp_x_lo, _cp_x_hi]])
+                ys2 = np.array([[y_val, y_val], [y_val, y_val]])
+                zs2 = np.array([[_z_lo_cp, _z_lo_cp], [_z_hi_cp, _z_hi_cp]])
+                ax.plot_surface(xs2, ys2, zs2, color=color, alpha=alpha,
+                                linewidth=0, shade=False)
+
+            if show_si_plane:
+                _draw_clay_plane(0.0, si_plane_color, clay_plane_alpha)
+            if show_mgo_plane:
+                _draw_clay_plane(mgo_plane_d, mgo_plane_color, clay_plane_alpha)
+
+        # ── X-axis ticks (salt names) ─────────────────────────────────────
+        def _fmt_salt_label(s):
+            return _re.sub(r'(\d+)', r'$_{\1}$', s)
+
+        ax.set_xticks([i * salt_x_spacing for i in range(len(_ordered))])
+        ax.set_xticklabels(
+            [_fmt_salt_label(s) for s in _ordered],
+            fontsize=tick_fontsize, fontweight=tick_fontweight,
+        )
+
+        # ── Y-axis (distance) ─────────────────────────────────────────────
+        if xlim is not None:
+            ax.set_ylim(xlim[1], xlim[0]) if invert_distance_axis else ax.set_ylim(*xlim)
+        elif _all_y_vals:
+            _y_max = max(_all_y_vals)
+            ax.set_ylim(_y_max, 0.0) if invert_distance_axis else ax.set_ylim(0.0, _y_max)
+
+        if ytick_spacing is not None:
+            _y_lo2, _y_hi2 = ax.get_ylim()
+            _y_s, _y_e = min(_y_lo2, _y_hi2), max(_y_lo2, _y_hi2)
+            ax.set_yticks(np.arange(
+                np.ceil(_y_s / ytick_spacing) * ytick_spacing,
+                _y_e + ytick_spacing * 0.001,
+                ytick_spacing,
+            ))
+
+        # ── Z-axis (density) ─────────────────────────────────────────────
+        if zlim is not None:
+            _zlo = zlim[0] if zlim[0] is not None else (min(_all_z_vals) if _all_z_vals else None)
+            _zhi = zlim[1] if zlim[1] is not None else (max(_all_z_vals) if _all_z_vals else None)
+            if _zlo is not None and _zhi is not None:
+                ax.set_zlim(_zlo, _zhi)
+
+        if ztick_spacing is not None:
+            _z_lo2, _z_hi2 = ax.get_zlim()
+            ax.set_zticks(np.arange(
+                np.ceil(_z_lo2 / ztick_spacing) * ztick_spacing,
+                _z_hi2 + ztick_spacing * 0.001,
+                ztick_spacing,
+            ))
+
+        ax.tick_params(axis='both', labelsize=tick_fontsize)
+        ax.set_ylabel(xlabel, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=xlabel_pad)
+        ax.set_xlabel(salt_axis_label, fontsize=label_fontsize,
+                      fontweight=label_fontweight, labelpad=salt_label_pad)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel('')  # placed via fig.text
+
+        # ── grid / pane style ─────────────────────────────────────────────
+        ax.xaxis.pane.fill = False
+        ax.yaxis.pane.fill = False
+        ax.zaxis.pane.fill = False
+        if show_grid:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('black')
+                pane.set_alpha(grid_alpha)
+            ax.grid(True, alpha=grid_alpha, linestyle='-', linewidth=0.5)
+        else:
+            for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+                pane.set_edgecolor('none')
+                pane.set_alpha(0)
+            ax.grid(False)
+
+        ax.view_init(elev=elevation, azim=azimuth)
+        if box_aspect is not None:
+            ax.set_box_aspect(box_aspect)
+
+        fig.patch.set_facecolor('white')
+        fig.subplots_adjust(left=0.08, right=0.92, bottom=0.05, top=0.97)
+        fig.text(zlabel_x, 0.5, ylabel,
+                 fontsize=label_fontsize, fontweight=label_fontweight,
+                 va='center', ha='left', rotation=90)
+
+        # ── legend ────────────────────────────────────────────────────────
+        if show_legend:
+            _leg_fs = legend_fontsize if legend_fontsize is not None else tick_fontsize
+            _mono   = {'family': 'monospace', 'size': _leg_fs}
+
+            def _strip(s):
+                return s.replace(' M', '').strip()
+
+            # ── ion entries (darkest shade, only ions present in data) ────
+            _ions_in_data = [ion for ion in ions
+                             if any(ion in edl_data.get(k, {}).get('ion_densities', {})
+                                    for k in edl_data)]
+            if show_cations_legend:
+                for ion in _ions_in_data:
+                    base_col  = _DEFAULT_ION_COLORS.get(ion, 'dimgray')
+                    _repr_col = _gradient_from_base(base_col, 4)[-1]
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_repr_col,
+                                      linestyle=line_style, linewidth=linewidth,
+                                      label=ion))
+
+            n_ion_entries = len(_ions_in_data) if show_cations_legend else 0
+
+            # ── concentration entries (same style as compare_screening_functions_3d) ──
+            if conc_pair_map is not None:
+                # Filter to only pairs where at least one concentration was plotted
+                def _norm_c(s):
+                    try:
+                        return round(float(s.replace('M', '').replace('m', '').strip()), 4)
+                    except Exception:
+                        return None
+                _seen_floats_edl = {_norm_c(c) for c in _conc_seen}
+                _filtered_pairs = [(la, lb) for la, lb in conc_pair_map
+                                   if _norm_c(la) in _seen_floats_edl and _norm_c(lb) in _seen_floats_edl]
+                if not _filtered_pairs:
+                    _filtered_pairs = list(conc_pair_map)  # fallback: show all
+                _shades = [plt.get_cmap('Greys')(
+                    color_range[0] + (color_range[1] - color_range[0]) * i
+                    / max(len(_filtered_pairs) - 1, 1))
+                    for i in range(len(_filtered_pairs))]
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label='Conc. (M)'))
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label=legend_pair_header))
+                for ci2, (la, lb) in enumerate(_filtered_pairs):
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_shades[ci2],
+                                      linestyle='-', linewidth=2,
+                                      label=f'{_strip(la)} {_strip(lb)}'))
+                leg = ax.legend(handles=legend_elements,
+                                loc=legend_loc, bbox_to_anchor=legend_bbox,
+                                fontsize=_leg_fs, framealpha=0.0, prop=_mono,
+                                ncol=legend_ncol)
+                # Bold the two concentration section headers
+                for i in range(n_ion_entries, n_ion_entries + 2):
+                    leg.get_texts()[i].set_fontweight('bold')
+                for txt in leg.get_texts()[n_ion_entries + 2:]:
+                    txt.set_fontweight(legend_fontweight)
+            else:
+                _all_concs = sorted(set(_conc_seen), key=_parse_conc)
+                _shades    = [plt.get_cmap('Greys')(
+                    color_range[0] + (color_range[1] - color_range[0]) * i
+                    / max(len(_all_concs) - 1, 1))
+                    for i in range(len(_all_concs))]
+                legend_elements.append(
+                    mlines.Line2D([0], [0], color='none', linewidth=0, label='Conc. (M)'))
+                for ci2, lbl in enumerate(_all_concs):
+                    legend_elements.append(
+                        mlines.Line2D([0], [0], color=_shades[ci2],
+                                      linestyle='-', linewidth=2, label=lbl))
+                leg = ax.legend(handles=legend_elements,
+                                loc=legend_loc, bbox_to_anchor=legend_bbox,
+                                fontsize=_leg_fs, framealpha=0.0, prop=_mono,
+                                ncol=legend_ncol)
+                leg.get_texts()[n_ion_entries].set_fontweight('bold')
+
+        if save_fig:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f'[compare_edl_density_profiles_3d] Saved: {filename}')
+
+        if not show_figures:
+            plt.close(fig)
+
+        return edl_data, fig
+
+    # ================================================================== #
+    # PMF height-surface statistics summary                               #
+    # ================================================================== #
+
+    def summarize_pmf_height_statistics(
+        self,
+        height_results,
+        ion_types=None,
+        label=None,
+        per_surface=False,
+        print_table=True,
+        return_df=True,
+        export_csv=False,
+        csv_filename='pmf_height_statistics.csv',
+        export_word_table=False,
+        word_filename='pmf_height_statistics.docx',
+    ):
+        """Summarise min / max / mean / range PMF statistics from one or more
+        height-surface result sets produced by
+        ``ZDirectionalAnalysis.create_pmf_height_surfaces()``.
+
+        Designed for multi-salt / multi-concentration comparison: pass a
+        dict keyed by ``(salt, conc)`` or any string label and get a single
+        tidy table showing how PMF corrugation varies across conditions.
+
+        Parameters
+        ----------
+        height_results : dict
+            Either:
+
+            * A **single** result dict (contains key ``'height_surfaces'``).
+            * A **multi-entry** dict ``{label: result}`` or
+              ``{(salt, conc): result}`` — each key becomes the ``Label``
+              column.  This is the intended use for salt comparisons.
+
+        ion_types : list of str, optional
+            Restrict output to these GROMACS ion names (e.g. ``['NA', 'K']``).
+            Default: all ions present in the data.
+        label : str, optional
+            Label to use when *height_results* is a single result dict.
+            Ignored for multi-entry dicts.
+        per_surface : bool
+            If ``True``, emit one row per (label, ion, z-surface).
+            If ``False`` (default), aggregate across both z-surfaces for each
+            (label, ion) — best for concentration/salt comparison tables.
+        print_table : bool
+            Pretty-print the table to stdout.
+        return_df : bool
+            Return a ``pandas.DataFrame``.
+
+        Returns
+        -------
+        pandas.DataFrame or None
+
+        Examples
+        --------
+        Single run::
+
+            df = sc.summarize_pmf_height_statistics(
+                height_results, label='NaCl 0.11 M')
+
+        Multi-salt comparison::
+
+            all_hr = {
+                'NaCl 0.11 M': hr_nacl_011,
+                'NaCl 0.41 M': hr_nacl_041,
+                'KCl  0.11 M': hr_kcl_011,
+                'MgCl2 0.06 M': hr_mgcl2_006,
+            }
+            df = sc.summarize_pmf_height_statistics(all_hr)
+
+        Per z-surface breakdown::
+
+            df = sc.summarize_pmf_height_statistics(all_hr, per_surface=True)
+        """
+        import pandas as pd
+        import numpy as _np
+
+        # ── GROMACS all-caps → chemical symbol ────────────────────────────
+        _ION_DISPLAY = {
+            'NA': 'Na', 'CL': 'Cl', 'MG': 'Mg', 'CA': 'Ca',
+            'K':  'K',  'ZN': 'Zn', 'FE': 'Fe', 'CU': 'Cu',
+            'LI': 'Li', 'RB': 'Rb', 'CS': 'Cs',
+        }
+        def _fmt_ion(name):
+            return _ION_DISPLAY.get(name.upper(), name)
+
+        # ── normalise to {label: height_results} ─────────────────────────
+        def _is_single(d):
+            return isinstance(d, dict) and 'height_surfaces' in d
+
+        if _is_single(height_results):
+            _lbl = label if label is not None else 'run'
+            entries = {_lbl: height_results}
+        else:
+            entries = {}
+            for k, v in height_results.items():
+                entries[str(k) if isinstance(k, tuple) else k] = v
+
+        rows = []
+
+        for entry_label, hr in entries.items():
+            hs = hr.get('height_surfaces', {})
+            ions = ion_types if ion_types is not None else list(hs.keys())
+
+            for ion in ions:
+                if ion not in hs:
+                    continue
+                ion_data = hs[ion]
+                surfaces = ion_data.get('surfaces', {})
+
+                if per_surface:
+                    for z_val, surf_info in sorted(surfaces.items()):
+                        stats = surf_info.get('pmf_stats', {})
+                        v_min  = float(stats.get('min',  float('nan')))
+                        v_max  = float(stats.get('max',  float('nan')))
+                        v_mean = float(stats.get('mean', float('nan')))
+                        rows.append({
+                            'Label':           entry_label,
+                            'Ion':             _fmt_ion(ion),
+                            'z (Å)':           round(float(z_val), 2),
+                            'Min (kJ/mol)':    round(v_min,  3),
+                            'Max (kJ/mol)':    round(v_max,  3),
+                            'Mean (kJ/mol)':   round(v_mean, 3),
+                            'Range (kJ/mol)':  round(v_max - v_min, 3),
+                        })
+                else:
+                    all_min, all_max, all_mean = [], [], []
+                    for surf_info in surfaces.values():
+                        stats = surf_info.get('pmf_stats', {})
+                        v_min  = stats.get('min',  float('nan'))
+                        v_max  = stats.get('max',  float('nan'))
+                        v_mean = stats.get('mean', float('nan'))
+                        if _np.isfinite(v_min):  all_min.append(v_min)
+                        if _np.isfinite(v_max):  all_max.append(v_max)
+                        if _np.isfinite(v_mean): all_mean.append(v_mean)
+
+                    rows.append({
+                        'Label':           entry_label,
+                        'Ion':             _fmt_ion(ion),
+                        'Min (kJ/mol)':    round(min(all_min),  3) if all_min  else float('nan'),
+                        'Max (kJ/mol)':    round(max(all_max),  3) if all_max  else float('nan'),
+                        'Mean (kJ/mol)':   round(float(_np.mean(all_mean)), 3) if all_mean else float('nan'),
+                        'Range (kJ/mol)':  round(max(all_max) - min(all_min), 3) if (all_min and all_max) else float('nan'),
+                        'N surfaces':      len(surfaces),
+                    })
+
+        if not rows:
+            print('[summarize_pmf_height_statistics] No data found.')
+            return None
+
+        df = pd.DataFrame(rows)
+
+        if print_table:
+            col_order = ['Label', 'Ion']
+            if per_surface:
+                col_order.append('z (Å)')
+            col_order += ['Min (kJ/mol)', 'Max (kJ/mol)', 'Mean (kJ/mol)', 'Range (kJ/mol)']
+            if not per_surface:
+                col_order.append('N surfaces')
+            df_print = df[col_order]
+
+            header = 'PMF Height Surface Statistics'
+            if per_surface:
+                header += '  (per z-surface)'
+            print(f'\n{"="*len(header)}')
+            print(header)
+            print(f'={"="*(len(header)-1)}')
+            try:
+                print(df_print.to_string(index=False))
+            except Exception:
+                print(df_print)
+            print()
+
+        if export_csv:
+            df.to_csv(csv_filename, index=False)
+            print(f'[summarize_pmf_height_statistics] CSV exported to {csv_filename}')
+
+        if export_word_table:
+            try:
+                from docx import Document
+                from docx.shared import Pt, RGBColor
+                from docx.oxml.ns import qn
+                from docx.oxml import OxmlElement
+                from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+                # ── helpers ──────────────────────────────────────────────
+                def _set_cell_text(cell, text, bold=False, font_size=10,
+                                   center=False, bg_color=None):
+                    cell.text = ''
+                    p = cell.paragraphs[0]
+                    if center:
+                        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    run = p.add_run(str(text))
+                    run.bold = bold
+                    run.font.size = Pt(font_size)
+                    if bg_color:
+                        tc = cell._tc
+                        tcPr = tc.get_or_add_tcPr()
+                        shd = OxmlElement('w:shd')
+                        shd.set(qn('w:val'), 'clear')
+                        shd.set(qn('w:color'), 'auto')
+                        shd.set(qn('w:fill'), bg_color)
+                        tcPr.append(shd)
+
+                def _merge_row_cells(row, start, end):
+                    """Merge cells start..end (inclusive) in a table row."""
+                    cells = row.cells
+                    a = cells[start]
+                    for i in range(start + 1, end + 1):
+                        a = a.merge(cells[i])
+                    return a
+
+                def _fmt_val(v):
+                    if isinstance(v, float):
+                        return f'{v:.3f}' if not _np.isnan(v) else '—'
+                    return str(v)
+
+                # ── build the pivoted structure ───────────────────────────
+                # Label column is "(salt, conc)" string — split back out
+                # Expected label format: "('NaCl', '0.11 M')" or "NaCl 0.11 M"
+                import ast, re
+
+                def _parse_label(lbl):
+                    """Return (salt, conc) strings from a label."""
+                    try:
+                        t = ast.literal_eval(lbl)
+                        if isinstance(t, tuple) and len(t) == 2:
+                            return str(t[0]), str(t[1])
+                    except Exception:
+                        pass
+                    # Try splitting on last space before M
+                    m = re.match(r'^(.+?)\s+([\d.]+\s*M)$', lbl)
+                    if m:
+                        return m.group(1).strip(), m.group(2).strip()
+                    return lbl, ''
+
+                df2 = df.copy()
+                df2[['_salt', '_conc']] = [
+                    list(_parse_label(lbl)) for lbl in df2['Label']
+                ]
+
+                salts_order = list(dict.fromkeys(df2['_salt']))
+                stat_cols   = ['Min (kJ/mol)', 'Max (kJ/mol)', 'Mean (kJ/mol)', 'Range (kJ/mol)']
+                stat_labels = ['Min', 'Max', 'Mean', 'Range']
+
+                # per salt: unique ions and concentrations
+                salt_ions  = {s: list(dict.fromkeys(df2[df2['_salt'] == s]['Ion']))
+                              for s in salts_order}
+                salt_concs = {s: list(dict.fromkeys(df2[df2['_salt'] == s]['_conc']))
+                              for s in salts_order}
+
+                # column layout: [Conc. M] [ion1·stat×4] [ion2·stat×4] ...  per salt group
+                # Row 1: salt group headers (merged)
+                # Row 2: Conc. M | ion sub-headers (each ion merged over stat_cols)
+                # Row 3: stat labels per ion
+                # Data rows: one per unique concentration (use max across salts)
+                all_concs = list(dict.fromkeys(
+                    c for s in salts_order for c in salt_concs[s]
+                ))
+
+                # Build column spec: list of (salt, ion, stat_col) + leading "Conc." per salt
+                # Layout: for each salt → [Conc.] + [ion1 × N_stats] + [ion2 × N_stats] + ...
+                n_stats = len(stat_cols)
+
+                # total cols = sum over salts of (1 + n_ions_for_salt * n_stats)
+                col_spec = []  # list of (salt, 'conc'|ion, stat_label|None)
+                for s in salts_order:
+                    col_spec.append((s, 'conc', None))
+                    for ion in salt_ions[s]:
+                        for sc_label, sc_col in zip(stat_labels, stat_cols):
+                            col_spec.append((s, ion, (sc_label, sc_col)))
+
+                n_cols = len(col_spec)
+                n_header_rows = 3
+                n_data_rows   = len(all_concs)
+                n_rows        = n_header_rows + n_data_rows
+
+                doc = Document()
+                # Title paragraph
+                title_para = doc.add_paragraph()
+                title_run  = title_para.add_run(
+                    'Table. PMF height surface statistics (kJ/mol) near the clay surface.')
+                title_run.italic = True
+                title_run.font.size = Pt(10)
+
+                table = doc.add_table(rows=n_rows, cols=n_cols)
+                table.style = 'Table Grid'
+
+                GREY = 'D9D9D9'   # light grey for headers
+
+                # ── Row 0: salt group headers ─────────────────────────────
+                row0 = table.rows[0]
+                ci = 0
+                for s in salts_order:
+                    n_ion_cols = len(salt_ions[s]) * n_stats
+                    span_end   = ci + 1 + n_ion_cols - 1   # +1 for Conc. col
+                    merged = _merge_row_cells(row0, ci, span_end)
+                    _set_cell_text(merged, s, bold=True, font_size=10,
+                                   center=True, bg_color=GREY)
+                    ci = span_end + 1
+
+                # ── Row 1: ion sub-headers (merged over stat cols) + "Conc. M" ──
+                row1 = table.rows[1]
+                ci = 0
+                for s in salts_order:
+                    _set_cell_text(row1.cells[ci], 'Conc. M', bold=True,
+                                   font_size=9, center=True, bg_color=GREY)
+                    ci += 1
+                    for ion in salt_ions[s]:
+                        span_end = ci + n_stats - 1
+                        merged = _merge_row_cells(row1, ci, span_end)
+                        _set_cell_text(merged, ion, bold=True, font_size=9,
+                                       center=True, bg_color=GREY)
+                        ci = span_end + 1
+
+                # ── Row 2: stat labels ────────────────────────────────────
+                row2 = table.rows[2]
+                ci = 0
+                for s in salts_order:
+                    _set_cell_text(row2.cells[ci], '', bold=True,
+                                   font_size=9, center=True, bg_color=GREY)
+                    ci += 1
+                    for _ion in salt_ions[s]:
+                        for sl in stat_labels:
+                            _set_cell_text(row2.cells[ci], sl, bold=True,
+                                           font_size=9, center=True, bg_color=GREY)
+                            ci += 1
+
+                # ── Data rows ─────────────────────────────────────────────
+                for ri, conc in enumerate(all_concs):
+                    row = table.rows[n_header_rows + ri]
+                    ci  = 0
+                    for s in salts_order:
+                        # Conc. cell
+                        _set_cell_text(row.cells[ci], conc, bold=False,
+                                       font_size=10, center=False)
+                        ci += 1
+                        for ion in salt_ions[s]:
+                            # look up the matching row in df2
+                            match = df2[
+                                (df2['_salt'] == s) &
+                                (df2['_conc'] == conc) &
+                                (df2['Ion']   == ion)
+                            ]
+                            for _, sc_col in zip(stat_labels, stat_cols):
+                                if len(match) > 0:
+                                    val = match.iloc[0][sc_col]
+                                else:
+                                    val = float('nan')
+                                _set_cell_text(row.cells[ci], _fmt_val(val),
+                                               font_size=10, center=True)
+                                ci += 1
+
+                doc.save(word_filename)
+                print(f'[summarize_pmf_height_statistics] Word table exported to {word_filename}')
+            except ImportError:
+                print('[summarize_pmf_height_statistics] python-docx not installed. '
+                      'Run: pip install python-docx')
+
+        return df if return_df else None
+
+    def _export_edl_tables_to_word_proper(self, edl_table, word_filename, surfaces):
+        """Export the 3 EDL HTML tables to Word format, replicating exact structure.
+
+        Converts the same HTML tables displayed in notebook to Word tables:
+        - Table 1: Debye screening length and Stern layer
+        - Table 2: Ion peak positions and concentrations
+        - Table 3: Ion adsorption mode classification
+        """
+        try:
+            from docx import Document
+            from docx.shared import Pt, RGBColor
+            from docx.oxml.ns import qn
+            from docx.oxml import OxmlElement
+            from docx.enum.text import WD_ALIGN_PARAGRAPH
+            import pandas as pd
+            import numpy as np
+
+            doc = Document()
+
+            # ── Setup ──────────────────────────────────────────────────────
+            _t = edl_table.copy() if edl_table is not None else pd.DataFrame()
+
+            _cations = [ion for ion in ['Na', 'K', 'Ca', 'Mg']
+                       if f'pct_inner_{ion}' in _t.columns or f'peak_z_dist_{ion}_A' in _t.columns]
+            _all_ions = _cations + [ion for ion in ['Cl'] if f'pct_inner_{ion}' in _t.columns]
+
+            _salt_bg = {'NaCl': 'E3F2FD', 'KCl': 'E8F5E9', 'MgCl2': 'FFF3E0', 'CaCl2': 'F3E5F5'}
+            _salts = list(dict.fromkeys(_t['salt']))
+
+            def _fmt(val, fmt='.2f'):
+                try:
+                    v = float(val)
+                    return '—' if np.isnan(v) else format(v, fmt)
+                except:
+                    return '—'
+
+            def _set_cell(cell, text, bold=False, bg=None, size=9, center=True):
+                cell.text = ''
+                p = cell.paragraphs[0]
+                if center: p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                r = p.add_run(str(text))
+                r.bold = bold
+                r.font.size = Pt(size)
+                if bg:
+                    shd = OxmlElement('w:shd')
+                    shd.set(qn('w:fill'), bg)
+                    cell._tc.get_or_add_tcPr().append(shd)
+
+            # Sort data like HTML version does
+            _t['_cn'] = _t['concentration_label'].apply(lambda x: float(str(x).split()[0]) if str(x).split() else 0)
+            _t['_sr'] = _t['salt'].map({s: i for i, s in enumerate(_salts)}).fillna(99)
+            _t = _t.sort_values(['_cn', '_sr']).reset_index(drop=True)
+
+            _concs = []
+            _seen = set()
+            for c in _t['concentration_label']:
+                if c not in _seen:
+                    _concs.append(c)
+                    _seen.add(c)
+
+            # ─ TABLE 1 ─────────────────────────────────────────────────────
+            title1 = doc.add_paragraph('Table 1. Debye screening length and Stern layer (σclay = −0.334 e/uc, −0.114 C m⁻²)')
+            title1.runs[0].bold = True
+            title1.runs[0].font.size = Pt(11)
+
+            cols_t1 = ['Concentration (M)', 'Salt', 'I (M)', 'λ_D (Å)', 'IHP (Å)', 'OHP (Å)', 'Stern (Å)', 'Dominant cation']
+            n_cols_t1 = len(cols_t1)
+            rows_t1 = []
+
+            for conc in _concs:
+                grp = _t[_t['concentration_label'] == conc]
+                for i, (_, row) in enumerate(grp.iterrows()):
+                    rows_t1.append((i, len(grp), conc, row))
+
+            table1 = doc.add_table(rows=1 + len(rows_t1), cols=n_cols_t1)
+            table1.style = 'Light Grid Accent 1'
+
+            # Header
+            for j, col in enumerate(cols_t1):
+                _set_cell(table1.rows[0].cells[j], col, bold=True, bg='2E4057', center=True)
+                table1.rows[0].cells[j].paragraphs[0].runs[0].font.color.rgb = RGBColor(255, 255, 255)
+
+            # Data rows with rowspan for concentration
+            for row_idx, (pos, grp_len, conc, row) in enumerate(rows_t1):
+                tr = table1.rows[1 + row_idx]
+
+                # Concentration cell (rowspan simulation - only show in first row)
+                if pos == 0:
+                    _set_cell(tr.cells[0], conc, bold=True, bg='F0F0F0')
+                else:
+                    tr.cells[0].text = ''
+
+                salt = row.get('salt', '')
+                _set_cell(tr.cells[1], salt, bg=_salt_bg.get(salt, 'FFFFFF'))
+                _set_cell(tr.cells[2], _fmt(row.get('ionic_strength_M'), '.3f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                _set_cell(tr.cells[3], _fmt(row.get('lambda_D_theory'), '.2f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                _set_cell(tr.cells[4], _fmt(row.get('ihp_dist_from_surface_A'), '.2f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                _set_cell(tr.cells[5], _fmt(row.get('ohp_dist_from_surface_A'), '.2f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                _set_cell(tr.cells[6], _fmt(row.get('stern_thickness_A'), '.2f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                _set_cell(tr.cells[7], row.get('dominant_cation') or '—', bg=_salt_bg.get(salt, 'FFFFFF'))
+
+            doc.add_paragraph()
+
+            # ─ TABLE 2 ─────────────────────────────────────────────────────
+            title2 = doc.add_paragraph('Table 2. Ion peak positions and concentrations')
+            title2.runs[0].bold = True
+            title2.runs[0].font.size = Pt(11)
+
+            cols_t2 = ['Concentration (M)', 'Salt']
+            for ion in _all_ions:
+                cols_t2 += [f'{ion} z_peak (Å)', f'{ion} c_peak (M)']
+            for ion in _all_ions:
+                cols_t2.append(f'{ion} c_bulk (M)')
+
+            n_cols_t2 = len(cols_t2)
+
+            table2 = doc.add_table(rows=1 + len(rows_t1), cols=n_cols_t2)
+            table2.style = 'Light Grid Accent 1'
+
+            # Header
+            for j, col in enumerate(cols_t2):
+                _set_cell(table2.rows[0].cells[j], col, bold=True, bg='2E4057', size=8, center=True)
+                table2.rows[0].cells[j].paragraphs[0].runs[0].font.color.rgb = RGBColor(255, 255, 255)
+
+            # Data rows
+            for row_idx, (pos, grp_len, conc, row) in enumerate(rows_t1):
+                tr = table2.rows[1 + row_idx]
+
+                if pos == 0:
+                    _set_cell(tr.cells[0], conc, bold=True, bg='F0F0F0')
+                else:
+                    tr.cells[0].text = ''
+
+                salt = row.get('salt', '')
+                _set_cell(tr.cells[1], salt, bg=_salt_bg.get(salt, 'FFFFFF'))
+
+                col_idx = 2
+                for ion in _all_ions:
+                    _set_cell(tr.cells[col_idx], _fmt(row.get(f'peak_z_dist_{ion}_A'), '.2f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+                    _set_cell(tr.cells[col_idx], _fmt(row.get(f'peak_conc_{ion}_M'), '.3f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+
+                for ion in _all_ions:
+                    _set_cell(tr.cells[col_idx], _fmt(row.get(f'bulk_conc_{ion}_M'), '.3f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+
+            doc.add_paragraph()
+
+            # ─ TABLE 3 ─────────────────────────────────────────────────────
+            title3 = doc.add_paragraph('Table 3. Ion adsorption mode classification')
+            title3.runs[0].bold = True
+            title3.runs[0].font.size = Pt(11)
+
+            cols_t3 = ['Concentration (M)', 'Salt']
+            for ion in _all_ions:
+                cols_t3 += [f'{ion} IS (%)', f'{ion} OS (%)', f'{ion} Diffuse (%)', f'{ion} Mode']
+
+            n_cols_t3 = len(cols_t3)
+
+            table3 = doc.add_table(rows=1 + len(rows_t1), cols=n_cols_t3)
+            table3.style = 'Light Grid Accent 1'
+
+            # Header
+            for j, col in enumerate(cols_t3):
+                _set_cell(table3.rows[0].cells[j], col, bold=True, bg='2E4057', size=8, center=True)
+                table3.rows[0].cells[j].paragraphs[0].runs[0].font.color.rgb = RGBColor(255, 255, 255)
+
+            # Data rows
+            for row_idx, (pos, grp_len, conc, row) in enumerate(rows_t1):
+                tr = table3.rows[1 + row_idx]
+
+                if pos == 0:
+                    _set_cell(tr.cells[0], conc, bold=True, bg='F0F0F0')
+                else:
+                    tr.cells[0].text = ''
+
+                salt = row.get('salt', '')
+                _set_cell(tr.cells[1], salt, bg=_salt_bg.get(salt, 'FFFFFF'))
+
+                col_idx = 2
+                for ion in _all_ions:
+                    _set_cell(tr.cells[col_idx], _fmt(row.get(f'pct_inner_{ion}'), '.1f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+                    _set_cell(tr.cells[col_idx], _fmt(row.get(f'pct_outer_{ion}'), '.1f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+                    _set_cell(tr.cells[col_idx], _fmt(row.get(f'pct_diffuse_{ion}'), '.1f'), bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+                    _set_cell(tr.cells[col_idx], row.get(f'dominant_mode_{ion}') or '—', bg=_salt_bg.get(salt, 'FFFFFF'))
+                    col_idx += 1
+
+            doc.save(word_filename)
+            print(f'[compare_edl_salts] Word tables exported to {word_filename}')
+
+        except ImportError as ie:
+            print(f'[compare_edl_salts] python-docx not installed. Run: pip install python-docx\n{ie}')
+        except Exception as e:
+            import traceback
+            print(f'[compare_edl_salts] Error exporting Word tables:')
+            traceback.print_exc()
+            print(f'Error: {e}')
+
+    def compare_edl_salts(
+        self,
+        salt_data=None,
+        # ── which salts/surfaces to process ───────────────────────────────
+        salts=None,
+        surfaces=['top', 'bottom'],
+        salt_titles=None,
+        salt_cmaps=None,
+        color_range=(0.35, 1.0),
+        # ── which figures to produce ──────────────────────────────────────
+        plot_debye=False,
+        plot_stern=False,
+        plot_adsorption=False,
+        # ── figure sizes ──────────────────────────────────────────────────
+        figsize_debye=(16, 6),
+        figsize_stern=(16, 6),
+        figsize_adsorption=(16, 6),
+        # ── line / marker style ───────────────────────────────────────────
+        linewidth=1.8,
+        capsize=4,
+        errorbar_lw=1.2,
+        marker='o',
+        markersize=5,
+        # ── fonts ────────────────────────────────────────────────────────
+        label_fontsize=11,
+        tick_fontsize=9,
+        title_fontsize=12,
+        title_fontweight='bold',
+        # ── decorations ──────────────────────────────────────────────────
+        show_title=True,
+        show_legend=True,
+        legend_fontsize=9,
+        legend_framealpha=0.85,
+        legend_location='best',
+        show_grid=True,
+        grid_alpha=0.25,
+        show_hline=False,
+        # ── axis labels ──────────────────────────────────────────────────
+        ylabel_debye='Debye length λ_D  (Å)',
+        ylabel_stern='Stern thickness  (Å)',
+        ylabel_adsorption='Adsorption %  (%)',
+        xlabel_conc='Concentration  (M)',
+        # ── save ─────────────────────────────────────────────────────────
+        save_figs=False,
+        output_dir=None,
+        filename_debye='edl_debye.png',
+        filename_stern='edl_stern.png',
+        filename_adsorption='edl_adsorption.png',
+        dpi=300,
+        export_csv=False,
+        csv_filename='edl_comparison.csv',
+        export_word_table=False,
+        word_filename='edl_comparison_tables.docx',
+        # ── Na counter-ion displacement figure ───────────────────────────
+        plot_na_displacement=False,
+        figsize_displacement=(16, 8),
+        filename_displacement='edl_na_displacement.png',
+        # ── display control ──────────────────────────────────────────────
+        show_figures=True,
+    ):
+        """Compare EDL (electrical double layer) properties across salt types and concentrations.
+
+        Loads EDL analysis results from ``.edl_cache/edl_analysis_*.npz`` files
+        stored in each simulation folder.  Designed for single-simulation setups
+        (no replicates): one folder per (salt, concentration) as defined in the
+        ``salt_data`` dictionary.
+
+        Surface assignment is automatic: cache files with ``surface_position > 0``
+        are labelled *top*, those with ``surface_position <= 0`` are labelled
+        *bottom*.  The most recently modified cache file is used when multiple
+        files share the same surface assignment in one folder.
+
+        Parameters
+        ----------
+        salt_data : dict, optional
+            Same structure as ``self.salt_data``::
+
+                {
+                    'NaCl': {
+                        'concentrations': {
+                            '0.11M': {'folder': '/path/to/NVT', 'label': '0.11 M'},
+                            ...
+                        }
+                    },
+                    ...
+                }
+
+            If *None*, ``self.salt_data`` is used.
+        salts : list, optional
+            Subset of salt keys to process. Default: all keys in *salt_data*
+            except ``'No_Salt'``.
+        surfaces : list or str, optional
+            Either ``['top', 'bottom']`` (or a subset) for separate surface analysis,
+            or the string ``'Single'`` to combine top and bottom surfaces into one
+            aggregated surface (averaging IHP/OHP, pooling adsorption counts, etc).
+            Default: ``['top', 'bottom']``.
+        salt_titles : dict, optional
+            Custom panel title per salt.
+        salt_cmaps : dict, optional
+            Matplotlib colormap name per salt.
+        export_csv : bool, optional
+            If ``True``, export the EDL table to CSV. Default: ``False``.
+        csv_filename : str, optional
+            Output CSV filename. Default: ``'edl_comparison.csv'``.
+        export_word_table : bool, optional
+            If ``True``, export 3 formatted tables to a Word document:
+            Table 1 (EDL parameters), Table 2 (adsorption modes),
+            Table 3 (ion density peaks). Default: ``False``.
+        word_filename : str, optional
+            Output Word filename. Default: ``'edl_comparison_tables.docx'``.
+
+        Returns
+        -------
+        edl_data : dict
+            Keyed by ``(salt, conc_label, surface)``. Each value is a dict with
+            ``lambda_D_theory``, ``lambda_D_fitted``, ``stern_thickness``,
+            ``sigma_surface``, ``ihp_position``, ``surface_position``,
+            ``n_cache_files``, and per-ion adsorption mode percentages
+            ``pct_inner_{ion}``, ``pct_outer_{ion}``, ``pct_diffuse_{ion}``.
+        edl_table : pd.DataFrame
+        fig_debye : Figure or None
+        fig_stern : Figure or None
+        fig_adsorption : Figure or None
+        """
+        import glob
+        import os
+
+        # ── resolve salt_data ─────────────────────────────────────────────
+        if salt_data is None:
+            salt_data = self.salt_data
+
+        if salts is None:
+            salts = [s for s in salt_data.keys() if s != 'No_Salt']
+
+        # Normalize surfaces: can be list ['top', 'bottom'] or string 'Single'
+        combine_surfaces = False
+        if isinstance(surfaces, str) and surfaces.lower() == 'single':
+            combine_surfaces = True
+            surfaces_to_load = ['top', 'bottom']
+        else:
+            surfaces_to_load = surfaces if isinstance(surfaces, list) else [surfaces]
+
+        _default_cmaps = {
+            'NaCl':  'Blues',
+            'KCl':   'Greens',
+            'MgCl2': 'Reds',
+            'CaCl2': 'Purples',
+        }
+        if salt_titles is None:
+            salt_titles = {s: s for s in salts}
+        if salt_cmaps is None:
+            salt_cmaps = {s: _default_cmaps.get(s, 'Oranges') for s in salts}
+
+        # ── helper: load one .npz cache file safely ───────────────────────
+        _UC_AREA = 46.72          # Å² per MMT unit cell (a=5.18 Å, b=9.02 Å)
+        _N_A     = 6.02214076e23  # Avogadro
+
+        def _load_cache(fp):
+            cached = np.load(fp, allow_pickle=True)
+            keys = list(cached.files)
+            r = {
+                'surface_position':       float(cached['surface_position']),
+                'surface_charge_density': float(cached['surface_charge_density']),
+            }
+            if 'surface_position_std' in keys:
+                r['surface_position_std'] = float(cached['surface_position_std'])
+            if 'stern_layer' in keys:
+                r['stern_layer']      = cached['stern_layer'].item()
+            if 'debye_length' in keys:
+                r['debye_length']     = cached['debye_length'].item()
+            if 'adsorption_modes' in keys:
+                r['adsorption_modes'] = cached['adsorption_modes'].item()
+            if 'ion_densities' in keys:
+                try:
+                    r['ion_densities'] = cached['ion_densities'].item()
+                except Exception:
+                    pass
+            if 'z_centers' in keys:
+                r['z_centers'] = np.array(cached['z_centers'])
+            if 'metadata' in keys:
+                try:
+                    r['metadata'] = cached['metadata'].item()
+                except Exception:
+                    pass
+            return r
+
+        # ── collect EDL data ──────────────────────────────────────────────
+        edl_data = {}
+        edl_rows = []
+
+        for salt in salts:
+            salt_entry = salt_data.get(salt)
+            if salt_entry is None:
+                print(f'[compare_edl_salts] Salt "{salt}" not found in salt_data — skipping')
+                continue
+
+            conc_entries = salt_entry.get('concentrations', {})
+            # preserve insertion order for plotting
+            conc_order = [(ck, v['label'], v['folder'])
+                          for ck, v in conc_entries.items()]
+
+            for conc_key, conc_label, folder in conc_order:
+                cache_dir = os.path.join(folder, '.edl_cache')
+                pattern   = os.path.join(cache_dir, 'edl_analysis_*.npz')
+                found     = sorted(glob.glob(pattern))
+
+                if not found:
+                    print(f'[compare_edl_salts] No cache for {salt} {conc_label}: {cache_dir}')
+                    continue
+
+                # Sort by modification time (newest last)
+                found.sort(key=os.path.getmtime)
+
+                # Partition cache files by surface (positive z = top, <=0 = bottom)
+                surface_files = {'top': [], 'bottom': []}
+                for fp in found:
+                    try:
+                        r = _load_cache(fp)
+                        side = 'top' if r['surface_position'] > 0 else 'bottom'
+                        surface_files[side].append((fp, r))
+                    except Exception as exc:
+                        print(f'[compare_edl_salts] Cannot read {fp}: {exc}')
+
+                for surface in surfaces_to_load:
+                    candidates = surface_files.get(surface, [])
+                    if not candidates:
+                        print(f'[compare_edl_salts] No {surface} cache for {salt} {conc_label}')
+                        continue
+
+                    # Use the most recently modified cache file for this surface
+                    fp, r = candidates[-1]
+
+                    # Extract scalar metrics
+                    lam_th           = np.nan
+                    lam_fit          = np.nan
+                    stern            = np.nan
+                    ihp              = np.nan
+                    ohp              = np.nan
+                    ionic_strength_M = np.nan
+                    dominant_cation  = None
+                    if 'debye_length' in r:
+                        dl      = r['debye_length']
+                        lam_th  = dl.get('lambda_D_theoretical', np.nan)
+                        lam_fit = dl.get('lambda_D_fitted',       np.nan)
+                        if lam_th  is None: lam_th  = np.nan
+                        if lam_fit is None: lam_fit = np.nan
+                        _im = dl.get('ionic_strength_M', np.nan)
+                        if _im is not None: ionic_strength_M = float(_im)
+                    if 'stern_layer' in r:
+                        sl    = r['stern_layer']
+                        stern = sl.get('stern_thickness', np.nan)
+                        ihp   = sl.get('ihp_position',   np.nan)
+                        ohp   = sl.get('ohp_position',   np.nan)
+                        dominant_cation = sl.get('dominant_cation', None)
+
+                    # Physical distances from surface for IHP/OHP
+                    surf_z   = float(r['surface_position'])
+                    def _safe_dist(val):
+                        if val is None: return np.nan
+                        try:
+                            v = float(val)
+                            return np.nan if np.isnan(v) else abs(v - surf_z)
+                        except (TypeError, ValueError):
+                            return np.nan
+                    ihp_dist = _safe_dist(ihp)
+                    ohp_dist = _safe_dist(ohp)
+
+                    # σ in e per unit cell (magnitude)
+                    sigma_e_per_A2 = float(r['surface_charge_density'])
+                    sigma_e_per_uc = abs(sigma_e_per_A2) * _UC_AREA
+
+                    data_dict = dict(
+                        surface_position                 = surf_z,
+                        surface_charge_density_e_per_A2  = sigma_e_per_A2,
+                        surface_charge_density_C_per_m2  = sigma_e_per_A2 * 1.60218e-19 / 1e-20,
+                        sigma_e_per_uc                   = sigma_e_per_uc,
+                        lambda_D_theory                  = float(lam_th),
+                        lambda_D_fitted                  = float(lam_fit),
+                        ionic_strength_M                 = ionic_strength_M,
+                        stern_thickness_A                = float(stern) if stern is not None and not (isinstance(stern, float) and np.isnan(stern)) else np.nan,
+                        ihp_position_A                   = float(ihp)   if ihp   is not None and not (isinstance(ihp,   float) and np.isnan(ihp))   else np.nan,
+                        ohp_position_A                   = float(ohp)   if ohp   is not None and not (isinstance(ohp,   float) and np.isnan(ohp))   else np.nan,
+                        ihp_dist_from_surface_A          = ihp_dist,
+                        ohp_dist_from_surface_A          = ohp_dist,
+                        dominant_cation                  = dominant_cation,
+                        n_cache_files                    = len(candidates),
+                        cache_file_used                  = fp,
+                    )
+
+                    # Per-ion bulk concentrations from debye_length
+                    if 'debye_length' in r:
+                        bc = r['debye_length'].get('bulk_concentrations', {})
+                        for ion_name, bc_data in bc.items():
+                            data_dict[f'bulk_conc_{ion_name}_M'] = float(bc_data.get('concentration_M', np.nan))
+
+                    # Per-ion peak density / concentration / z-distance from surface
+                    # (look only at the EDL half: between surface and box midplane)
+                    if 'ion_densities' in r and 'z_centers' in r:
+                        z_arr = r['z_centers']
+                        if surf_z < 0:
+                            edl_mask = (z_arr >= surf_z) & (z_arr <= 0.0)
+                        else:
+                            edl_mask = (z_arr >= 0.0) & (z_arr <= surf_z)
+                        for ion_name, rho_z in r['ion_densities'].items():
+                            rho_half = np.asarray(rho_z)[edl_mask]
+                            z_half   = z_arr[edl_mask]
+                            if len(rho_half) > 0 and np.nanmax(rho_half) > 0:
+                                pk_idx  = int(np.argmax(rho_half))
+                                pk_rho  = float(rho_half[pk_idx])
+                                pk_z    = float(z_half[pk_idx])
+                                pk_conc = pk_rho * (1e10)**3 / _N_A / 1000  # ions/Å³ → mol/L
+                                pk_dist = abs(pk_z - surf_z)
+                            else:
+                                pk_rho = pk_conc = pk_dist = np.nan
+                            data_dict[f'peak_density_{ion_name}_per_A3'] = pk_rho
+                            data_dict[f'peak_conc_{ion_name}_M']         = pk_conc
+                            data_dict[f'peak_z_dist_{ion_name}_A']       = pk_dist
+
+                    # Adsorption mode fractions → percentages
+                    # Keys in cache: fraction_inner_sphere / fraction_outer_sphere / fraction_diffuse_layer
+                    if 'adsorption_modes' in r:
+                        am = r['adsorption_modes']
+                        for ion, vals in am.items():
+                            p_in  = float(vals.get('fraction_inner_sphere',  np.nan)) * 100
+                            p_out = float(vals.get('fraction_outer_sphere',  np.nan)) * 100
+                            p_dif = float(vals.get('fraction_diffuse_layer', np.nan)) * 100
+                            data_dict[f'pct_inner_{ion}']   = p_in
+                            data_dict[f'pct_outer_{ion}']   = p_out
+                            data_dict[f'pct_diffuse_{ion}'] = p_dif
+                            data_dict[f'n_inner_{ion}']     = float(vals.get('inner_sphere_count',  np.nan))
+                            data_dict[f'n_outer_{ion}']     = float(vals.get('outer_sphere_count',  np.nan))
+                            data_dict[f'n_diffuse_{ion}']   = float(vals.get('diffuse_layer_count', np.nan))
+                            # dominant adsorption mode label
+                            _mode_vals = {'inner': p_in, 'outer': p_out, 'diffuse': p_dif}
+                            _valid = {k: v for k, v in _mode_vals.items() if not np.isnan(v)}
+                            if _valid:
+                                data_dict[f'dominant_mode_{ion}'] = max(_valid, key=_valid.get)
+
+                    edl_data[(salt, conc_label, surface)] = data_dict
+
+                    row = dict(salt=salt, concentration_label=conc_label, surface=surface)
+                    row.update(data_dict)
+                    edl_rows.append(row)
+
+                    print(
+                        f'[compare_edl_salts] {salt} {conc_label} ({surface}): '
+                        f'λ_D,th={lam_th:.2f} Å  Stern={float(stern) if stern is not None else float("nan"):.2f} Å  '
+                        f'IHP_dist={ihp_dist:.2f} Å  OHP_dist={ohp_dist:.2f} Å  '
+                        f'σ={sigma_e_per_uc:.4f} e/uc  I={ionic_strength_M:.3f} M'
+                    )
+
+        # ── combine surfaces if requested ─────────────────────────────────
+        if combine_surfaces:
+            combined_rows = []
+            for salt in salts:
+                conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+                for conc_key, conc_label, _ in [(ck, v['label'], v['folder'])
+                                                  for ck, v in conc_entries.items()]:
+                    top_key = (salt, conc_label, 'top')
+                    bot_key = (salt, conc_label, 'bottom')
+                    
+                    if top_key in edl_data and bot_key in edl_data:
+                        top_data = edl_data[top_key]
+                        bot_data = edl_data[bot_key]
+                        
+                        # Surface positions are z-coordinates of Si atoms (top positive, bottom negative)
+                        top_surface_z = float(top_data['surface_position'])
+                        bot_surface_z = float(bot_data['surface_position'])
+                        
+                        # IHP/OHP are also z-coordinates; compute physical distance from surface
+                        top_ihp_z = float(top_data['ihp_position_A'])
+                        top_ohp_z = float(top_data['ohp_position_A'])
+                        bot_ihp_z = float(bot_data['ihp_position_A'])
+                        bot_ohp_z = float(bot_data['ohp_position_A'])
+                        
+                        # Distance from surface = |z_IHP - z_surface|
+                        top_ihp_dist = abs(top_ihp_z - top_surface_z)  # e.g., |23.00 - 27.17| = 4.17 Å
+                        top_ohp_dist = abs(top_ohp_z - top_surface_z)  # e.g., |21.00 - 27.17| = 6.17 Å
+                        bot_ihp_dist = abs(bot_ihp_z - bot_surface_z)  # e.g., |-21.60 - (-25.88)| = 4.28 Å
+                        bot_ohp_dist = abs(bot_ohp_z - bot_surface_z)  # e.g., |-19.80 - (-25.88)| = 6.08 Å
+                        
+                        # Charge densities also have opposite signs; use magnitudes
+                        top_sigma = abs(top_data['surface_charge_density_e_per_A2'])
+                        bot_sigma = abs(bot_data['surface_charge_density_e_per_A2'])
+                        
+                        combined_data = dict(
+                            # Surface position = 0 (reference point for combined surface)
+                            surface_position      = 0.0,
+                            # Average charge density magnitudes (both surfaces face water)
+                            surface_charge_density_e_per_A2 = (top_sigma + bot_sigma) / 2,
+                            surface_charge_density_C_per_m2 = (top_sigma + bot_sigma) / 2 * 1.60218e-19 / 1e-20,
+                            # Average Debye lengths
+                            lambda_D_theory       = (top_data['lambda_D_theory'] + bot_data['lambda_D_theory']) / 2,
+                            lambda_D_fitted       = (top_data['lambda_D_fitted'] + bot_data['lambda_D_fitted']) / 2,
+                            # Average Stern layer (using actual distances from surface)
+                            stern_thickness_A    = (top_data['stern_thickness_A'] + bot_data['stern_thickness_A']) / 2,
+                            # Average IHP/OHP distances from surface (physical distance in Å)
+                            ihp_position_A        = (top_ihp_dist + bot_ihp_dist) / 2,    # ~4.2 Å
+                            ohp_position_A        = (top_ohp_dist + bot_ohp_dist) / 2,    # ~6.1 Å
+                            ihp_distance_from_surface_A = (top_ihp_dist + bot_ihp_dist) / 2,
+                            ohp_distance_from_surface_A = (top_ohp_dist + bot_ohp_dist) / 2,
+                            n_cache_files         = top_data['n_cache_files'] + bot_data['n_cache_files'],
+                            cache_file_used       = f"{top_data['cache_file_used']} + {bot_data['cache_file_used']}",
+                        )
+                        
+                        # Pool adsorption mode counts (sum) and recalculate percentages
+                        for ion in ['Na', 'K', 'Ca', 'Mg', 'Cl']:
+                            n_inner   = top_data.get(f'n_inner_{ion}',   0) + bot_data.get(f'n_inner_{ion}',   0)
+                            n_outer   = top_data.get(f'n_outer_{ion}',   0) + bot_data.get(f'n_outer_{ion}',   0)
+                            n_diffuse = top_data.get(f'n_diffuse_{ion}', 0) + bot_data.get(f'n_diffuse_{ion}', 0)
+                            n_total   = n_inner + n_outer + n_diffuse
+                            if n_total > 0:
+                                combined_data[f'pct_inner_{ion}']   = 100.0 * n_inner   / n_total
+                                combined_data[f'pct_outer_{ion}']   = 100.0 * n_outer   / n_total
+                                combined_data[f'pct_diffuse_{ion}'] = 100.0 * n_diffuse / n_total
+                                combined_data[f'n_inner_{ion}']     = n_inner
+                                combined_data[f'n_outer_{ion}']     = n_outer
+                                combined_data[f'n_diffuse_{ion}']   = n_diffuse
+                            # dominant mode: from pooled counts
+                            _mode_vals = {'inner': n_inner, 'outer': n_outer, 'diffuse': n_diffuse}
+                            if n_total > 0:
+                                combined_data[f'dominant_mode_{ion}'] = max(_mode_vals, key=_mode_vals.get)
+
+                        # Average new per-scalar fields
+                        for _f in ['ionic_strength_M', 'sigma_e_per_uc',
+                                   'ihp_dist_from_surface_A', 'ohp_dist_from_surface_A']:
+                            _tv = top_data.get(_f, np.nan)
+                            _bv = bot_data.get(_f, np.nan)
+                            if _tv is None: _tv = np.nan
+                            if _bv is None: _bv = np.nan
+                            combined_data[_f] = float(np.nanmean([float(_tv), float(_bv)]))
+
+                        # dominant_cation: prefer top surface value
+                        combined_data['dominant_cation'] = (
+                            top_data.get('dominant_cation') or bot_data.get('dominant_cation')
+                        )
+
+                        # Average per-ion bulk conc, peak density/conc/dist
+                        _all_keys = set(list(top_data.keys()) + list(bot_data.keys()))
+                        for _prefix in ['bulk_conc_', 'peak_density_', 'peak_conc_', 'peak_z_dist_']:
+                            for _k in _all_keys:
+                                if _k.startswith(_prefix):
+                                    _tv = top_data.get(_k, np.nan)
+                                    _bv = bot_data.get(_k, np.nan)
+                                    if _tv is None: _tv = np.nan
+                                    if _bv is None: _bv = np.nan
+                                    combined_data[_k] = float(np.nanmean([float(_tv), float(_bv)]))
+                        # dominant_mode: already set inside the ion loop above
+                        for _k in _all_keys:
+                            if _k.startswith('dominant_mode_') and _k not in combined_data:
+                                combined_data[_k] = top_data.get(_k) or bot_data.get(_k)
+
+                        edl_data[(salt, conc_label, 'Combined')] = combined_data
+                        
+                        row = dict(salt=salt, concentration_label=conc_label, surface='Combined')
+                        row.update(combined_data)
+                        combined_rows.append(row)
+                        
+                        print(
+                            f'[compare_edl_salts] {salt} {conc_label} (Combined): '
+                            f'IHP={combined_data["ihp_position_A"]:.2f} Å (from surface), '
+                            f'OHP={combined_data["ohp_position_A"]:.2f} Å (from surface), '
+                            f'Stern={combined_data["stern_thickness_A"]:.2f} Å, '
+                            f'λ_D,th={combined_data["lambda_D_theory"]:.2f} Å, '
+                            f'λ_D,fit={combined_data["lambda_D_fitted"]:.2f} Å, '
+                            f'σ={combined_data["surface_charge_density_e_per_A2"]:.4f} e/Å²'
+                        )
+                    elif top_key in edl_data:
+                        print(f'[combine_surfaces] {salt} {conc_label}: top found but bottom missing — skipping combine')
+                    elif bot_key in edl_data:
+                        print(f'[combine_surfaces] {salt} {conc_label}: bottom found but top missing — skipping combine')
+            
+            # Replace edl_rows with combined rows if combining
+            if combined_rows:
+                edl_rows = combined_rows
+                surfaces = ['Combined']
+            else:
+                print('[combine_surfaces] No successfully combined surfaces — falling back to separate surfaces')
+                combine_surfaces = False
+                surfaces = surfaces_to_load
+
+        if not edl_data:
+            print('[compare_edl_salts] No data loaded — check salt_data folders and .edl_cache contents.')
+            return edl_data, None, None, None, None, None
+
+        edl_table = pd.DataFrame(edl_rows)
+        # Convenience column: total adsorbed Na (inner + outer sphere)
+        if 'pct_inner_Na' in edl_table.columns and 'pct_outer_Na' in edl_table.columns:
+            edl_table['pct_Na_adsorbed'] = edl_table['pct_inner_Na'].fillna(0) + edl_table['pct_outer_Na'].fillna(0)
+        if export_csv:
+            edl_table.to_csv(csv_filename, index=False)
+            print(f'[compare_edl_salts] Table exported to {csv_filename}')
+
+        if export_word_table:
+            self._export_edl_tables_to_word_proper(edl_table, word_filename, surfaces)
+
+        # ── adjust figure sizes for combined surface ─────────────────────
+        n_surfaces = len(surfaces)
+        if combine_surfaces and n_surfaces == 1:
+            # Use more compact layout for single row
+            figsize_debye      = (figsize_debye[0], figsize_debye[1] * 0.5)
+            figsize_stern      = (figsize_stern[0], figsize_stern[1] * 0.5)
+            figsize_adsorption = (figsize_adsorption[0], figsize_adsorption[1] * 0.5)
+
+        # ── helper: ordered concentration series for one (salt, surface) ──
+        def _salt_series(salt, surface, key):
+            conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+            labels, vals = [], []
+            for _, v in conc_entries.items():
+                lbl = v['label']
+                k   = (salt, lbl, surface)
+                if k in edl_data and key in edl_data[k]:
+                    labels.append(lbl)
+                    vals.append(edl_data[k][key])
+            return labels, np.array(vals, dtype=float)
+
+        n_salts   = len(salts)
+
+        # ================================================================ #
+        # Figure 1 — Debye Length (theory + fitted)                        #
+        # ================================================================ #
+        fig_debye = None
+        if plot_debye:
+            fig_d, axes_d = plt.subplots(
+                n_surfaces, n_salts,
+                figsize=figsize_debye, squeeze=False, constrained_layout=True,
+            )
+            for surf_idx, surface in enumerate(surfaces):
+                for salt_idx, salt in enumerate(salts):
+                    ax   = axes_d[surf_idx, salt_idx]
+                    cmap = plt.get_cmap(salt_cmaps[salt])
+                    c_th, c_fit = (cmap(color_range[0]), cmap(color_range[1]))
+
+                    labels, vals_th  = _salt_series(salt, surface, 'lambda_D_theory')
+                    _,      vals_fit = _salt_series(salt, surface, 'lambda_D_fitted')
+                    if len(labels):
+                        x = np.arange(len(labels))
+                        ax.plot(x - 0.1, vals_th,  marker=marker, markersize=markersize,
+                                linewidth=linewidth, color=c_th,  label='Theory')
+                        ax.plot(x + 0.1, vals_fit, marker=marker, markersize=markersize,
+                                linewidth=linewidth, color=c_fit, label='Fitted',
+                                linestyle='--')
+                        ax.set_xticks(x)
+                        ax.set_xticklabels(labels, fontsize=tick_fontsize)
+
+                    if show_hline:
+                        ax.axhline(0, color='k', lw=0.6, ls='--', alpha=0.5)
+                    if show_grid:
+                        ax.grid(True, alpha=grid_alpha)
+                    ax.set_xlabel(xlabel_conc, fontsize=label_fontsize)
+                    ax.set_ylabel(ylabel_debye, fontsize=label_fontsize)
+                    ax.tick_params(labelsize=tick_fontsize)
+                    if show_title:
+                        ax.set_title(
+                            f"{salt_titles.get(salt, salt)} — {surface.upper()}",
+                            fontsize=title_fontsize, fontweight=title_fontweight,
+                        )
+                    if show_legend:
+                        ax.legend(fontsize=legend_fontsize, framealpha=legend_framealpha,
+                                  loc=legend_location)
+
+            if save_figs:
+                _outdir = output_dir or '.'
+                os.makedirs(_outdir, exist_ok=True)
+                fig_d.savefig(os.path.join(_outdir, filename_debye), dpi=dpi, bbox_inches='tight')
+                print(f'Saved: {filename_debye}')
+            if show_figures:
+                plt.show()
+            else:
+                plt.close(fig_d)
+            fig_debye = fig_d
+
+        # ================================================================ #
+        # Figure 2 — Stern Layer Thickness                                 #
+        # ================================================================ #
+        fig_stern = None
+        if plot_stern:
+            fig_s, axes_s = plt.subplots(
+                n_surfaces, n_salts,
+                figsize=figsize_stern, squeeze=False, constrained_layout=True,
+            )
+            for surf_idx, surface in enumerate(surfaces):
+                for salt_idx, salt in enumerate(salts):
+                    ax    = axes_s[surf_idx, salt_idx]
+                    color = plt.get_cmap(salt_cmaps[salt])(color_range[1])
+
+                    labels, vals = _salt_series(salt, surface, 'stern_thickness_A')
+                    if len(labels):
+                        x = np.arange(len(labels))
+                        ax.plot(x, vals, marker=marker, markersize=markersize,
+                                linewidth=linewidth, color=color)
+                        ax.set_xticks(x)
+                        ax.set_xticklabels(labels, fontsize=tick_fontsize)
+
+                    if show_hline:
+                        ax.axhline(0, color='k', lw=0.6, ls='--', alpha=0.5)
+                    if show_grid:
+                        ax.grid(True, alpha=grid_alpha)
+                    ax.set_xlabel(xlabel_conc, fontsize=label_fontsize)
+                    ax.set_ylabel(ylabel_stern, fontsize=label_fontsize)
+                    ax.tick_params(labelsize=tick_fontsize)
+                    if show_title:
+                        ax.set_title(
+                            f"{salt_titles.get(salt, salt)} — {surface.upper()}",
+                            fontsize=title_fontsize, fontweight=title_fontweight,
+                        )
+
+            if save_figs:
+                _outdir = output_dir or '.'
+                os.makedirs(_outdir, exist_ok=True)
+                fig_s.savefig(os.path.join(_outdir, filename_stern), dpi=dpi, bbox_inches='tight')
+                print(f'Saved: {filename_stern}')
+            if show_figures:
+                plt.show()
+            else:
+                plt.close(fig_s)
+            fig_stern = fig_s
+
+        # ================================================================ #
+        # Figure 3 — Adsorption Mode Percentages (stacked bar)             #
+        # ================================================================ #
+        fig_adsorption = None
+        if plot_adsorption:
+            # Discover all ion names present in the data
+            all_ions = set()
+            for v in edl_data.values():
+                for col in v:
+                    if col.startswith('pct_inner_'):
+                        all_ions.add(col[len('pct_inner_'):])
+
+            if not all_ions:
+                print('[compare_edl_salts] No adsorption_modes data found — skipping adsorption figure.')
+            else:
+                # One figure per ion
+                for ion in sorted(all_ions):
+                    fig_a, axes_a = plt.subplots(
+                        n_surfaces, n_salts,
+                        figsize=figsize_adsorption, squeeze=False, constrained_layout=True,
+                    )
+                    for surf_idx, surface in enumerate(surfaces):
+                        for salt_idx, salt in enumerate(salts):
+                            ax     = axes_a[surf_idx, salt_idx]
+                            cmap   = plt.get_cmap(salt_cmaps[salt])
+                            colors = cmap(np.linspace(color_range[0], color_range[1], 3))
+
+                            labels, p_inner   = _salt_series(salt, surface, f'pct_inner_{ion}')
+                            _,      p_outer   = _salt_series(salt, surface, f'pct_outer_{ion}')
+                            _,      p_diffuse = _salt_series(salt, surface, f'pct_diffuse_{ion}')
+
+                            if len(labels):
+                                x = np.arange(len(labels))
+                                ax.bar(x, p_inner,                    label='Inner',  color=colors[0])
+                                ax.bar(x, p_outer,   bottom=p_inner,  label='Outer',  color=colors[1])
+                                ax.bar(x, p_diffuse, bottom=p_inner + p_outer,
+                                       label='Diffuse', color=colors[2])
+                                ax.set_xticks(x)
+                                ax.set_xticklabels(labels, fontsize=tick_fontsize)
+                                ax.set_ylim([0, 100])
+
+                            if show_grid:
+                                ax.grid(True, alpha=grid_alpha, axis='y')
+                            ax.set_xlabel(xlabel_conc, fontsize=label_fontsize)
+                            ax.set_ylabel(ylabel_adsorption, fontsize=label_fontsize)
+                            ax.tick_params(labelsize=tick_fontsize)
+                            if show_title:
+                                ax.set_title(
+                                    f"{salt_titles.get(salt, salt)} — {surface.upper()} ({ion})",
+                                    fontsize=title_fontsize, fontweight=title_fontweight,
+                                )
+                            if show_legend and salt_idx == 0:
+                                ax.legend(fontsize=legend_fontsize, framealpha=legend_framealpha,
+                                          loc=legend_location)
+
+                    if save_figs:
+                        _outdir = output_dir or '.'
+                        os.makedirs(_outdir, exist_ok=True)
+                        fname = filename_adsorption.replace('.png', f'_{ion}.png')
+                        fig_a.savefig(os.path.join(_outdir, fname), dpi=dpi, bbox_inches='tight')
+                        print(f'Saved: {fname}')
+                    if show_figures:
+                        plt.show()
+                    else:
+                        plt.close(fig_a)
+                    fig_adsorption = fig_a  # return the last ion's figure
+
+        # ================================================================ #
+        # Figure 4 — Na⁺ Counter-Ion Displacement across salt types        #
+        #   One line per salt; X = numeric concentration (M);              #
+        #   Columns: inner / outer / diffuse Na%.                          #
+        #   Story: NaCl keeps Na high; KCl/MgCl2/CaCl2 displace counter-Na.#
+        # ================================================================ #
+        fig_na_displacement = None
+        if plot_na_displacement:
+            has_na = any('pct_inner_Na' in v for v in edl_data.values())
+            if not has_na:
+                print('[compare_edl_salts] No Na adsorption data found — skipping displacement figure.')
+            else:
+                _na_modes  = ['inner', 'outer', 'diffuse']
+                _na_ylabels = {
+                    'inner':   'Inner-sphere Na  (%)',
+                    'outer':   'Outer-sphere Na  (%)',
+                    'diffuse': 'Diffuse-layer Na  (%)',
+                }
+                _na_titles = {
+                    'inner':   'Inner-sphere Na⁺',
+                    'outer':   'Outer-sphere Na⁺',
+                    'diffuse': 'Diffuse-layer Na⁺',
+                }
+                # One distinct color per salt, using the darkest shade of each cmap
+                _salt_colors  = {s: plt.get_cmap(salt_cmaps[s])(color_range[1]) for s in salts}
+                _salt_markers = ['o', 's', '^', 'D', 'v', '<', '>']
+
+                fig_na, axes_na = plt.subplots(
+                    n_surfaces, len(_na_modes),
+                    figsize=figsize_displacement, squeeze=False, constrained_layout=True,
+                )
+
+                for surf_idx, surface in enumerate(surfaces):
+                    for mode_idx, mode in enumerate(_na_modes):
+                        ax  = axes_na[surf_idx, mode_idx]
+                        key = f'pct_{mode}_Na'
+
+                        for s_idx, salt in enumerate(salts):
+                            conc_entries = salt_data.get(salt, {}).get('concentrations', {})
+                            xs, ys = [], []
+                            for _, v in conc_entries.items():
+                                lbl = v['label']
+                                k   = (salt, lbl, surface)
+                                if k in edl_data and key in edl_data[k]:
+                                    try:
+                                        x_val = float(lbl.split()[0])
+                                    except (ValueError, IndexError):
+                                        x_val = float(len(xs))
+                                    xs.append(x_val)
+                                    ys.append(edl_data[k][key])
+                            if xs:
+                                _mkr = _salt_markers[s_idx % len(_salt_markers)]
+                                ax.plot(
+                                    xs, ys,
+                                    marker=_mkr, markersize=markersize,
+                                    linewidth=linewidth,
+                                    color=_salt_colors[salt],
+                                    label=salt_titles.get(salt, salt),
+                                )
+
+                        if show_grid:
+                            ax.grid(True, alpha=grid_alpha)
+                        ax.set_xlabel(xlabel_conc, fontsize=label_fontsize)
+                        ax.set_ylabel(_na_ylabels[mode], fontsize=label_fontsize)
+                        ax.tick_params(labelsize=tick_fontsize)
+                        if show_title:
+                            ax.set_title(
+                                f"{_na_titles[mode]} — {surface.upper()}",
+                                fontsize=title_fontsize, fontweight=title_fontweight,
+                            )
+                        if show_legend and mode_idx == 0:
+                            ax.legend(fontsize=legend_fontsize, framealpha=legend_framealpha,
+                                      loc=legend_location)
+
+                if save_figs:
+                    _outdir = output_dir or '.'
+                    os.makedirs(_outdir, exist_ok=True)
+                    fig_na.savefig(os.path.join(_outdir, filename_displacement), dpi=dpi, bbox_inches='tight')
+                    print(f'Saved: {filename_displacement}')
+                if show_figures:
+                    plt.show()
+                else:
+                    plt.close(fig_na)
+                fig_na_displacement = fig_na
+
+        # ================================================================ #
+        # HTML summary tables (Word-pasteable) — split into 3 tables      #
+        # ================================================================ #
+        try:
+            from IPython.display import display, HTML as _HTML
+
+            # ── decide which columns exist in this run ────────────────────
+            _t = edl_table.copy() if edl_table is not None else pd.DataFrame()
+
+            _cations_present = [ion for ion in ['Na', 'K', 'Ca', 'Mg']
+                                 if f'pct_inner_{ion}' in _t.columns or f'peak_z_dist_{ion}_A' in _t.columns]
+            _anions_present  = [ion for ion in ['Cl']
+                                 if f'pct_inner_{ion}' in _t.columns or f'peak_z_dist_{ion}_A' in _t.columns]
+            _all_ions = _cations_present + _anions_present
+
+            _salt_bg = {
+                'NaCl':  '#e3f2fd',
+                'KCl':   '#e8f5e9',
+                'MgCl2': '#fff3e0',
+                'CaCl2': '#f3e5f5',
+            }
+
+            _th = ("font-family:Calibri,Arial,sans-serif; font-size:10.5pt; font-weight:bold; "
+                   "background:#2e4057; color:white; padding:6px 10px; "
+                   "border:1px solid #888; text-align:center;")
+            _td_base = ("font-family:Calibri,Arial,sans-serif; font-size:10pt; "
+                        "padding:4px 9px; border:1px solid #ccc;")
+            _td_r    = _td_base + " text-align:right;"
+            _td_c    = _td_base + " text-align:center;"
+
+            def _fmt(val, fmt='.2f', fallback='—'):
+                try:
+                    v = float(val)
+                    if np.isnan(v): return fallback
+                    return format(v, fmt)
+                except (TypeError, ValueError):
+                    return fallback if val is None or str(val) == 'nan' else str(val)
+
+            def _fmtpct(val):
+                return _fmt(val, '.1f')
+
+            def _tbl(title, hdr1_cells, hdr2_cells, rows_html, footnote=''):
+                # If hdr1_cells is empty, render a single header row
+                if hdr1_cells:
+                    thead = f'<tr>{"".join(hdr1_cells)}</tr>\n    <tr>{"".join(hdr2_cells)}</tr>'
+                else:
+                    thead = f'<tr>{"".join(hdr2_cells)}</tr>'
+                return f"""
+<p style="font-family:Calibri,Arial,sans-serif; font-size:11pt; font-weight:bold; margin-bottom:2px;">{title}</p>
+<table style="border-collapse:collapse; width:auto; white-space:nowrap; margin-bottom:4px;">
+  <thead>
+    {thead}
+  </thead>
+  <tbody>
+{rows_html}  </tbody>
+</table>
+<p style="font-family:Calibri; font-size:9pt; color:#555; margin-top:2px; margin-bottom:16px;">{footnote}</p>
+"""
+
+            # ── grouped-row builder: Concentration (rowspan) | Salt | data ──
+            # Sort by numeric concentration, then by salt order in salts list
+            _salt_rank = {s: i for i, s in enumerate(salts)}
+            def _conc_num(label):
+                try: return float(str(label).split()[0])
+                except: return 0.0
+
+            _ts = _t.copy()
+            _ts['_cn']  = _ts['concentration_label'].apply(_conc_num)
+            _ts['_sr']  = _ts['salt'].map(_salt_rank).fillna(99)
+            _ts = _ts.sort_values(['_cn', '_sr']).reset_index(drop=True)
+
+            # Build ordered list of concentration labels (preserving sort)
+            _conc_order = []
+            _seen_c = set()
+            for _cl in _ts['concentration_label']:
+                if _cl not in _seen_c:
+                    _conc_order.append(_cl)
+                    _seen_c.add(_cl)
+
+            _td_conc = (_td_base + " text-align:center; vertical-align:middle; "
+                        "font-weight:bold; background:#f0f0f0;")
+
+            def _grouped_rows(data_cells_fn):
+                html = ''
+                for _cl in _conc_order:
+                    grp = _ts[_ts['concentration_label'] == _cl]
+                    n   = len(grp)
+                    for i, (_, row) in enumerate(grp.iterrows()):
+                        _s   = row.get('salt', '')
+                        _bg  = _salt_bg.get(_s, '#ffffff')
+                        tdsc = _td_base + f' background:{_bg};'
+                        _bt  = 'border-top:2px solid #777;' if i == 0 else ''
+                        cells = []
+                        if i == 0:
+                            cells.append(
+                                f'<td rowspan="{n}" style="{_td_conc} {_bt}">{_cl}</td>'
+                            )
+                        cells.append(f'<td style="{tdsc} {_bt}">{_s}</td>')
+                        cells += data_cells_fn(row, _s, _bg, _bt)
+                        html += '<tr>' + ''.join(cells) + '</tr>\n'
+                return html
+
+            # ─────────────────────────────────────────────────────────────
+            # TABLE 1 — Debye length & Stern layer  (σ noted in heading)
+            # ─────────────────────────────────────────────────────────────
+            _h1a = [
+                f'<th colspan="2" style="{_th}">System</th>',
+                f'<th colspan="2" style="{_th}">Debye</th>',
+                f'<th colspan="4" style="{_th}">Stern layer</th>',
+            ]
+            _h2a = [
+                f'<th style="{_th}">Concentration (M)</th>',
+                f'<th style="{_th}">Salt</th>',
+                f'<th style="{_th}">I (M)</th>',
+                f'<th style="{_th}">λ<sub>D</sub> (Å)</th>',
+                f'<th style="{_th}">IHP (Å)</th>',
+                f'<th style="{_th}">OHP (Å)</th>',
+                f'<th style="{_th}">Stern (Å)</th>',
+                f'<th style="{_th}">Dominant cation</th>',
+            ]
+
+            def _data1(row, _s, _bg, _bt):
+                tdrc = _td_r + f' background:{_bg};'
+                tdcc = _td_c + f' background:{_bg};'
+                return [
+                    f'<td style="{tdrc} {_bt}">{_fmt(row.get("ionic_strength_M"), ".3f")}</td>',
+                    f'<td style="{tdrc} {_bt}">{_fmt(row.get("lambda_D_theory"), ".2f")}</td>',
+                    f'<td style="{tdrc} {_bt}">{_fmt(row.get("ihp_dist_from_surface_A"), ".2f")}</td>',
+                    f'<td style="{tdrc} {_bt}">{_fmt(row.get("ohp_dist_from_surface_A"), ".2f")}</td>',
+                    f'<td style="{tdrc} {_bt}">{_fmt(row.get("stern_thickness_A"), ".2f")}</td>',
+                    f'<td style="{tdcc} {_bt}">{row.get("dominant_cation") or "—"}</td>',
+                ]
+
+            _rows1 = _grouped_rows(_data1)
+
+            # ─────────────────────────────────────────────────────────────
+            # TABLE 2 — Ion peak positions and concentrations
+            # ─────────────────────────────────────────────────────────────
+            _h1b = [f'<th colspan="2" style="{_th}">System</th>']
+            _h2b = [
+                f'<th style="{_th}">Concentration (M)</th>',
+                f'<th style="{_th}">Salt</th>',
+            ]
+            if _all_ions:
+                _h1b.append(f'<th colspan="{2*len(_all_ions)}" style="{_th}">Ion peak: distance from surface &amp; concentration</th>')
+                for ion in _all_ions:
+                    _h2b += [
+                        f'<th style="{_th}">{ion} z<sub>peak</sub> (Å)</th>',
+                        f'<th style="{_th}">{ion} c<sub>peak</sub> (M)</th>',
+                    ]
+                _h1b.append(f'<th colspan="{len(_all_ions)}" style="{_th}">Bulk concentration</th>')
+                for ion in _all_ions:
+                    _h2b.append(f'<th style="{_th}">{ion} c<sub>bulk</sub> (M)</th>')
+
+            def _data2(row, _s, _bg, _bt):
+                tdrc = _td_r + f' background:{_bg};'
+                cells = []
+                if _all_ions:
+                    for ion in _all_ions:
+                        cells += [
+                            f'<td style="{tdrc} {_bt}">{_fmt(row.get(f"peak_z_dist_{ion}_A"), ".2f")}</td>',
+                            f'<td style="{tdrc} {_bt}">{_fmt(row.get(f"peak_conc_{ion}_M"), ".3f")}</td>',
+                        ]
+                    for ion in _all_ions:
+                        cells.append(f'<td style="{tdrc} {_bt}">{_fmt(row.get(f"bulk_conc_{ion}_M"), ".3f")}</td>')
+                return cells
+
+            _rows2 = _grouped_rows(_data2)
+
+            # ─────────────────────────────────────────────────────────────
+            # TABLE 3 — Adsorption mode percentages
+            # ─────────────────────────────────────────────────────────────
+            _h1c = [f'<th colspan="2" style="{_th}">System</th>']
+            _h2c = [
+                f'<th style="{_th}">Concentration (M)</th>',
+                f'<th style="{_th}">Salt</th>',
+            ]
+            if _all_ions:
+                for ion in _all_ions:
+                    _h1c.append(f'<th colspan="4" style="{_th}">{ion} adsorption</th>')
+                    _h2c += [
+                        f'<th style="{_th}">IS (%)</th>',
+                        f'<th style="{_th}">OS (%)</th>',
+                        f'<th style="{_th}">Diffuse (%)</th>',
+                        f'<th style="{_th}">Mode</th>',
+                    ]
+
+            def _data3(row, _s, _bg, _bt):
+                tdrc = _td_r + f' background:{_bg};'
+                tdcc = _td_c + f' background:{_bg};'
+                cells = []
+                if _all_ions:
+                    for ion in _all_ions:
+                        cells += [
+                            f'<td style="{tdrc} {_bt}">{_fmtpct(row.get(f"pct_inner_{ion}"))}</td>',
+                            f'<td style="{tdrc} {_bt}">{_fmtpct(row.get(f"pct_outer_{ion}"))}</td>',
+                            f'<td style="{tdrc} {_bt}">{_fmtpct(row.get(f"pct_diffuse_{ion}"))}</td>',
+                            f'<td style="{tdcc} {_bt}">{row.get(f"dominant_mode_{ion}") or "—"}</td>',
+                        ]
+                return cells
+
+            _rows3 = _grouped_rows(_data3)
+
+            # ── assemble and display ──────────────────────────────────────
+            _html = (
+                _tbl(
+                    'Table 1. Debye screening length and Stern layer '
+                    '(σ<sub>clay</sub> = −0.334 e/uc, −0.114 C m⁻²)',
+                    _h1a, _h2a, _rows1,
+                    'I: ionic strength from simulation bulk &nbsp;|&nbsp; '
+                    'λ<sub>D</sub>: theoretical Debye length &nbsp;|&nbsp; '
+                    'IHP/OHP/Stern: distances from clay surface (Å) &nbsp;|&nbsp; '
+                    'IS/OS: inner-/outer-sphere adsorption plane'
+                )
+                + _tbl(
+                    'Table 2. Ion peak positions and concentrations',
+                    _h1b, _h2b, _rows2,
+                    'z<sub>peak</sub>: distance from clay surface to ion density peak &nbsp;|&nbsp; '
+                    'c<sub>peak</sub>: peak ion concentration (M) &nbsp;|&nbsp; '
+                    'c<sub>bulk</sub>: bulk (midplane) ion concentration (M)'
+                )
+                + _tbl(
+                    'Table 3. Ion adsorption mode classification',
+                    _h1c, _h2c, _rows3,
+                    'IS: inner-sphere (&lt; IHP) &nbsp;|&nbsp; '
+                    'OS: outer-sphere (IHP–OHP) &nbsp;|&nbsp; '
+                    'Diffuse: beyond OHP &nbsp;|&nbsp; '
+                    'Mode: dominant adsorption layer'
+                )
+            )
+            display(_HTML(_html))
+
+        except Exception as _html_exc:
+            print(f'[compare_edl_salts] HTML table display skipped: {_html_exc}')
+
+        return edl_data, edl_table, fig_debye, fig_stern, fig_adsorption, fig_na_displacement
+
+    def plot_density_metrics_comparison(self,
+                                       density_metrics_df,
+                                       figsize: Tuple[float, float] = (14, 10),
+                                       colors: Optional[List[str]] = None,
+                                       # Title and labels
+                                       show_title: bool = False,
+                                       show_subplot_titles: bool = True,
+                                       main_title: str = 'Z-Density Metrics Comparison',
+                                       main_title_fontsize: int = 24,
+                                       main_title_fontweight: str = 'bold',
+                                       title_fontweight: str = 'bold',
+                                       label_fontsize: int = 22,
+                                       label_fontweight: str = 'bold',
+                                       tick_fontsize: int = 18,
+                                       tick_fontweight: str = 'normal',
+                                       # Legend
+                                       show_legend: bool = True,
+                                       legend_fontsize: int = 10,
+                                       legend_fontweight: str = 'normal',
+                                       legend_loc: str = 'best',
+                                       legend_framealpha: float = 0.9,
+                                       # Grid
+                                       show_grid: bool = True,
+                                       grid_alpha: float = 0.3,
+                                       grid_linestyle: str = '--',
+                                       grid_linewidth: float = 0.5,
+                                       # Styling
+                                       marker_size: float = 8,
+                                       line_width: float = 2,
+                                       alpha: float = 0.7,
+                                       # Save control
+                                       save_path: Optional[str] = None,
+                                       dpi: int = 300,
+                                       save_individual_figures: bool = True,
+                                       individual_save_dir: Optional[str] = None,
+                                       individual_figsize: Tuple[float, float] = (8, 6)) -> plt.Figure:
+        """
+        Visualize z-density profile metrics comparison showing concentration/salt effects.
+        
+        Parameters
+        ----------
+        density_metrics_df : pandas.DataFrame
+            DataFrame with columns: Salt, Concentration, IonType, Peak_Density, 
+            Peak_Position, Coordination_Number, Shell_Width
+        figsize : tuple, default=(14, 10)
+            Figure size (width, height)
+        colors : list of str, optional
+            Colors for different salts/concentrations
+        show_title : bool, default=False
+            Show main figure title
+        show_subplot_titles : bool, default=True
+            Show individual panel titles
+        ... (styling parameters)
+        save_path : str, optional
+            Path to save combined figure
+        dpi : int, default=300
+            Resolution for saved figures (dots per inch)
+        save_individual_figures : bool, default=True
+            If True, save each of the 4 panels as separate individual figure files
+        individual_save_dir : str, optional
+            Directory to save individual panel figures. If None, uses current directory
+        individual_figsize : tuple, default=(8, 6)
+            Figure size (width, height) in inches for individual saved plots
+            
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The generated figure
+        """
+        import pandas as pd
+        
+        if not isinstance(density_metrics_df, pd.DataFrame):
+            raise ValueError("density_metrics_df must be a pandas DataFrame")
+        
+        # Auto-generate colors if not provided
+        if colors is None:
+            n_items = len(density_metrics_df[density_metrics_df.columns[0]].unique())
+            colors = plt.cm.Set2(np.linspace(0, 1, n_items))
+        
+        fig = plt.figure(figsize=figsize)
+        gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.3)
+        
+        # ═══════════════════════════════════════════════════════════════
+        # Panel 1: Peak Density vs Concentration
+        # ═══════════════════════════════════════════════════════════════
+        ax1 = fig.add_subplot(gs[0, 0])
+        
+        for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+            item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+            ax1.plot(item_data['Concentration'], item_data['Peak_Density'],
+                    marker='o', markersize=marker_size, linewidth=line_width,
+                    color=colors[i], alpha=alpha, label=f'{item_id}')
+        
+        ax1.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+        ax1.set_ylabel('Peak Density (ions/Å³)', fontsize=label_fontsize, fontweight=label_fontweight)
+        if show_subplot_titles:
+            ax1.set_title('Peak Density Variation', fontsize=label_fontsize, fontweight=title_fontweight)
+        ax1.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+        for label in ax1.get_xticklabels() + ax1.get_yticklabels():
+            label.set_fontweight(tick_fontweight)
+        if show_legend:
+            legend = ax1.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+            for text in legend.get_texts():
+                text.set_fontweight(legend_fontweight)
+        if show_grid:
+            ax1.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+        
+        # ═══════════════════════════════════════════════════════════════
+        # Panel 2: Peak Position vs Concentration
+        # ═══════════════════════════════════════════════════════════════
+        ax2 = fig.add_subplot(gs[0, 1])
+        
+        for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+            item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+            ax2.plot(item_data['Concentration'], item_data['Peak_Position'],
+                    marker='o', markersize=marker_size, linewidth=line_width,
+                    color=colors[i], alpha=alpha, label=f'{item_id}')
+        
+        ax2.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+        ax2.set_ylabel('Peak Position (Å)', fontsize=label_fontsize, fontweight=label_fontweight)
+        if show_subplot_titles:
+            ax2.set_title('Peak Position Shift', fontsize=label_fontsize, fontweight=title_fontweight)
+        ax2.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+        for label in ax2.get_xticklabels() + ax2.get_yticklabels():
+            label.set_fontweight(tick_fontweight)
+        if show_legend:
+            legend = ax2.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+            for text in legend.get_texts():
+                text.set_fontweight(legend_fontweight)
+        if show_grid:
+            ax2.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+        
+        # ═══════════════════════════════════════════════════════════════
+        # Panel 3: Coordination Number vs Concentration
+        # ═══════════════════════════════════════════════════════════════
+        ax3 = fig.add_subplot(gs[1, 0])
+        
+        for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+            item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+            ax3.plot(item_data['Concentration'], item_data['Coordination_Number'],
+                    marker='o', markersize=marker_size, linewidth=line_width,
+                    color=colors[i], alpha=alpha, label=f'{item_id}')
+        
+        ax3.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+        ax3.set_ylabel('Coordination Number', fontsize=label_fontsize, fontweight=label_fontweight)
+        if show_subplot_titles:
+            ax3.set_title('Integrated Coordination', fontsize=label_fontsize, fontweight=title_fontweight)
+        ax3.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+        for label in ax3.get_xticklabels() + ax3.get_yticklabels():
+            label.set_fontweight(tick_fontweight)
+        if show_legend:
+            legend = ax3.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+            for text in legend.get_texts():
+                text.set_fontweight(legend_fontweight)
+        if show_grid:
+            ax3.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+        
+        # ═══════════════════════════════════════════════════════════════
+        # Panel 4: Shell Width (FWHM) vs Concentration
+        # ═══════════════════════════════════════════════════════════════
+        ax4 = fig.add_subplot(gs[1, 1])
+        
+        for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+            item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+            ax4.plot(item_data['Concentration'], item_data['Shell_Width'],
+                    marker='o', markersize=marker_size, linewidth=line_width,
+                    color=colors[i], alpha=alpha, label=f'{item_id}')
+        
+        ax4.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+        ax4.set_ylabel('Shell Width (Å)', fontsize=label_fontsize, fontweight=label_fontweight)
+        if show_subplot_titles:
+            ax4.set_title('Shell Width (FWHM)', fontsize=label_fontsize, fontweight=title_fontweight)
+        ax4.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+        for label in ax4.get_xticklabels() + ax4.get_yticklabels():
+            label.set_fontweight(tick_fontweight)
+        if show_legend:
+            legend = ax4.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+            for text in legend.get_texts():
+                text.set_fontweight(legend_fontweight)
+        if show_grid:
+            ax4.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+        
+        if show_title:
+            fig.suptitle(main_title, fontsize=main_title_fontsize, fontweight=main_title_fontweight)
+        
+        plt.tight_layout()
+        
+        # Save combined figure
+        if save_path is not None:
+            fig.savefig(save_path, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved combined figure: {save_path}")
+        
+        # Save individual panel figures if requested
+        if save_individual_figures:
+            import os
+            
+            # Determine save directory
+            if individual_save_dir is None:
+                individual_save_dir = os.getcwd()
+            
+            # Create directory if needed
+            os.makedirs(individual_save_dir, exist_ok=True)
+            
+            # ===== PANEL 1: Peak Density =====
+            fig1 = plt.figure(figsize=individual_figsize)
+            ax1_ind = fig1.add_subplot(111)
+            
+            for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+                item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+                ax1_ind.plot(item_data['Concentration'], item_data['Peak_Density'],
+                           marker='o', markersize=marker_size, linewidth=line_width,
+                           color=colors[i], alpha=alpha, label=f'{item_id}')
+            
+            ax1_ind.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+            ax1_ind.set_ylabel('Peak Density (ions/Å³)', fontsize=label_fontsize, fontweight=label_fontweight)
+            if show_subplot_titles:
+                ax1_ind.set_title('Peak Density Variation', fontsize=label_fontsize, fontweight=title_fontweight)
+            ax1_ind.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+            for label in ax1_ind.get_xticklabels() + ax1_ind.get_yticklabels():
+                label.set_fontweight(tick_fontweight)
+            if show_legend:
+                legend = ax1_ind.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+                for text in legend.get_texts():
+                    text.set_fontweight(legend_fontweight)
+            if show_grid:
+                ax1_ind.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+            
+            plt.tight_layout()
+            path1 = os.path.join(individual_save_dir, 'density_comparison_peak_density.png')
+            fig1.savefig(path1, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved Panel 1: {path1}")
+            plt.close(fig1)
+            
+            # ===== PANEL 2: Peak Position =====
+            fig2 = plt.figure(figsize=individual_figsize)
+            ax2_ind = fig2.add_subplot(111)
+            
+            for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+                item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+                ax2_ind.plot(item_data['Concentration'], item_data['Peak_Position'],
+                           marker='o', markersize=marker_size, linewidth=line_width,
+                           color=colors[i], alpha=alpha, label=f'{item_id}')
+            
+            ax2_ind.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+            ax2_ind.set_ylabel('Peak Position (Å)', fontsize=label_fontsize, fontweight=label_fontweight)
+            if show_subplot_titles:
+                ax2_ind.set_title('Peak Position Shift', fontsize=label_fontsize, fontweight=title_fontweight)
+            ax2_ind.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+            for label in ax2_ind.get_xticklabels() + ax2_ind.get_yticklabels():
+                label.set_fontweight(tick_fontweight)
+            if show_legend:
+                legend = ax2_ind.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+                for text in legend.get_texts():
+                    text.set_fontweight(legend_fontweight)
+            if show_grid:
+                ax2_ind.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+            
+            plt.tight_layout()
+            path2 = os.path.join(individual_save_dir, 'density_comparison_peak_position.png')
+            fig2.savefig(path2, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved Panel 2: {path2}")
+            plt.close(fig2)
+            
+            # ===== PANEL 3: Coordination Number =====
+            fig3 = plt.figure(figsize=individual_figsize)
+            ax3_ind = fig3.add_subplot(111)
+            
+            for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+                item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+                ax3_ind.plot(item_data['Concentration'], item_data['Coordination_Number'],
+                           marker='o', markersize=marker_size, linewidth=line_width,
+                           color=colors[i], alpha=alpha, label=f'{item_id}')
+            
+            ax3_ind.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+            ax3_ind.set_ylabel('Coordination Number', fontsize=label_fontsize, fontweight=label_fontweight)
+            if show_subplot_titles:
+                ax3_ind.set_title('Integrated Coordination', fontsize=label_fontsize, fontweight=title_fontweight)
+            ax3_ind.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+            for label in ax3_ind.get_xticklabels() + ax3_ind.get_yticklabels():
+                label.set_fontweight(tick_fontweight)
+            if show_legend:
+                legend = ax3_ind.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+                for text in legend.get_texts():
+                    text.set_fontweight(legend_fontweight)
+            if show_grid:
+                ax3_ind.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+            
+            plt.tight_layout()
+            path3 = os.path.join(individual_save_dir, 'density_comparison_coordination.png')
+            fig3.savefig(path3, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved Panel 3: {path3}")
+            plt.close(fig3)
+            
+            # ===== PANEL 4: Shell Width =====
+            fig4 = plt.figure(figsize=individual_figsize)
+            ax4_ind = fig4.add_subplot(111)
+            
+            for i, item_id in enumerate(sorted(density_metrics_df['Salt'].unique())):
+                item_data = density_metrics_df[density_metrics_df['Salt'] == item_id]
+                ax4_ind.plot(item_data['Concentration'], item_data['Shell_Width'],
+                           marker='o', markersize=marker_size, linewidth=line_width,
+                           color=colors[i], alpha=alpha, label=f'{item_id}')
+            
+            ax4_ind.set_xlabel('Concentration (M)', fontsize=label_fontsize, fontweight=label_fontweight)
+            ax4_ind.set_ylabel('Shell Width (Å)', fontsize=label_fontsize, fontweight=label_fontweight)
+            if show_subplot_titles:
+                ax4_ind.set_title('Shell Width (FWHM)', fontsize=label_fontsize, fontweight=title_fontweight)
+            ax4_ind.tick_params(axis='both', labelsize=tick_fontsize, labelcolor='black')
+            for label in ax4_ind.get_xticklabels() + ax4_ind.get_yticklabels():
+                label.set_fontweight(tick_fontweight)
+            if show_legend:
+                legend = ax4_ind.legend(fontsize=legend_fontsize, framealpha=legend_framealpha, loc=legend_loc)
+                for text in legend.get_texts():
+                    text.set_fontweight(legend_fontweight)
+            if show_grid:
+                ax4_ind.grid(alpha=grid_alpha, ls=grid_linestyle, lw=grid_linewidth)
+            
+            plt.tight_layout()
+            path4 = os.path.join(individual_save_dir, 'density_comparison_shell_width.png')
+            fig4.savefig(path4, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Saved Panel 4: {path4}")
+            plt.close(fig4)
+        
+        return fig
+
+    def generate_density_metrics_report(self,
+                                       salts=None,
+                                       ion_type='NA',
+                                       concentrations=None,
+                                       cache_filename='z_analysis_cache_100bins_centered.pkl',
+                                       shell_region_bounds=None,
+                                       smoothing_window=5,
+                                       z_range=None) -> pd.DataFrame:
+        """
+        Generate density metrics DataFrame for multi-concentration/salt comparison.
+        
+        Extracts peak density, peak position, coordination number, and shell width
+        from z-density profiles for comparison analysis.
+        
+        Parameters
+        ----------
+        salts : list of str, optional
+            Salt keys to analyze (e.g., ['NaCl', 'KCl']). If None, uses all available.
+        ion_type : str
+            Ion type to analyze (e.g., 'NA', 'K', 'MG', 'CA')
+        concentrations : list of str, optional
+            Concentrations to analyze (e.g., ['0.11M', '0.2M']). If None, uses all.
+        cache_filename : str
+            Z-analysis cache filename, default='z_analysis_cache_100bins_centered.pkl'
+        shell_region_bounds : tuple, optional
+            (z_min, z_max) for first shell integration. If None, auto-detects peak region.
+        smoothing_window : int
+            Window size for smoothing density profiles before peak detection
+        z_range : tuple, optional
+            (z_min, z_max) to restrict analysis region
+        
+        Returns
+        -------
+        pandas.DataFrame
+            Columns: Salt, Concentration, IonType, Peak_Density, Peak_Position,
+            Coordination_Number, Shell_Width
+        """
+        import pandas as pd
+        import pickle
+        import os
+        from scipy.signal import savgol_filter, find_peaks, peak_widths
+        from scipy.integrate import simpson
+        import re
+        
+        # Determine salts
+        if salts is None:
+            salts = list(self.salt_data.keys())
+        else:
+            salts = [s for s in salts if s in self.salt_data]
+        
+        # Initialize results storage
+        results = []
+        
+        print(f"\n{'='*70}")
+        print(f"Generating Z-Density Metrics Report")
+        print(f"{'='*70}")
+        print(f"  Ion Type: {ion_type}")
+        print(f"  Salts: {', '.join(salts)}")
+        
+        for salt_key in salts:
+            salt_info = self.salt_data[salt_key]
+            conc_keys = list(salt_info['concentrations'].keys())
+            
+            # Filter concentrations if specified
+            if concentrations is not None:
+                conc_keys = [c for c in conc_keys if c in concentrations]
+            
+            # Sort concentrations numerically
+            def _parse_conc(c):
+                m = re.search(r'[\d.]+', c)
+                return float(m.group()) if m else 0.0
+            conc_keys = sorted(conc_keys, key=_parse_conc)
+            
+            for conc_key in conc_keys:
+                conc_info = salt_info['concentrations'][conc_key]
+                folder = conc_info['folder']
+                cache_path = os.path.join(folder, cache_filename)
+                
+                if not os.path.exists(cache_path):
+                    print(f"  ⚠ {salt_key} {conc_key}: cache not found, skipping")
+                    continue
+                
+                # Load cache using safe unpickler (handles MDAnalysis objects gracefully)
+                try:
+                    # Define stubs for MDAnalysis objects
+                    class _TrajectoryStub:
+                        """Stub for trajectory readers to allow unpickling without files."""
+                        def __init__(self, *a, **kw):   pass
+                        def __setstate__(self, s):      pass
+                        def __reduce__(self):           return (self.__class__, ())
+
+                    class _UniverseStub:
+                        """Stub for MDAnalysis Universe."""
+                        def __init__(self, *a, **kw):   pass
+                        @classmethod
+                        def _unpickle_U(cls, *args, **kwargs):
+                            return cls()
+                        def __reduce__(self):           return (self.__class__, ())
+
+                    class _AtomGroupStub:
+                        """Stub for AtomGroup / ResidueGroup / SegmentGroup."""
+                        def __init__(self, *a, **kw):   pass
+                        def __len__(self):              return 0
+                        def __iter__(self):             return iter([])
+                        def __reduce__(self):           return (self.__class__, ())
+
+                    def _unpickle_stub(*a, **kw):
+                        """Stub for MDAnalysis.core.groups._unpickle function."""
+                        return _AtomGroupStub()
+
+                    # Modules whose classes are file-reader stubs
+                    _TRAJ_PREFIXES = (
+                        'MDAnalysis.lib.formats.libmdaxdr',
+                        'MDAnalysis.lib.formats.libdcd',
+                        'MDAnalysis.lib.formats.cython_util',
+                        'MDAnalysis.coordinates.XDR',
+                        'MDAnalysis.coordinates.TRR',
+                        'MDAnalysis.coordinates.XTC',
+                        'MDAnalysis.coordinates.DCD',
+                        'MDAnalysis.coordinates.base',
+                        'MDAnalysis.coordinates.core',
+                    )
+
+                    class _SafeUnpickler(pickle.Unpickler):
+                        def find_class(self, module, name):
+                            # 1. File-reader / trajectory classes → _TrajectoryStub
+                            if any(module.startswith(pfx) for pfx in _TRAJ_PREFIXES):
+                                return _TrajectoryStub
+                            # 2. Universe class (needs _unpickle_U classmethod)
+                            if module == 'MDAnalysis.core.universe' and name == 'Universe':
+                                return _UniverseStub
+                            # 3. AtomGroup module-level _unpickle reconstruction fn
+                            if module == 'MDAnalysis.core.groups' and name == '_unpickle':
+                                return _unpickle_stub
+                            # 4. Other group classes (AtomGroup, ResidueGroup, etc.)
+                            if module == 'MDAnalysis.core.groups':
+                                return _AtomGroupStub
+                            return super().find_class(module, name)
+
+                    with open(cache_path, 'rb') as f:
+                        cache = _SafeUnpickler(f).load()
+                        
+                except Exception as e:
+                    print(f"  ✗ {salt_key} {conc_key}: failed to load cache ({e})")
+                    continue
+                
+                # Extract density profile
+                results_obj = cache['results']
+                if not hasattr(results_obj, 'ion_densities_by_type'):
+                    print(f"  ✗ {salt_key} {conc_key}: no ion densities found")
+                    continue
+                
+                ion_type_upper = ion_type.upper()
+                if ion_type_upper not in results_obj.ion_densities_by_type:
+                    print(f"  ✗ {salt_key} {conc_key}: ion type {ion_type} not found")
+                    continue
+                
+                # Extract z-bins and density arrays from cache
+                z = np.array(cache['z_centers'])
+                density = np.array(results_obj.ion_densities_by_type[ion_type_upper])
+                
+                # Apply z_range filter if specified
+                if z_range is not None:
+                    mask = (z >= z_range[0]) & (z <= z_range[1])
+                    z = z[mask]
+                    density = density[mask]
+                
+                if len(z) == 0 or len(density) == 0:
+                    print(f"  ✗ {salt_key} {conc_key}: empty data after filtering")
+                    continue
+                
+                # Smooth density profile for peak detection
+                if len(density) > smoothing_window:
+                    density_smooth = savgol_filter(density, smoothing_window, 2)
+                else:
+                    density_smooth = density
+                
+                # Find peaks
+                peaks, properties = find_peaks(density_smooth, prominence=0.0001)
+                
+                if len(peaks) == 0:
+                    print(f"  ✗ {salt_key} {conc_key}: no peaks detected")
+                    continue
+                
+                # Get primary peak (highest density)
+                primary_peak_idx = peaks[np.argmax(density_smooth[peaks])]
+                peak_density = density[primary_peak_idx]
+                peak_position = z[primary_peak_idx]
+                
+                # Calculate shell width (FWHM)
+                try:
+                    widths, width_heights, left_ips, right_ips = peak_widths(
+                        density_smooth, [primary_peak_idx], rel_height=0.5)
+                    shell_width = widths[0] * (z[1] - z[0])  # Convert to Angstroms
+                except Exception:
+                    shell_width = np.nan
+                
+                # Calculate coordination number (integrate density in first shell)
+                if shell_region_bounds is not None:
+                    z_min, z_max = shell_region_bounds
+                    mask = (z >= z_min) & (z <= z_max)
+                else:
+                    # Auto-detect: use FWHM region around peak
+                    try:
+                        z_min = z[int(left_ips[0])]
+                        z_max = z[int(right_ips[0])]
+                        mask = (z >= z_min) & (z <= z_max)
+                    except Exception:
+                        # Fallback: ±2 Å around peak
+                        mask = (z >= peak_position - 2.0) & (z <= peak_position + 2.0)
+                
+                coordination_number = simpson(density[mask], z[mask])
+                
+                # Store results
+                results.append({
+                    'Salt': salt_key,
+                    'Concentration': _parse_conc(conc_key),
+                    'IonType': ion_type,
+                    'Peak_Density': peak_density,
+                    'Peak_Position': peak_position,
+                    'Coordination_Number': coordination_number,
+                    'Shell_Width': shell_width
+                })
+                
+                print(f"  ✓ {salt_key} {conc_key}: peak={peak_density:.4f} ions/Å³ @ {peak_position:.2f} Å")
+        
+        print(f"{'='*70}\n")
+        
+        # Create DataFrame
+        df = pd.DataFrame(results)
+        
+        if len(df) == 0:
+            print("⚠ Warning: No metrics extracted")
+        
+        return df
+    
+    
+    def generate_bridging_metrics_report(
+        self,
+        clay_sel='name Ob',
+        ion_sel='auto',
+        molecule_sel='resname api and name O*',
+        cutoff_clay_ion=3.2,
+        cutoff_ion_molecule=3.2,
+        cutoff_clay_ion_divalent=None,
+        cutoff_ion_molecule_divalent=None,
+        angle_threshold=130,
+        require_z_ordering=True
+    ):
+        """
+        Run bridging analysis on-the-fly for all salts/concentrations and extract metrics.
+        
+        Parameters
+        ----------
+        clay_sel : str
+            MDAnalysis selection string for clay surface atoms
+        ion_sel : str
+            MDAnalysis selection string for bridging ions, or 'auto' to auto-detect from salt name
+            Auto-detection maps: NaCl→'resname NA', KCl→'resname K', MgCl2→'resname MG', CaCl2→'resname CA'
+        molecule_sel : str
+            MDAnalysis selection string for molecule atoms
+        cutoff_clay_ion : float
+            Distance cutoff (Å) for clay-ion interaction (monovalent)
+        cutoff_ion_molecule : float
+            Distance cutoff (Å) for ion-molecule interaction (monovalent)
+        cutoff_clay_ion_divalent : float or None
+            Distance cutoff (Å) for clay-ion interaction for divalent ions (Mg²⁺, Ca²⁺).
+            If None, uses cutoff_clay_ion.
+        cutoff_ion_molecule_divalent : float or None
+            Distance cutoff (Å) for ion-molecule interaction for divalent ions (Mg²⁺, Ca²⁺).
+            If None, uses cutoff_ion_molecule.
+        angle_threshold : float
+            Minimum Clay-Ion-Molecule angle (degrees) for bridging
+        require_z_ordering : bool
+            If True, ion must be between clay and molecule in Z
+        
+        Returns
+        -------
+        pandas.DataFrame
+            Metrics for each salt/concentration with columns:
+            - Salt, Concentration, Frequency, Mean_Angle, Mean_Clay_Dist, Mean_Mol_Dist
+        """
+        from density_scatter import RMSDClusterAnalyzer
+        import MDAnalysis as mda
+        import numpy as np
+        import re
+        import os
+        import io
+        import contextlib
+        
+        # Helper function to parse concentration from string like "0.5M"
+        def _parse_conc(c):
+            m = re.search(r'[\d.]+', c)
+            return float(m.group()) if m else 0.0
+        
+        # Divalent salts — use dedicated cutoffs if provided
+        divalent_salts = {'MgCl2', 'CaCl2'}
+        _cutoff_clay_ion_div = cutoff_clay_ion_divalent if cutoff_clay_ion_divalent is not None else cutoff_clay_ion
+        _cutoff_ion_mol_div  = cutoff_ion_molecule_divalent if cutoff_ion_molecule_divalent is not None else cutoff_ion_molecule
+
+        print(f"{'='*70}")
+        print("Generating Bridging Metrics Report")
+        print(f"{'='*70}\n")
+        print(f"Clay selection:    {clay_sel}")
+        print(f"Ion selection:     {ion_sel}")
+        print(f"Molecule selection:{molecule_sel}")
+        print(f"Cutoffs (monovalent): Clay-Ion={cutoff_clay_ion}Å, Ion-Mol={cutoff_ion_molecule}Å")
+        print(f"Cutoffs (divalent):   Clay-Ion={_cutoff_clay_ion_div}Å, Ion-Mol={_cutoff_ion_mol_div}Å")
+        print(f"Angle threshold: {angle_threshold}°\n")
+        
+        # Ion auto-detection mapping
+        ion_mapping = {
+            'NaCl': 'resname NA',
+            'KCl': 'resname K',
+            'MgCl2': 'resname MG',
+            'CaCl2': 'resname CA',
+            'No_Salt': None  # Skip for No_Salt
+        }
+        
+        results = []
+        
+        for salt_key, salt_info in self.salt_data.items():
+            print(f"Salt: {salt_key}")
+            print(f"{'-'*70}")
+            
+            # Handle nested structure with 'concentrations' key
+            if 'concentrations' in salt_info:
+                concentrations = salt_info['concentrations']
+            else:
+                concentrations = {k: v for k, v in salt_info.items() if isinstance(v, dict) and 'folder' in v}
+            
+            for conc_key, conc_info in concentrations.items():
+                print(f"  Concentration: {conc_key}")
+                
+                # Get trajectory files from folder
+                folder = conc_info['folder']
+                
+                # Try common trajectory file names
+                possible_tpr = [
+                    os.path.join(folder, 'nvt.tpr'),
+                    os.path.join(folder, 'md.tpr'),
+                    os.path.join(folder, 'npt.tpr')
+                ]
+                possible_xtc = [
+                    os.path.join(folder, 'nvt.xtc'),
+                    os.path.join(folder, 'md.xtc'),
+                    os.path.join(folder, 'npt.xtc')
+                ]
+                
+                tpr_file = None
+                xtc_file = None
+                
+                for tpr in possible_tpr:
+                    if os.path.exists(tpr):
+                        tpr_file = tpr
+                        break
+                
+                for xtc in possible_xtc:
+                    if os.path.exists(xtc):
+                        xtc_file = xtc
+                        break
+                
+                if not tpr_file or not xtc_file:
+                    print(f"    ⚠ Skipping - trajectory files not found in {folder}")
+                    continue
+                
+                # Determine ion selection
+                if ion_sel == 'auto':
+                    current_ion_sel = ion_mapping.get(salt_key)
+                    if current_ion_sel is None:
+                        print(f"    ⚠ Skipping - No ion for {salt_key} (No_Salt system)")
+                        continue
+                else:
+                    current_ion_sel = ion_sel
+                
+                print(f"    Using: {os.path.basename(tpr_file)}, {os.path.basename(xtc_file)}")
+                print(f"    Ion selection: {current_ion_sel}")
+                
+                # Choose cutoffs based on mono- vs divalent
+                is_divalent = salt_key in divalent_salts
+                c_clay_ion = _cutoff_clay_ion_div if is_divalent else cutoff_clay_ion
+                c_ion_mol  = _cutoff_ion_mol_div  if is_divalent else cutoff_ion_molecule
+                
+                # Initialize analyzer (no arguments)
+                analyzer = RMSDClusterAnalyzer()
+                
+                # Build dummy single-cluster structure
+                u_tmp = mda.Universe(tpr_file, xtc_file)
+                n_frames = len(u_tmp.trajectory)
+                del u_tmp
+                
+                analyzer.cluster_labels = np.zeros(n_frames, dtype=int)
+                analyzer.cluster_centers = np.array([[0, 0]])
+                analyzer.time = np.arange(n_frames)
+                
+                # Load trajectory — no cluster/RMSD noise
+                analyzer.load_cluster_trajectories(tpr_file, xtc_file, cluster_ids=[0], verbose=False)
+                print(f"    ✓ Loaded {n_frames} frames")
+                
+                # Run bridging analysis — suppress per-frame verbose output
+                _sink2 = io.StringIO()
+                with contextlib.redirect_stdout(_sink2):
+                    report = analyzer.generate_bridging_report(
+                        clay_sel=clay_sel,
+                        ion_sel=current_ion_sel,
+                        molecule_sel=molecule_sel,
+                        cutoff_clay_ion=c_clay_ion,
+                        cutoff_ion_molecule=c_ion_mol,
+                        angle_threshold=angle_threshold,
+                        require_z_ordering=require_z_ordering,
+                        cluster_ids=[0],
+                        compare_angles=False,
+                        analyze_distances=False,
+                        extract_frames=False,
+                        display_tables=False,
+                        return_dataframe=False
+                    )
+                
+                # Extract metrics from bridging_results
+                bridging_results = report['bridging_results']
+                
+                # Aggregate across clusters (if multiple clusters, average)
+                frequencies = []
+                mean_angles = []
+                mean_clay_dists = []
+                mean_mol_dists = []
+                
+                for cluster_id, data in bridging_results.items():
+                    frequencies.append(data['bridge_frequency'])
+                    if data['bridge_frequency'] > 0:
+                        mean_angles.append(data['mean_bridge_angle'])
+                        mean_clay_dists.append(data['mean_distance_clay'])
+                        mean_mol_dists.append(data['mean_distance_mol'])
+                
+                # Calculate averages
+                avg_frequency = np.mean(frequencies) if frequencies else 0.0
+                avg_angle = np.mean(mean_angles) if mean_angles else np.nan
+                avg_clay_dist = np.mean(mean_clay_dists) if mean_clay_dists else np.nan
+                avg_mol_dist = np.mean(mean_mol_dists) if mean_mol_dists else np.nan
+                
+                results.append({
+                    'Salt': salt_key,
+                    'Concentration': _parse_conc(conc_key),
+                    'Frequency': avg_frequency,
+                    'Mean_Angle': avg_angle,
+                    'Mean_Clay_Dist': avg_clay_dist,
+                    'Mean_Mol_Dist': avg_mol_dist
+                })
+                
+                print(f"    Frequency: {avg_frequency:.2f}%, Angle: {avg_angle:.1f}°, "
+                      f"Clay-Dist: {avg_clay_dist:.2f}Å, Mol-Dist: {avg_mol_dist:.2f}Å")
+        
+        print(f"\n{'='*70}\n")
+        
+        # Create DataFrame
+        df = pd.DataFrame(results)
+        
+        if len(df) == 0:
+            print("⚠ Warning: No metrics extracted")
+        
+        return df
+    
+    
+    def plot_bridging_metrics_comparison(
+        self,
+        df,
+        save_individual_figures=False,
+        output_prefix='bridging_comparison',
+        dpi=600
+    ):
+        """
+        Plot 4-panel bridging metrics comparison across salts/concentrations.
+        
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Output from generate_bridging_metrics_report()
+        save_individual_figures : bool
+            If True, save each panel as separate figure
+        output_prefix : str
+            Filename prefix for saved figures
+        dpi : int
+            Resolution for saved figures
+        
+        Returns
+        -------
+        fig, axes : matplotlib figure and axes
+        """
+        import matplotlib.pyplot as plt
+        import matplotlib as mpl
+        
+        # Set publication styling
+        mpl.rcParams['font.family'] = 'Arial'
+        mpl.rcParams['font.size'] = 11
+        mpl.rcParams['axes.linewidth'] = 1.2
+        mpl.rcParams['xtick.major.width'] = 1.2
+        mpl.rcParams['ytick.major.width'] = 1.2
+        
+        # Create figure with 4 subplots
+        fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+        axes = axes.flatten()
+        
+        # Color palette
+        salts = df['Salt'].unique()
+        colors = plt.cm.tab10(np.linspace(0, 1, len(salts)))
+        color_map = dict(zip(salts, colors))
+        
+        # Panel 1: Bridging Frequency
+        ax = axes[0]
+        for salt in salts:
+            salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+            ax.plot(salt_data['Concentration'], salt_data['Frequency'],
+                   marker='o', linewidth=2, markersize=8, label=salt,
+                   color=color_map[salt])
+        ax.set_xlabel('Concentration (M)', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Bridging Frequency (%)', fontsize=13, fontweight='bold')
+        ax.set_title('(A) Bridging Frequency', fontsize=14, fontweight='bold', loc='left')
+        ax.legend(frameon=False, fontsize=10)
+        ax.grid(True, alpha=0.3, linestyle='--')
+        
+        # Panel 2: Mean Angle
+        ax = axes[1]
+        for salt in salts:
+            salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+            # Filter out NaN values
+            mask = ~salt_data['Mean_Angle'].isna()
+            if mask.sum() > 0:
+                ax.plot(salt_data.loc[mask, 'Concentration'], 
+                       salt_data.loc[mask, 'Mean_Angle'],
+                       marker='o', linewidth=2, markersize=8, label=salt,
+                       color=color_map[salt])
+        ax.set_xlabel('Concentration (M)', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Mean Clay-Ion-Mol Angle (°)', fontsize=13, fontweight='bold')
+        ax.set_title('(B) Bridging Angle', fontsize=14, fontweight='bold', loc='left')
+        ax.legend(frameon=False, fontsize=10)
+        ax.grid(True, alpha=0.3, linestyle='--')
+        
+        # Panel 3: Clay-Ion Distance
+        ax = axes[2]
+        for salt in salts:
+            salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+            mask = ~salt_data['Mean_Clay_Dist'].isna()
+            if mask.sum() > 0:
+                ax.plot(salt_data.loc[mask, 'Concentration'],
+                       salt_data.loc[mask, 'Mean_Clay_Dist'],
+                       marker='o', linewidth=2, markersize=8, label=salt,
+                       color=color_map[salt])
+        ax.set_xlabel('Concentration (M)', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Clay-Ion Distance (Å)', fontsize=13, fontweight='bold')
+        ax.set_title('(C) Clay-Ion Distance', fontsize=14, fontweight='bold', loc='left')
+        ax.legend(frameon=False, fontsize=10)
+        ax.grid(True, alpha=0.3, linestyle='--')
+        
+        # Panel 4: Ion-Molecule Distance
+        ax = axes[3]
+        for salt in salts:
+            salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+            mask = ~salt_data['Mean_Mol_Dist'].isna()
+            if mask.sum() > 0:
+                ax.plot(salt_data.loc[mask, 'Concentration'],
+                       salt_data.loc[mask, 'Mean_Mol_Dist'],
+                       marker='o', linewidth=2, markersize=8, label=salt,
+                       color=color_map[salt])
+        ax.set_xlabel('Concentration (M)', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Ion-Molecule Distance (Å)', fontsize=13, fontweight='bold')
+        ax.set_title('(D) Ion-Molecule Distance', fontsize=14, fontweight='bold', loc='left')
+        ax.legend(frameon=False, fontsize=10)
+        ax.grid(True, alpha=0.3, linestyle='--')
+        
+        plt.tight_layout()
+        
+        # Save combined figure
+        combined_path = f'{output_prefix}_combined.png'
+        plt.savefig(combined_path, dpi=dpi, bbox_inches='tight')
+        print(f"✓ Saved combined figure: {combined_path}")
+        
+        # Save individual panels if requested
+        if save_individual_figures:
+            panel_names = ['frequency', 'angle', 'clay_distance', 'mol_distance']
+            titles = ['Bridging Frequency', 'Bridging Angle', 
+                     'Clay-Ion Distance', 'Ion-Molecule Distance']
+            
+            for idx, (panel_name, title) in enumerate(zip(panel_names, titles)):
+                fig_single, ax_single = plt.subplots(figsize=(7, 5))
+                
+                # Re-plot the specific panel
+                if idx == 0:  # Frequency
+                    for salt in salts:
+                        salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+                        ax_single.plot(salt_data['Concentration'], salt_data['Frequency'],
+                                      marker='o', linewidth=2, markersize=8, label=salt,
+                                      color=color_map[salt])
+                    ax_single.set_ylabel('Bridging Frequency (%)', fontsize=13, fontweight='bold')
+                elif idx == 1:  # Angle
+                    for salt in salts:
+                        salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+                        mask = ~salt_data['Mean_Angle'].isna()
+                        if mask.sum() > 0:
+                            ax_single.plot(salt_data.loc[mask, 'Concentration'],
+                                          salt_data.loc[mask, 'Mean_Angle'],
+                                          marker='o', linewidth=2, markersize=8, label=salt,
+                                          color=color_map[salt])
+                    ax_single.set_ylabel('Mean Clay-Ion-Mol Angle (°)', fontsize=13, fontweight='bold')
+                elif idx == 2:  # Clay distance
+                    for salt in salts:
+                        salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+                        mask = ~salt_data['Mean_Clay_Dist'].isna()
+                        if mask.sum() > 0:
+                            ax_single.plot(salt_data.loc[mask, 'Concentration'],
+                                          salt_data.loc[mask, 'Mean_Clay_Dist'],
+                                          marker='o', linewidth=2, markersize=8, label=salt,
+                                          color=color_map[salt])
+                    ax_single.set_ylabel('Clay-Ion Distance (Å)', fontsize=13, fontweight='bold')
+                else:  # Mol distance
+                    for salt in salts:
+                        salt_data = df[df['Salt'] == salt].sort_values('Concentration')
+                        mask = ~salt_data['Mean_Mol_Dist'].isna()
+                        if mask.sum() > 0:
+                            ax_single.plot(salt_data.loc[mask, 'Concentration'],
+                                          salt_data.loc[mask, 'Mean_Mol_Dist'],
+                                          marker='o', linewidth=2, markersize=8, label=salt,
+                                          color=color_map[salt])
+                    ax_single.set_ylabel('Ion-Molecule Distance (Å)', fontsize=13, fontweight='bold')
+                
+                ax_single.set_xlabel('Concentration (M)', fontsize=13, fontweight='bold')
+                ax_single.set_title(title, fontsize=14, fontweight='bold')
+                ax_single.legend(frameon=False, fontsize=10)
+                ax_single.grid(True, alpha=0.3, linestyle='--')
+                
+                single_path = f'{output_prefix}_{panel_name}.png'
+                fig_single.savefig(single_path, dpi=dpi, bbox_inches='tight')
+                plt.close(fig_single)
+                print(f"✓ Saved {panel_name} panel: {single_path}")
+        
+        return fig, axes
+    
+    def list_available_rdf_pairs(
+        self,
+        salt_key=None,
+        concentration=None,
+        print_summary=True
+    ):
+        """
+        Scan cache files and list all available RDF pairs for each system.
+        
+        Parameters
+        ----------
+        salt_key : str, optional
+            If provided, only list pairs for this salt. Otherwise list all salts.
+        concentration : str, optional
+            If provided, only list pairs for this concentration.
+        print_summary : bool, default True
+            Print a summary table of available pairs.
+        
+        Returns
+        -------
+        dict
+            Nested dict: {salt_key: {conc_key: {set of rdf_pair strings like 'O1-NA'}}}
+        """
+        import numpy as np
+        from pathlib import Path
+        
+        available_pairs = {}
+        
+        # Determine which salts to check
+        salts_to_check = [salt_key] if salt_key else [k for k in self.salt_data.keys() if k != 'No_Salt']
+        
+        for sk in salts_to_check:
+            if sk not in self.salt_data:
+                continue
+            
+            available_pairs[sk] = {}
+            
+            concentrations_to_check = [concentration] if concentration else list(self.salt_data[sk]['concentrations'].keys())
+            
+            for conc in concentrations_to_check:
+                if conc not in self.salt_data[sk]['concentrations']:
+                    continue
+                
+                folder = Path(self.salt_data[sk]['concentrations'][conc]['folder'])
+                cache_files = list(folder.glob('rdf_cache_*.npz'))
+                
+                pairs_found = set()
+                
+                for cache_file in cache_files:
+                    try:
+                        with np.load(cache_file, allow_pickle=True) as data:
+                            if 'group1_sel' not in data.files or 'group2_sel' not in data.files:
+                                continue
+                            
+                            g1 = str(data['group1_sel'].item() if hasattr(data['group1_sel'], 'item') else data['group1_sel'])
+                            g2 = str(data['group2_sel'].item() if hasattr(data['group2_sel'], 'item') else data['group2_sel'])
+                            
+                            # Extract simple atom names from selections
+                            # e.g., "name O1" -> "O1", "name NA" -> "NA"
+                            if g1.startswith('name ') and len(g1.split()) == 2:
+                                atom1 = g1.split()[1].upper()
+                            else:
+                                continue  # Skip complex selections
+                            
+                            if g2.startswith('name ') and len(g2.split()) == 2:
+                                atom2 = g2.split()[1].upper()
+                            else:
+                                continue
+                            
+                            pairs_found.add(f"{atom1}-{atom2}")
+                    except Exception:
+                        continue
+                
+                if pairs_found:
+                    available_pairs[sk][conc] = pairs_found
+        
+        if print_summary:
+            print("\n" + "="*80)
+            print("Available RDF Pairs in Cache Files")
+            print("="*80)
+            
+            for sk in available_pairs:
+                salt_label = self.salt_data[sk]['label']
+                print(f"\n{salt_label}:")
+                for conc in sorted(available_pairs[sk].keys()):
+                    conc_label = self.salt_data[sk]['concentrations'][conc]['label']
+                    pairs = sorted(available_pairs[sk][conc])
+                    print(f"  {conc_label:10} → {', '.join(pairs)}")
+        
+        return available_pairs
+    
+    @staticmethod
+    def create_chloride_equivalence_map(
+        monovalent_salts=['NaCl', 'KCl'],
+        divalent_salts=['MgCl2', 'CaCl2'],
+        conc_pairs=[('0.06M', '0.11M'), ('0.11M', '0.2M'), ('0.21M', '0.41M'), ('0.42M', '0.81M')]
+    ):
+        """
+        Create a concentration equivalence mapping for comparing monovalent and divalent
+        salts at equivalent chloride concentrations.
+        
+        Parameters
+        ----------
+        monovalent_salts : list of str
+            Salt keys for monovalent salts (1:1 salts like NaCl, KCl).
+        divalent_salts : list of str
+            Salt keys for divalent salts (1:2 salts like MgCl₂, CaCl₂).
+        conc_pairs : list of tuples
+            Pairs mapping (divalent_conc, monovalent_conc) with equivalent Cl⁻.
+            Example: [('0.06M', '0.11M')] means 0.06M MgCl₂ ≈ 0.11M NaCl (both ~0.12M Cl⁻).
+        
+        Returns
+        -------
+        dict
+            Concentration equivalence mapping suitable for compare_atom_specific_rdfs() and
+            compare_cation_hydration_by_binding_mode() methods.
+            
+        Examples
+        --------
+        >>> conc_equiv = SaltComparison.create_chloride_equivalence_map()
+        >>> # Use in comparisons
+        >>> salt_comp.compare_atom_specific_rdfs(
+        ...     rdf_pair='O1-NA',
+        ...     mode='by_salt',
+        ...     concentration='0.11M',  # Nominal concentration (monovalent reference)
+        ...     conc_equivalence=conc_equiv,  # MgCl₂/CaCl₂ will use 0.06M data
+        ...     detect_peaks=True
+        ... )
+        """
+        conc_map = {}
+        
+        # Monovalent salts map 1:1 (their concentration = equivalent concentration)
+        for salt in monovalent_salts:
+            conc_map[salt] = {equiv: equiv for divalent, equiv in conc_pairs}
+        
+        # Divalent salts map their actual concentration to equivalent monovalent
+        for salt in divalent_salts:
+            conc_map[salt] = {divalent: equiv for divalent, equiv in conc_pairs}
+        
+        return conc_map
+    
+    def compare_atom_specific_rdfs(
+        self,
+        rdf_pair,  # e.g., 'O1-NA', 'O2-NA', 'O3-CA'
+        mode='by_concentration',
+        salt_key=None,
+        concentration=None,
+        salts=None,
+        concentrations=None,
+        conc_equivalence=None,  # For comparing equivalent Cl⁻ concentrations
+        # Peak detection
+        peak_stats=None,  # Optional: pre-computed peak statistics
+        detect_peaks=True,
+        peak_prominence=0.1,
+        peak_width=2,
+        label_height_threshold=2,
+        max_labeled_peaks=3,
+        mark_fwhm=False,
+        mark_area=False,
+        # Axes limits
+        xlim=None,
+        ylim=None,
+        # Line styling
+        linewidth=3,
+        line_alpha=0.85,
+        conc_colors=None,
+        linestyles=None,
+        fill_curves=False,
+        fill_alpha=0.15,
+        # Fonts
+        label_fontsize=22,
+        label_fontweight='bold',
+        tick_fontsize=18,
+        # Legend
+        show_legend=True,
+        legend_fontsize=14,
+        legend_fontweight='bold',
+        legend_framealpha=0.0,
+        legend_ncol=1,
+        legend_location='best',  # Can be string ('upper right') or tuple (x, y) in axes coords
+        legend_bbox=None,
+        # Grid
+        show_grid=True,
+        grid_alpha=0.3,
+        # Labels / title
+        xlabel_text='r (Å)',
+        ylabel_text='g(r)',
+        title_text=None,
+        show_title=True,
+        title_fontsize=14,
+        title_fontweight='bold',
+        # Figure / save
+        figsize=(8, 6),
+        dpi=600,
+        save_plot=True,
+        output_prefix=None,
+        # Misc
+        print_summary=True,
+        force_rerun=False,
+    ):
+        """
+        Compare atom-specific RDFs (e.g., O1-NA, O2-NA) across salts/concentrations
+        with peak marker overlays.
+        
+        Scans `.rdf_cache/` directories for cached RDF files, identifies the requested
+        atom pair, and overlays g(r) curves with optional peak detection markers.
+        
+        Parameters
+        ----------
+        rdf_pair : str
+            Atom pair to plot. Format: '{atom1}-{atom2}'.
+            Examples: 'O1-NA', 'O2-NA', 'O3-CA', 'O1-MG'
+        mode : str
+            'by_concentration' — one salt, all concentrations overlaid (requires salt_key).
+            'by_salt' — one concentration, all salts overlaid (requires concentration).
+        salt_key : str
+            Salt key (e.g., 'NaCl'). Required for mode='by_concentration'.
+        concentration : str
+            Concentration key (e.g., '0.11M'). Required for mode='by_salt'.
+        salts : list of str, optional
+            Subset of salt keys for mode='by_salt'.
+        concentrations : list of str, optional
+            Subset of concentration keys for mode='by_concentration'.
+        conc_equivalence : dict, optional
+            Maps salt keys to concentration equivalence dict for comparing systems
+            with equivalent chloride concentrations. Format:
+            {salt_key: {actual_conc: equivalent_conc}}
+            Example: {'MgCl2': {'0.06M': '0.11M', '0.11M': '0.2M', '0.21M': '0.41M', '0.42M': '0.81M'},
+                      'CaCl2': {'0.06M': '0.11M', '0.11M': '0.2M', '0.21M': '0.41M', '0.42M': '0.81M'}}
+            When mode='by_salt' with concentration='0.11M', divalent salts will load their 0.06M data
+            (which has equivalent Cl⁻ concentration).
+        peak_stats : dict, optional
+            Pre-computed peak statistics from peak detection analysis.
+            If None and detect_peaks=True, will detect peaks automatically.
+        detect_peaks : bool
+            Whether to detect and mark peaks on the RDFs.
+        peak_prominence : float
+            Minimum prominence for peak detection.
+        peak_width : int
+            Minimum width (in bins) for peak detection.
+        label_height_threshold : float
+            Minimum g(r) height for peak labels.
+        max_labeled_peaks : int
+            Maximum number of peaks to label.
+        mark_fwhm : bool
+            Whether to mark peak FWHM.
+        mark_area : bool
+            Whether to shade peak areas.
+        xlim, ylim : tuple, optional
+            Axis limits.
+        linewidth : float
+            Line width for RDF curves.
+        line_alpha : float
+            Transparency for RDF curves.
+        conc_colors : list, optional
+        linewidth : float, default=3
+            Line width for RDF curves.
+        line_alpha : float
+            Transparency for RDF curves.
+        conc_colors : list, optional
+            Custom colors for concentrations (mode='by_concentration').
+        linestyles : list, optional
+            Line styles for different series.
+        fill_curves : bool
+            Whether to fill area under curves.
+        fill_alpha : float
+            Transparency for curve fills.
+        label_fontsize : int, default=22
+            Axis label font size.
+        label_fontweight : str, default='bold'
+            Axis label font weight.
+        tick_fontsize : int, default=18
+            Tick label font size.
+        show_legend : bool
+            Whether to show legend.
+        legend_fontsize : int, default=14
+            Legend font size.
+        legend_fontweight : str, default='bold'
+            Legend font weight.
+        legend_framealpha : float, default=0.0
+            Legend frame transparency (0=transparent, 1=opaque).
+        legend_ncol : int
+            Number of legend columns.
+        legend_location : str or tuple
+            Legend location. Can be:
+            - String: 'best', 'upper right', 'lower left', etc.
+            - Tuple: (x, y) coordinates in axes fraction (0-1).
+              Example: (0.02, 0.98) = top-left, (0.98, 0.02) = bottom-right
+        legend_bbox : tuple, optional
+            Explicit bbox_to_anchor for legend. Overrides location tuple.
+        show_grid : bool
+            Whether to show grid.
+        xlabel_text, ylabel_text, title_text : str
+            Axis labels and title.
+        figsize : tuple, default=(8, 6)
+            Figure size in inches.
+        dpi : int, default=600
+            Resolution for saved figure.
+        save_plot : bool
+            Whether to save the figure.
+        output_prefix : str, optional
+            Prefix for output filename.
+        print_summary : bool
+            Whether to print summary statistics.
+        force_rerun : bool
+            Ignore cached data.
+            
+        Returns
+        -------
+        fig, ax
+            Matplotlib figure and axes objects.
+            
+        Examples
+        --------
+        >>> # Compare O1-NA RDFs for NaCl across concentrations
+        >>> salt_comp.compare_atom_specific_rdfs(
+        ...     rdf_pair='O1-NA',
+        ...     mode='by_concentration',
+        ...     salt_key='NaCl',
+        ...     detect_peaks=True,
+        ...     max_labeled_peaks=3,
+        ...     linewidth=3,
+        ...     label_fontsize=22,
+        ...     legend_location=(0.02, 0.98)  # top-left
+        ... )
+        >>>
+        >>> # Compare O2-NA RDFs across salts at 0.11M
+        >>> salt_comp.compare_atom_specific_rdfs(
+        ...     rdf_pair='O2-NA',
+        ...     mode='by_salt',
+        ...     concentration='0.11M',
+        ...     detect_peaks=True
+        ... )
+        """
+        from scipy.signal import find_peaks
+        import hashlib
+        
+        # Parse rdf_pair
+        parts = rdf_pair.split('-')
+        if len(parts) != 2:
+            raise ValueError(f"rdf_pair must be 'atom1-atom2' format, got '{rdf_pair}'")
+        atom1, atom2 = parts[0].strip(), parts[1].strip()
+        
+        # Validate mode and required parameters
+        if mode == 'by_concentration':
+            if salt_key is None:
+                raise ValueError("mode='by_concentration' requires salt_key")
+            if salt_key not in self.salt_data:
+                raise ValueError(f"salt_key '{salt_key}' not found")
+            salts_to_compare = [salt_key]
+            if concentrations is None:
+                concentrations = list(self.salt_data[salt_key]['concentrations'].keys())
+        elif mode == 'by_salt':
+            if concentration is None:
+                raise ValueError("mode='by_salt' requires concentration")
+            # Filter out No_Salt - it doesn't have standard concentration labels
+            salts_to_compare = salts if salts else [k for k in self.salt_data.keys() if k != 'No_Salt']
+            concentrations = [concentration]
+        else:
+            raise ValueError(f"mode must be 'by_concentration' or 'by_salt', got '{mode}'")
+        
+        print(f"\n{'='*80}")
+        print(f"Comparing Atom-Specific RDFs: {rdf_pair}")
+        print(f"Mode: {mode}")
+        print('='*80)
+        
+        # Load RDF data from top-level cache files (rdf_cache_*.npz)
+        rdf_data = {}  # {salt_key: {conc_key: {'r': array, 'g_r': array}}}
+        
+        for salt_key in salts_to_compare:
+            rdf_data[salt_key] = {}
+            salt_label = self.salt_data[salt_key]['label']
+            
+            for conc_key in concentrations:
+                # Handle concentration equivalence for comparing monovalent/divalent salts
+                # When mode='by_salt' with concentration='0.11M' and conc_equivalence maps
+                # MgCl2 0.06M -> 0.11M, we load 0.06M data but label it as 0.11M equivalent
+                actual_conc = conc_key
+                if mode == 'by_salt' and conc_equivalence and salt_key in conc_equivalence:
+                    # Find which actual concentration maps to the requested equivalent
+                    for actual, equiv in conc_equivalence[salt_key].items():
+                        if equiv == conc_key:
+                            actual_conc = actual
+                            break
+                
+                if actual_conc not in self.salt_data[salt_key]['concentrations']:
+                    continue
+                
+                conc_info = self.salt_data[salt_key]['concentrations'][actual_conc]
+                folder = Path(conc_info['folder'])
+                
+                # Scan for matching RDF cache files at top level
+                cache_files = list(folder.glob('rdf_cache_*.npz'))
+                
+                if len(cache_files) == 0:
+                    print(f"⚠ {salt_label:<10} {actual_conc:<10} No RDF cache files found")
+                    continue
+                
+                # Find file matching the requested pair
+                found_match = False
+                for cache_file in cache_files:
+                    try:
+                        with np.load(cache_file, allow_pickle=True) as data:
+                            # Check if this file contains the requested pair
+                            # Top-level cache files have group1_sel and group2_sel as direct keys
+                            if 'group1_sel' not in data.files or 'group2_sel' not in data.files:
+                                continue
+                            
+                            # Extract selections (stored as numpy arrays or strings)
+                            group1_sel = str(data['group1_sel'].item() if hasattr(data['group1_sel'], 'item') else data['group1_sel'])
+                            group2_sel = str(data['group2_sel'].item() if hasattr(data['group2_sel'], 'item') else data['group2_sel'])
+                            
+                            # STRICT matching: atom-specific RDFs only (no composite selections)
+                            # Rejects: "resname api and (name O1 or name O3)" - GROUP RDF
+                            # Accepts: "name O1" - ATOM-SPECIFIC RDF
+                            # Case-insensitive matching for ions (NA, Na, na)
+                            import re
+                            
+                            atom1_lower = atom1.lower()
+                            atom2_lower = atom2.lower()
+                            group1_lower = group1_sel.lower().strip()
+                            group2_lower = group2_sel.lower().strip()
+                            
+                            # Check for EXACT single-atom selection (reject composite selections)
+                            # Pattern: must be exactly "name ATOM" with optional whitespace
+                            # Must NOT contain: 'or', 'and', parentheses (indicates group selection)
+                            def is_single_atom_selection(selection_str, atom_name):
+                                """Check if selection is EXACTLY 'name ATOM' (not part of group)"""
+                                # Check for exact match first
+                                if selection_str == f'name {atom_name}':
+                                    return True
+                                
+                                # Reject if it's a composite selection
+                                if any(keyword in selection_str for keyword in [' or ', ' and ', '(', ')', 'resname']):
+                                    return False
+                                
+                                # Check for word-boundary match: "name O1" but not "name O10"
+                                pattern = rf'\bname\s+{re.escape(atom_name)}\b'
+                                return bool(re.search(pattern, selection_str))
+                            
+                            atom1_match = is_single_atom_selection(group1_lower, atom1_lower)
+                            atom2_match = is_single_atom_selection(group2_lower, atom2_lower)
+                            
+                            if atom1_match and atom2_match:
+                                # Load RDF data
+                                r = data['bins'] if 'bins' in data else data['r']
+                                g_r = data['rdf'] if 'rdf' in data else data['g_r']
+                                
+                                rdf_data[salt_key][conc_key] = {
+                                    'r': r,
+                                    'g_r': g_r,
+                                    'group1_sel': group1_sel,
+                                    'group2_sel': group2_sel
+                                }
+                                print(f"✓ {salt_label:<10} {conc_key:<10} Loaded RDF: {cache_file.name}")
+                                print(f"    {group1_sel} <-> {group2_sel}")
+                                found_match = True
+                                break
+                    except Exception as e:
+                        continue
+                
+                if not found_match:
+                    print(f"⚠ {salt_label:<10} {conc_key:<10} No matching RDF for {rdf_pair}")
+        
+        # Check if we have any data
+        total_series = sum(len(concs) for concs in rdf_data.values())
+        if total_series == 0:
+            print(f"\n❌ No RDF data found for {rdf_pair}")
+            print(f"\n💡 Tip: Use salt_comp.list_available_rdf_pairs() to see what RDF pairs exist in your cache files.")
+            print(f"   You may need to calculate {rdf_pair} RDFs first using MolecularAnalysis.calculate_rdf()")
+            return None, None
+        
+        print(f"\n✓ Loaded {total_series} RDF series")
+        
+        # Create figure
+        fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
+        
+        # Gradient shading helper (matches compare_organic_rdfs_single_axes)
+        def _gradient_shades(base_color, n):
+            """n shades from 35% (lightest/lowest conc) to 100% (darkest/highest conc)."""
+            import matplotlib.colors as mc
+            rgba = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+        
+        # Set up colors and linestyles
+        if mode == 'by_concentration':
+            # Gradient from light to dark for increasing concentration
+            if conc_colors is None:
+                salt_color = self.salt_data[salt_key]['color']
+                n_conc = len(concentrations)
+                conc_colors = _gradient_shades(salt_color, n_conc)
+        else:  # by_salt
+            # Different colors for different salts
+            conc_colors = [self.salt_data[sk]['color'] for sk in salts_to_compare]
+        
+        # Plot RDFs
+        plot_idx = 0
+        
+        if mode == 'by_concentration':
+            for conc_key in concentrations:
+                if conc_key not in rdf_data[salt_key]:
+                    continue
+                
+                data = rdf_data[salt_key][conc_key]
+                r, g_r = data['r'], data['g_r']
+                conc_label = self.salt_data[salt_key]['concentrations'][conc_key]['label']
+                
+                # Plot RDF - suppress from auto-legend (handled explicitly below)
+                ax.plot(r, g_r, 
+                        label='_nolegend_',
+                        color=conc_colors[plot_idx],
+                        linewidth=linewidth,
+                        alpha=line_alpha)
+                
+                # Fill under curve if requested
+                if fill_curves:
+                    ax.fill_between(r, 0, g_r, 
+                                   color=conc_colors[plot_idx],
+                                   alpha=fill_alpha)
+                
+                plot_idx += 1
+        
+        else:  # by_salt
+            for salt_key in salts_to_compare:
+                if concentration not in rdf_data[salt_key]:
+                    continue
+                
+                data = rdf_data[salt_key][concentration]
+                r, g_r = data['r'], data['g_r']
+                salt_label = self.salt_data[salt_key]['label']
+                
+                # Plot RDF
+                ax.plot(r, g_r,
+                        color=conc_colors[plot_idx],
+                        linewidth=linewidth,
+                        alpha=line_alpha,
+                        label=salt_label)
+                
+                # Fill under curve if requested
+                if fill_curves:
+                    ax.fill_between(r, 0, g_r,
+                                   color=conc_colors[plot_idx],
+                                   alpha=fill_alpha)
+                
+                plot_idx += 1
+        
+        # Styling
+        ax.set_xlabel(xlabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+        
+        if title_text is None:
+            if mode == 'by_concentration':
+                salt_label = self.salt_data[salt_key]['label']
+                title_text = f'{rdf_pair} RDF Comparison: {salt_label} Across Concentrations'
+            else:
+                # Find a salt that has this concentration loaded
+                conc_label = concentration
+                for sk in rdf_data:
+                    if concentration in self.salt_data[sk]['concentrations']:
+                        conc_label = self.salt_data[sk]['concentrations'][concentration]['label']
+                        break
+                title_text = f'{rdf_pair} RDF Comparison: {conc_label} Across Salts'
+        
+        if show_title:
+            ax.set_title(title_text, fontsize=title_fontsize, fontweight=title_fontweight)
+        
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+        
+        if show_grid:
+            ax.grid(True, alpha=grid_alpha, linestyle=':', linewidth=0.5)
+        
+        if show_legend:
+            # Support both string locations ('upper right') and tuple coordinates (x, y)
+            def _resolve_legend_location(location, bbox):
+                """Accept either a string ('upper right') or an (x, y) tuple.
+                When a tuple is given it becomes bbox_to_anchor and the anchor
+                corner (loc) is inferred from the position."""
+                if bbox is not None:
+                    return location, bbox
+                if isinstance(location, tuple):
+                    x, y = location
+                    h = 'left' if x < 0.5 else 'right'
+                    v = 'lower' if y < 0.5 else 'upper'
+                    return f'{v} {h}', location
+                return location, None
+            
+            if mode == 'by_concentration':
+                # Create concentration gradient legend
+                from matplotlib.lines import Line2D
+                _leg_prop = {'size': legend_fontsize, 'weight': legend_fontweight}
+                
+                conc_handles = []
+                for ci, conc_key in enumerate(concentrations):
+                    if conc_key in rdf_data[salt_key]:
+                        conc_label = self.salt_data[salt_key]['concentrations'][conc_key]['label']
+                        conc_handles.append(Line2D(
+                            [], [], color=conc_colors[ci], linewidth=linewidth, linestyle='-',
+                            label=conc_label,
+                        ))
+                
+                loc, bbox = _resolve_legend_location(legend_location, legend_bbox)
+                ax.legend(
+                    handles=conc_handles,
+                    title='Concentration',
+                    prop=_leg_prop,
+                    title_fontproperties=_leg_prop,
+                    framealpha=legend_framealpha,
+                    ncol=legend_ncol,
+                    loc=loc,
+                    bbox_to_anchor=bbox,
+                )
+            else:  # by_salt - use standard legend
+                loc, bbox = _resolve_legend_location(legend_location, legend_bbox)
+                legend_kwargs = {
+                    'fontsize': legend_fontsize,
+                    'framealpha': legend_framealpha,
+                    'ncol': legend_ncol,
+                    'loc': loc,
+                    'prop': {'size': legend_fontsize, 'weight': legend_fontweight}
+                }
+                if bbox:
+                    legend_kwargs['bbox_to_anchor'] = bbox
+                ax.legend(**legend_kwargs)
+        
+        ax.tick_params(labelsize=tick_fontsize)
+        
+        plt.tight_layout()
+        
+        # Save figure
+        if save_plot:
+            if output_prefix is None:
+                if mode == 'by_concentration':
+                    output_prefix = f'rdf_comparison_{rdf_pair}_{salt_key}_by_concentration'
+                else:
+                    output_prefix = f'rdf_comparison_{rdf_pair}_{concentration}_by_salt'
+            
+            output_path = f'{output_prefix}.png'
+            plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
+            print(f"\n✓ Figure saved: {output_path}")
+        
+        return fig, ax
+    
+    def compare_atom_specific_rdfs_multi_panel(
+        self,
+        rdf_pair,  # e.g., 'O1-NA', 'O2-NA', 'O3-CA' OR {'NaCl': 'O1-NA', 'KCl': 'O1-K', ...}
+        salts=None,  # List of salt keys, e.g., ['NaCl', 'KCl', 'CaCl2', 'MgCl2']
+        concentrations=None,  # Concentrations to include for each salt
+        # Panel layout
+        panel_labels='alphabetic',  # 'alphabetic', 'roman', or None
+        panel_label_fontsize=16,
+        panel_label_fontweight='bold',
+        panel_label_position=(0.05, 0.95),  # (x, y) in axes coordinates
+        # Peak detection (disabled for multi-panel by default)
+        detect_peaks=False,
+        peak_prominence=0.1,
+        peak_width=2,
+        label_height_threshold=2,
+        max_labeled_peaks=3,
+        mark_fwhm=False,
+        mark_area=False,
+        # Axes limits
+        xlim=None,
+        ylim=None,
+        # Line styling
+        linewidth=2.5,
+        line_alpha=0.85,
+        custom_colors=None,  # Base colors for each salt (gradient will be applied)
+        conc_colors=None,
+        linestyles=None,
+        fill_curves=False,
+        fill_alpha=0.15,
+        # Fonts
+        label_fontsize=13,
+        label_fontweight='normal',
+        tick_fontsize=11,
+        # Salt label positioning (manual control)
+        salt_label_y=0.07,        # Y position in figure coords (0=bottom, 1=top)
+        salt_label_fontsize=13,   # Font size for salt labels
+        salt_label_fontweight='bold',  # Font weight for salt labels
+        xlabel_y=0.02,            # Y position for x-axis label
+        # Legend (shared for all panels)
+        show_legend=False,  # Disabled by default for multi-panel
+        legend_fontsize=11,
+        legend_fontweight='normal',
+        legend_framealpha=1.0,
+        legend_ncol=1,
+        legend_location=(1.02, 0.5),  # Outside right edge, centered
+        # Grid
+        show_grid=True,
+        grid_alpha=0.3,
+        # Labels / title
+        xlabel_text='r (Å)',
+        ylabel_text='g(r)',
+        show_xlabel=True,
+        show_ylabel=True,
+        suptitle=None,
+        show_suptitle=False,
+        suptitle_fontsize=16,
+        suptitle_fontweight='bold',
+        # Figure / save
+        figsize=(14, 4),  # 1x4 layout - compact but readable
+        dpi=300,
+        save_plot=True,
+        output_prefix=None,
+        # Misc
+        print_summary=True,
+        force_rerun=False,
+    ):
+        """
+        Multi-panel version of compare_atom_specific_rdfs() showing multiple salts.
+        
+        Creates a 1x4 panel layout where each panel shows one salt's RDFs across
+        concentrations with color gradient (light → dark for increasing concentration).
+        
+        Parameters
+        ----------
+        rdf_pair : str or dict
+            Atom pair(s) to plot. Can be:
+            - str: Single pair for all salts (e.g., 'O1-NA')
+            - dict: Different pair per salt (e.g., {'NaCl': 'O1-NA', 'KCl': 'O1-K', 'CaCl2': 'O1-CA'})
+        salts : list of str, optional
+            Salt keys for panels (e.g., ['NaCl', 'KCl', 'CaCl2', 'MgCl2']).
+            If None, uses all available salts except 'No_Salt'.
+        concentrations : list of str, optional
+            Concentrations to include for each salt. If None, uses all available.
+        panel_labels : str or None, default='alphabetic'
+            Panel label style:
+            - 'alphabetic': (a), (b), (c), (d)
+            - 'roman': (I), (II), (III), (IV)
+            - None or '': no panel labels
+        panel_label_fontsize : int, default=18
+            Font size for panel labels.
+        panel_label_fontweight : str, default='bold'
+            Font weight for panel labels.
+        panel_label_position : tuple, default=(0.05, 0.95)
+            Position of panel label in axes coordinates (x, y).
+        detect_peaks : bool, default=False
+            Detect and mark peaks (disabled by default for cleaner multi-panel plots).
+        linewidth : float, default=3
+            Line width for RDF curves.
+        line_alpha : float, default=0.85
+            Transparency for RDF curves.
+        label_fontsize : int, default=22
+            Axis label font size.
+        label_fontweight : str, default='bold'
+            Axis label font weight.
+        tick_fontsize : int, default=18
+            Tick label font size.
+        show_legend : bool, default=True
+            Whether to show legend.
+        legend_fontsize : int, default=14
+            Legend font size.
+        legend_fontweight : str, default='bold'
+            Legend font weight.
+        legend_framealpha : float, default=0.0
+            Legend frame transparency.
+        legend_ncol : int, default=1
+            Number of legend columns.
+        legend_location : tuple, default=(1.02, 0.5)
+            Legend location. Tuple (x, y) in figure coordinates.
+            Default places legend outside right edge, centered.
+        show_grid : bool, default=True
+            Whether to show grid.
+        xlabel_text : str, default='r (Å)'
+            X-axis label.
+        ylabel_text : str, default='g(r)'
+            Y-axis label.
+        show_xlabel : bool, default=True
+            Show x-axis label on all panels.
+        show_ylabel : bool, default=True
+            Show y-axis label (only on leftmost panel).
+        suptitle : str, optional
+            Overall figure title.
+        show_suptitle : bool, default=False
+            Whether to show suptitle.
+        figsize : tuple, default=(20, 5)
+            Figure size for 1x4 layout.
+        dpi : int, default=600
+            Resolution for saved figure.
+        save_plot : bool, default=True
+            Whether to save the figure.
+        output_prefix : str, optional
+            Prefix for output filename.
+        print_summary : bool, default=True
+            Whether to print summary statistics.
+        force_rerun : bool, default=False
+            Ignore cached data.
+            
+        Returns
+        -------
+        fig, axes
+            Matplotlib figure and axes array.
+            
+        Examples
+        --------
+        >>> # Example 1: Same RDF pair for all salts (backward compatible)
+        >>> salt_comp.compare_atom_specific_rdfs_multi_panel(
+        ...     rdf_pair='O1-NA',
+        ...     salts=['NaCl', 'KCl', 'CaCl2', 'MgCl2'],
+        ...     panel_labels='alphabetic',
+        ...     xlim=(1.5, 6),
+        ...     figsize=(20, 5),
+        ...     legend_location=(1.02, 0.5),
+        ...     save_plot=True
+        ... )
+        
+        >>> # Example 2: Different RDF pair for each salt (match cation to salt)
+        >>> salt_comp.compare_atom_specific_rdfs_multi_panel(
+        ...     rdf_pair={
+        ...         'NaCl': 'O1-NA',
+        ...         'KCl': 'O1-K',
+        ...         'CaCl2': 'O1-CA',
+        ...         'MgCl2': 'O1-MG'
+        ...     },
+        ...     salts=['NaCl', 'KCl', 'CaCl2', 'MgCl2'],
+        ...     panel_labels='alphabetic',
+        ...     xlim=(1.5, 6),
+        ...     figsize=(20, 5),
+        ...     save_plot=True
+        ... )
+        """
+        from scipy.signal import find_peaks
+        
+        # Validate salts
+        if salts is None:
+            salts = [k for k in self.salt_data.keys() if k != 'No_Salt']
+        
+        n_salts = len(salts)
+        if n_salts == 0:
+            print("❌ No salts specified")
+            return None, None
+        
+        # Handle rdf_pair: can be string (same for all) or dict (different per salt)
+        if isinstance(rdf_pair, dict):
+            rdf_pair_map = rdf_pair
+            # For printing, create a summary
+            rdf_summary = ', '.join([f"{salt}: {pair}" for salt, pair in rdf_pair_map.items() if salt in salts])
+        else:
+            # Single string - use for all salts
+            rdf_pair_map = {salt: rdf_pair for salt in salts}
+            rdf_summary = rdf_pair
+        
+        print(f"\n{'='*80}")
+        print(f"Multi-Panel RDF Comparison")
+        print(f"Salts: {', '.join(salts)}")
+        print(f"RDF pairs: {rdf_summary}")
+        print('='*80)
+        
+        # Load RDF data for all salts
+        rdf_data = {}  # {salt_key: {conc_key: {'r': ..., 'g_r': ...}}}
+        
+        for salt_key in salts:
+            if salt_key not in self.salt_data:
+                print(f"⚠ Salt '{salt_key}' not found, skipping")
+                continue
+            
+            # Get RDF pair for this specific salt
+            if salt_key not in rdf_pair_map:
+                print(f"⚠ No RDF pair specified for salt '{salt_key}', skipping")
+                continue
+            
+            current_rdf_pair = rdf_pair_map[salt_key]
+            
+            rdf_data[salt_key] = {}
+            salt_label = self.salt_data[salt_key]['label']
+            
+            # Get concentrations for this salt
+            if concentrations is None:
+                salt_concentrations = list(self.salt_data[salt_key]['concentrations'].keys())
+            else:
+                salt_concentrations = [c for c in concentrations 
+                                      if c in self.salt_data[salt_key]['concentrations']]
+            
+            # Load RDFs for each concentration
+            for conc_key in salt_concentrations:
+                conc_info = self.salt_data[salt_key]['concentrations'][conc_key]
+                folder = Path(conc_info['folder'])
+                
+                # Scan for matching RDF cache files at top level (same as compare_atom_specific_rdfs)
+                cache_files = list(folder.glob('rdf_cache_*.npz'))
+                
+                if len(cache_files) == 0:
+                    print(f"⚠ {salt_label:<10} {conc_key:<10} No RDF cache files found")
+                    continue
+                
+                # Parse atom pair for THIS salt
+                atom1, atom2 = current_rdf_pair.split('-')
+                
+                # Find file matching the requested pair
+                found_match = False
+                for cache_file in cache_files:
+                    try:
+                        with np.load(cache_file, allow_pickle=True) as data:
+                            # Check if this file contains the requested pair
+                            if 'group1_sel' not in data.files or 'group2_sel' not in data.files:
+                                continue
+                            
+                            # Extract selections
+                            group1_sel = str(data['group1_sel'].item() if hasattr(data['group1_sel'], 'item') else data['group1_sel'])
+                            group2_sel = str(data['group2_sel'].item() if hasattr(data['group2_sel'], 'item') else data['group2_sel'])
+                            
+                            # STRICT matching: atom-specific RDFs only
+                            import re
+                            
+                            atom1_lower = atom1.lower()
+                            atom2_lower = atom2.lower()
+                            group1_lower = group1_sel.lower().strip()
+                            group2_lower = group2_sel.lower().strip()
+                            
+                            # Check for EXACT single-atom selection
+                            def is_single_atom_selection(selection_str, atom_name):
+                                """Check if selection is EXACTLY 'name ATOM' (not part of group)"""
+                                if selection_str == f'name {atom_name}':
+                                    return True
+                                if any(keyword in selection_str for keyword in [' or ', ' and ', '(', ')', 'resname']):
+                                    return False
+                                pattern = rf'\bname\s+{re.escape(atom_name)}\b'
+                                return bool(re.search(pattern, selection_str))
+                            
+                            atom1_match = is_single_atom_selection(group1_lower, atom1_lower)
+                            atom2_match = is_single_atom_selection(group2_lower, atom2_lower)
+                            
+                            if atom1_match and atom2_match:
+                                # Load RDF data
+                                r = data['bins'] if 'bins' in data else data['r']
+                                g_r = data['rdf'] if 'rdf' in data else data['g_r']
+                                
+                                rdf_data[salt_key][conc_key] = {
+                                    'r': r,
+                                    'g_r': g_r,
+                                    'group1_sel': group1_sel,
+                                    'group2_sel': group2_sel,
+                                    'rdf_pair': current_rdf_pair  # Store for reference
+                                }
+                                print(f"✓ {salt_label:<10} {conc_key:<10} Loaded RDF {current_rdf_pair}: {cache_file.name}")
+                                print(f"    {group1_sel} <-> {group2_sel}")
+                                found_match = True
+                                break
+                    except Exception as e:
+                        continue
+                
+                if not found_match:
+                    print(f"⚠ {salt_label:<10} {conc_key:<10} No matching RDF for {current_rdf_pair}")
+        
+        # Check if we have any data
+        total_series = sum(len(concs) for concs in rdf_data.values())
+        if total_series == 0:
+            print(f"\n❌ No RDF data found")
+            return None, None
+        
+        print(f"\n✓ Loaded {total_series} RDF series across {len(rdf_data)} salts")
+        
+        # Create figure with 1xN subplots - TIGHT spacing for unified appearance
+        fig, axes = plt.subplots(1, n_salts, figsize=figsize, dpi=dpi, sharey=True)
+        if n_salts == 1:
+            axes = [axes]
+        
+        # Make it look like ONE cohesive plot by removing gaps
+        plt.subplots_adjust(wspace=0.01)  # Ultra-minimal horizontal spacing for integration
+        
+        # Gradient shading helper
+        def _gradient_shades(base_color, n):
+            """n shades from 35% (lightest/lowest conc) to 100% (darkest/highest conc)."""
+            import matplotlib.colors as mc
+            rgba = np.array(mc.to_rgba(base_color))
+            white = np.array([1.0, 1.0, 1.0, 1.0])
+            fracs = np.linspace(0.35, 1.0, n)
+            return [tuple(f * rgba + (1 - f) * white) for f in fracs]
+        
+        # Prepare panel labels
+        if panel_labels == 'alphabetic':
+            labels = ['(a)', '(b)', '(c)', '(d)', '(e)', '(f)', '(g)', '(h)']
+        elif panel_labels == 'roman':
+            labels = ['(I)', '(II)', '(III)', '(IV)', '(V)', '(VI)', '(VII)', '(VIII)']
+        else:
+            labels = [None] * n_salts
+        
+        # Collect all legend handles for shared legend
+        all_legend_handles = []
+        all_legend_labels = []
+        salt_labels_info = []  # Store (salt_label, ax_object) for bottom labels
+        
+        # Plot each salt in its panel
+        for panel_idx, salt_key in enumerate(salts):
+            if salt_key not in rdf_data or len(rdf_data[salt_key]) == 0:
+                continue
+            
+            ax = axes[panel_idx]
+            salt_label = self.salt_data[salt_key]['label']
+            
+            # Store salt label and axis object for bottom placement
+            salt_labels_info.append((salt_label, ax))
+            
+            # Get concentrations for this salt
+            salt_concentrations = sorted(rdf_data[salt_key].keys())
+            n_conc = len(salt_concentrations)
+            
+            # Generate color gradient
+            if conc_colors is None:
+                # Use custom_colors if provided, otherwise fall back to salt_data colors
+                if custom_colors is not None and panel_idx < len(custom_colors):
+                    salt_color = custom_colors[panel_idx]
+                else:
+                    salt_color = self.salt_data[salt_key]['color']
+                colors = _gradient_shades(salt_color, n_conc)
+            else:
+                colors = conc_colors[:n_conc]
+            
+            # Plot RDFs for this salt
+            for conc_idx, conc_key in enumerate(salt_concentrations):
+                data = rdf_data[salt_key][conc_key]
+                r, g_r = data['r'], data['g_r']
+                conc_label = self.salt_data[salt_key]['concentrations'][conc_key]['label']
+                
+                # Plot RDF
+                line, = ax.plot(r, g_r, 
+                               label='_nolegend_',  # Suppress from auto-legend
+                               color=colors[conc_idx],
+                               linewidth=linewidth,
+                               alpha=line_alpha)
+                
+                # Collect for shared legend (only from first panel to avoid duplicates)
+                if panel_idx == 0:
+                    from matplotlib.lines import Line2D
+                    all_legend_handles.append(Line2D(
+                        [], [], color=colors[conc_idx], linewidth=linewidth, linestyle='-'
+                    ))
+                    all_legend_labels.append(conc_label)
+                
+                # Fill under curve if requested
+                if fill_curves:
+                    ax.fill_between(r, 0, g_r, 
+                                   color=colors[conc_idx],
+                                   alpha=fill_alpha)
+            
+            # Panel styling (NO TITLE - salt labels go at bottom)
+            
+            # Single x-label on middle panels (will be set on figure level)
+            # Y-label only on leftmost panel
+            if show_ylabel and panel_idx == 0:
+                ax.set_ylabel(ylabel_text, fontsize=label_fontsize, fontweight=label_fontweight)
+            
+            # Y-tick labels only on leftmost panel for cleaner look
+            if panel_idx > 0:
+                ax.tick_params(labelleft=False)
+            
+            if xlim:
+                ax.set_xlim(xlim)
+            if ylim:
+                ax.set_ylim(ylim)
+            
+            if show_grid:
+                ax.grid(True, alpha=grid_alpha, linestyle=':', linewidth=0.5)
+            
+            ax.tick_params(labelsize=tick_fontsize)
+            
+            # Add vertical divider line between salts (except after last panel)
+            if panel_idx < n_salts - 1:
+                # Draw line at the right edge of the panel
+                ax.axvline(x=ax.get_xlim()[1], color='gray', linestyle='--', 
+                          linewidth=1.5, alpha=0.6, zorder=10)
+            
+            # Add panel label
+            if labels[panel_idx] is not None:
+                ax.text(panel_label_position[0], panel_label_position[1], labels[panel_idx],
+                       transform=ax.transAxes,
+                       fontsize=panel_label_fontsize,
+                       fontweight=panel_label_fontweight,
+                       va='top', ha='left')
+        
+        # Add salt labels at the bottom of each panel using actual axis positions
+        for salt_label, ax in salt_labels_info:
+            # Get actual axis position in figure coordinates
+            bbox = ax.get_position()
+            panel_center_x = (bbox.x0 + bbox.x1) / 2  # Center of the axis
+            fig.text(panel_center_x, salt_label_y, salt_label, 
+                    ha='center', va='center',
+                    fontsize=salt_label_fontsize, fontweight=salt_label_fontweight,
+                    transform=fig.transFigure)
+        
+        # Add single x-axis label centered below all panels (below salt labels)
+        if show_xlabel:
+            fig.text(0.5, xlabel_y, xlabel_text, ha='center', va='center',
+                    fontsize=label_fontsize, fontweight=label_fontweight)
+        
+        # Add shared legend (if enabled)
+        if show_legend and len(all_legend_handles) > 0:
+            # Place legend in figure coordinates (outside right edge)
+            _leg_prop = {'size': legend_fontsize, 'weight': legend_fontweight}
+            fig.legend(
+                handles=all_legend_handles,
+                labels=all_legend_labels,
+                title='Concentration',
+                prop=_leg_prop,
+                title_fontproperties=_leg_prop,
+                framealpha=legend_framealpha,
+                ncol=legend_ncol,
+                loc='center left',
+                bbox_to_anchor=legend_location,
+            )
+        
+        # Add suptitle if requested
+        if show_suptitle and suptitle:
+            fig.suptitle(suptitle, fontsize=suptitle_fontsize, fontweight=suptitle_fontweight, y=1.02)
+        
+        # Tight layout with space for salt labels and x-label at bottom
+        plt.tight_layout(rect=[0, 0.12, 1, 1])
+        
+        # Save figure
+        if save_plot:
+            if output_prefix is None:
+                # Generate filename based on RDF pairs - extract oxygen atom intelligently
+                if isinstance(rdf_pair, dict):
+                    # Extract oxygen atoms from all RDF pairs
+                    oxygen_atoms = set()
+                    for pair in rdf_pair.values():
+                        # Extract first atom (should be O1, O2, or O3)
+                        atom1 = pair.split('-')[0].upper()
+                        oxygen_atoms.add(atom1)
+                    
+                    # If all use same oxygen atom, use that; otherwise "mixed"
+                    if len(oxygen_atoms) == 1:
+                        oxygen_str = list(oxygen_atoms)[0]
+                    else:
+                        oxygen_str = "mixed_O"
+                else:
+                    # Single RDF pair - extract oxygen atom
+                    oxygen_str = rdf_pair.split('-')[0].upper()
+                
+                output_prefix = f'rdf_comparison_multi_{oxygen_str}_{"_".join(salts)}'
+            
+            output_path = f'{output_prefix}.png'
+            plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
+            print(f"\n✓ Figure saved: {output_path}")
+        
+        return fig, axes
+    
+    def compare_cation_hydration_by_binding_mode(
+        self,
+        oxygen_label,  # e.g., 'O1', 'O2', 'O3' OR {'NaCl': 'O1', 'KCl': 'O1', ...}
+        cation_label,  # e.g., 'Na', 'Ca', 'Mg', 'K' OR {'NaCl': 'Na', 'KCl': 'K', 'CaCl2': 'Ca', 'MgCl2': 'Mg'}
+        mode='by_concentration',
+        salt_key=None,
+        concentration=None,
+        salts=None,
+        concentrations=None,
+        conc_equivalence=None,  # For comparing equivalent Cl⁻ concentrations
+        # CN cutoffs
+        cn_cutoff_override=None,  # Dict: {'peak_1': float, 'peak_2': float}
+        # Plot type
+        plot_type='rdf',  # 'rdf', 'cn_bar', 'cn_line', 'both'
+        # Axes limits
+        ylim=None,
+        # Line/bar styling
+        linewidth=2.5,
+        line_alpha=0.85,
+        bar_width=0.35,
+        bar_alpha=0.85,
+        bar_edgecolor='black',
+        bar_edgewidth=1.5,
+        # Colors and hatches
+        peak_colors=None,  # Dict: {'peak_1': color, 'peak_2': color}
+        peak_hatches=None,  # Dict: {'peak_1': hatch, 'peak_2': hatch}
+        conc_colors=None,
+        custom_colors=None,  # List of colors for salts/bars (overrides salt colors)
+        custom_hatches=None,  # List of hatches for peaks [peak_1, peak_2, ...]
+        # Fonts
+        label_fontsize=13,
+        label_fontweight='bold',
+        tick_fontsize=11,
+        title_fontsize=14,
+        title_fontweight='bold',
+        # Label rotation/positioning (for multi_panel mode)
+        conc_label_rotation=45,   # Adjust angle: 0, 30, 45, 60, 90
+        conc_label_ha='right',    # Keep 'right' for rotated labels
+        salt_label_pad=60,        # Increase if still overlapping
+        # Legend
+        show_legend=True,
+        legend_fontsize=11,
+        legend_fontweight='normal',
+        legend_location='best',
+        legend_ncol=1,
+        legend_framealpha=1.0,
+        # Grid
+        show_grid=True,
+        grid_alpha=0.3,
+        # Figure
+        figsize=None,
+        dpi=300,
+        # Save
+        save_plot=True,
+        output_prefix=None,
+        # Misc
+        print_summary=True,
+        force_rerun=False,
+    ):
+        """
+        Compare cation hydration (RDF and coordination numbers) across binding modes
+        (peak_1 vs peak_2) for different salts/concentrations.
+        
+        Loads cached results from `analyze_cation_hydration_by_binding_mode()` and
+        overlays RDFs or CN bar charts to compare how cation hydration differs between
+        inner-shell (peak_1) and outer-shell (peak_2) binding.
+        
+        Parameters
+        ----------
+        oxygen_label : str or dict
+            Oxygen atom label(s). Can be:
+            - str: Single oxygen for all salts (e.g., 'O1', 'O2', 'O3')
+            - dict: Different oxygen per salt (e.g., {'NaCl': 'O1', 'KCl': 'O1'})
+        cation_label : str or dict
+            Cation label(s). Can be:
+            - str: Single cation for all salts (e.g., 'Na', 'Ca', 'Mg', 'K')
+            - dict: Different cation per salt (e.g., {'NaCl': 'Na', 'KCl': 'K', 'CaCl2': 'Ca', 'MgCl2': 'Mg'})
+        mode : str
+            'by_concentration' — one salt, all concentrations overlaid (requires salt_key).
+            'by_salt' — one concentration, all salts overlaid (requires concentration).
+            'multi_panel' — all salts, each with its own concentrations.
+        salt_key : str
+            Salt key (e.g., 'NaCl'). Required for mode='by_concentration'.
+        concentration : str
+            Concentration key (e.g., '0.11M'). Required for mode='by_salt'.
+        salts : list of str, optional
+            Subset of salt keys for mode='by_salt'.
+        concentrations : list of str, optional
+            Subset of concentration keys for mode='by_concentration'.
+        conc_equivalence : dict, optional
+            Maps salt keys to concentration equivalence dict for comparing systems
+            with equivalent chloride concentrations. Same format as in compare_atom_specific_rdfs().
+        cn_cutoff_override : dict, optional
+            Manual CN cutoffs: {'peak_1': float, 'peak_2': float}.
+            If None, uses auto-detected cutoffs from cached data.
+        plot_type : str
+            'rdf' — overlay RDF curves for peak_1 and peak_2.
+            'cn_bar' — bar chart comparing CN between peaks.
+            'cn_line' — line plot of CN vs concentration/salt.
+            'both' — two-panel figure with RDF and CN.
+        xlim, ylim : tuple, optional
+            Axis limits.
+        linewidth : float
+            Line width for RDF curves.
+        bar_width : float
+            Width of bars for CN bar chart.
+        peak_colors : dict, optional
+            Colors for peak_1 and peak_2: {'peak_1': color, 'peak_2': color}.
+        conc_colors : list, optional
+            Colors for different concentrations/salts.
+        label_fontsize, tick_fontsize, title_fontsize : int
+            Font sizes.
+        show_legend : bool
+            Whether to show legend.
+        show_grid : bool
+            Whether to show grid.
+        figsize : tuple, optional
+            Figure size. Auto-calculated if None.
+        dpi : int
+            Resolution.
+        save_plot : bool
+            Whether to save the figure.
+        output_prefix : str, optional
+            Prefix for output filename.
+        print_summary : bool
+            Whether to print summary statistics.
+        force_rerun : bool
+            Ignore cached data.
+            
+        Returns
+        -------
+        fig, ax (or axes)
+            Matplotlib figure and axes objects.
+            
+        Examples
+        --------
+        >>> # Example 1: Compare Na+ hydration for O1 across NaCl concentrations (single salt)
+        >>> salt_comp.compare_cation_hydration_by_binding_mode(
+        ...     oxygen_label='O1',
+        ...     cation_label='Na',
+        ...     mode='by_concentration',
+        ...     salt_key='NaCl',
+        ...     plot_type='both',
+        ...     cn_cutoff_override={'peak_1': 3.03, 'peak_2': 3.12}
+        ... )
+        >>>
+        >>> # Example 2: Compare Na+ hydration across salts at 0.11M (single cation)
+        >>> salt_comp.compare_cation_hydration_by_binding_mode(
+        ...     oxygen_label='O1',
+        ...     cation_label='Na',
+        ...     mode='by_salt',
+        ...     concentration='0.11M',
+        ...     plot_type='cn_bar'
+        ... )
+        >>>
+        >>> # Example 3: Multi-panel with different cations per salt (match cation to salt)
+        >>> salt_comp.compare_cation_hydration_by_binding_mode(
+        ...     oxygen_label='O1',  # Same oxygen for all
+        ...     cation_label={
+        ...         'NaCl': 'Na',
+        ...         'KCl': 'K',
+        ...         'CaCl2': 'Ca',
+        ...         'MgCl2': 'Mg'
+        ...     },
+        ...     mode='multi_panel',
+        ...     salts=['NaCl', 'KCl', 'CaCl2', 'MgCl2'],
+        ...     plot_type='cn_bar'
+        ... )
+        """
+        # Validate mode and required parameters
+        if mode == 'by_concentration':
+            if salt_key is None:
+                raise ValueError("mode='by_concentration' requires salt_key")
+            if salt_key not in self.salt_data:
+                raise ValueError(f"salt_key '{salt_key}' not found")
+            salts_to_compare = [salt_key]
+            if concentrations is None:
+                concentrations = list(self.salt_data[salt_key]['concentrations'].keys())
+        elif mode == 'by_salt':
+            if concentration is None:
+                raise ValueError("mode='by_salt' requires concentration")
+            # Filter out No_Salt - it doesn't have standard concentration labels
+            salts_to_compare = salts if salts else [k for k in self.salt_data.keys() if k != 'No_Salt']
+            concentrations = [concentration]
+        elif mode == 'multi_panel':
+            # Multi-panel mode: 2x2 grid, each panel = one salt with all its concentrations
+            salts_to_compare = salts if salts else [k for k in self.salt_data.keys() if k != 'No_Salt']
+            concentrations = None  # Will use each salt's own concentrations
+        else:
+            raise ValueError(f"mode must be 'by_concentration', 'by_salt', or 'multi_panel', got '{mode}'")
+        
+        # Handle cation_label and oxygen_label: can be string (same for all) or dict (different per salt)
+        if isinstance(cation_label, dict):
+            cation_map = cation_label
+            cation_summary = ', '.join([f"{salt}: {cat}" for salt, cat in cation_map.items() if salt in salts_to_compare])
+        else:
+            cation_map = {salt: cation_label for salt in salts_to_compare}
+            cation_summary = cation_label
+        
+        if isinstance(oxygen_label, dict):
+            oxygen_map = oxygen_label
+            oxygen_summary = ', '.join([f"{salt}: {oxy}" for salt, oxy in oxygen_map.items() if salt in salts_to_compare])
+        else:
+            oxygen_map = {salt: oxygen_label for salt in salts_to_compare}
+            oxygen_summary = oxygen_label
+        
+        print(f"\n{'='*80}")
+        print(f"Comparing Cation Hydration by Binding Mode")
+        print(f"Oxygen: {oxygen_summary}")
+        print(f"Cation: {cation_summary}")
+        print(f"Mode: {mode}")
+        print(f"Plot type: {plot_type}")
+        print('='*80)
+        
+        # Load hydration data from .cache/ directories
+        hydration_data = {}  # {salt_key: {conc_key: {peak_1: {...}, peak_2: {...}}}}
+        
+        for salt_key in salts_to_compare:
+            # Get cation and oxygen for this specific salt
+            if salt_key not in cation_map:
+                print(f"⚠ No cation specified for salt '{salt_key}', skipping")
+                continue
+            if salt_key not in oxygen_map:
+                print(f"⚠ No oxygen specified for salt '{salt_key}', skipping")
+                continue
+            
+            current_cation = cation_map[salt_key]
+            current_oxygen = oxygen_map[salt_key]
+            
+            hydration_data[salt_key] = {}
+            salt_label = self.salt_data[salt_key]['label']
+            
+            # For multi_panel mode, use all concentrations for each salt
+            if mode == 'multi_panel':
+                concs_to_load = list(self.salt_data[salt_key]['concentrations'].keys())
+            else:
+                concs_to_load = concentrations
+            
+            for conc_key in concs_to_load:
+                # Handle concentration equivalence for comparing monovalent/divalent salts
+                actual_conc = conc_key
+                if mode == 'by_salt' and conc_equivalence and salt_key in conc_equivalence:
+                    # Find which actual concentration maps to the requested equivalent
+                    for actual, equiv in conc_equivalence[salt_key].items():
+                        if equiv == conc_key:
+                            actual_conc = actual
+                            break
+                
+                if actual_conc not in self.salt_data[salt_key]['concentrations']:
+                    continue
+                
+                conc_info = self.salt_data[salt_key]['concentrations'][actual_conc]
+                folder = Path(conc_info['folder'])
+                cache_dir = folder / '.cache'
+                
+                if not cache_dir.exists():
+                    print(f"⚠ {salt_label:<10} {actual_conc:<10} No .cache/ directory")
+                    continue
+                
+                # Scan for matching hydration cache files
+                cache_files = list(cache_dir.glob('cation_hydration_by_mode_*.npz'))
+                
+                if len(cache_files) == 0:
+                    print(f"⚠ {salt_label:<10} {actual_conc:<10} No hydration cache files found")
+                    continue
+                
+                # Load the most recent matching file
+                # Match based on oxygen_label and cation_label in metadata
+                found_match = False
+                for cache_file in sorted(cache_files, key=lambda p: p.stat().st_mtime, reverse=True):
+                    try:
+                        with np.load(cache_file, allow_pickle=True) as data:
+                            # Check if this file contains peak_1 and peak_2 data
+                            if 'peak_1' in data.files and 'peak_2' in data.files:
+                                peak_1_data = data['peak_1'].item()
+                                peak_2_data = data['peak_2'].item()
+                                
+                                # Check metadata to ensure it matches oxygen_label and cation_label
+                                if 'metadata' in data.files:
+                                    metadata = data['metadata'].item()
+                                    file_oxygen = metadata.get('oxygen_atom', '')
+                                    file_cation = metadata.get('cation_atom', '')
+                                    
+                                    # Check if this file matches the requested atoms for THIS salt (case-insensitive)
+                                    if file_oxygen.upper() != current_oxygen.upper() or file_cation.upper() != current_cation.upper():
+                                        continue  # Skip this file, doesn't match
+                                else:
+                                    # Skip files without metadata when multiple cache files exist
+                                    if len(cache_files) > 1:
+                                        print(f"⚠ Skipping {cache_file.name}: no metadata (regenerate with force_rerun=True)")
+                                        continue
+                                
+                                hydration_data[salt_key][conc_key] = {
+                                    'peak_1': peak_1_data,
+                                    'peak_2': peak_2_data
+                                }
+                                print(f"✓ {salt_label:<10} {conc_key:<10} Loaded hydration {current_oxygen}-{current_cation}: {cache_file.name}")
+                                found_match = True
+                                break
+                    except Exception as e:
+                        continue
+                
+                if not found_match:
+                    print(f"⚠ {salt_label:<10} {conc_key:<10} No matching hydration data for {current_oxygen}-{current_cation}")
+        
+        # Check if we have any data
+        total_series = sum(len(concs) for concs in hydration_data.values())
+        if total_series == 0:
+            print(f"\n❌ No hydration data found")
+            print(f"\n💡 Tip: You need to run MolecularAnalysis.analyze_cation_hydration_by_binding_mode() first.")
+            print(f"   This creates cache files in .cache/cation_hydration_by_mode_*.npz")
+            return None, None
+        
+        print(f"\n✓ Loaded {total_series} hydration series")
+        
+        # Set up colors and hatches for peak_1 and peak_2
+        if custom_hatches is not None:
+            # Use custom hatches
+            peak_hatches = {'peak_1': custom_hatches[0], 'peak_2': custom_hatches[1]}
+        elif peak_hatches is None:
+            peak_hatches = {'peak_1': '///', 'peak_2': '\\\\\\'}
+        
+        # For 'by_salt' mode, use salt-specific colors
+        if mode == 'by_salt':
+            # Use salt colors directly (not peak colors)
+            # Each salt gets its own color, hatches distinguish peak_1 vs peak_2
+            if custom_colors is not None:
+                # Use custom colors list
+                salt_colors_map = {sk: custom_colors[i] for i, sk in enumerate(salts_to_compare)}
+            else:
+                salt_colors_map = {sk: self.salt_data[sk]['color'] for sk in salts_to_compare}
+        elif mode == 'by_concentration':
+            if conc_colors is None:
+                # Gradient for concentrations
+                salt_color = self.salt_data[salt_key]['color']
+                n_conc = len(concentrations)
+                import matplotlib.colors as mcolors
+                if isinstance(salt_color, str):
+                    base_rgb = mcolors.to_rgb(salt_color)
+                    conc_colors = [tuple(c * (0.4 + 0.6 * i / max(1, n_conc-1)) for c in base_rgb)
+                                  for i in range(n_conc)]
+                else:
+                    conc_colors = [salt_color] * n_conc
+        # multi_panel mode doesn't need pre-setup colors (gets them in the loop)
+        
+        # Adjust bar width for multi_panel mode to fit more bars
+        if mode == 'multi_panel' and bar_width >= 0.3:
+            bar_width = 0.08  # Make bars thinner for multi-panel layout with many bars
+        
+        # Determine figure layout
+        if mode == 'multi_panel':
+            # Single plot with all salts grouped together
+            if figsize is None:
+                figsize = (12, 5)
+            fig, ax_cn = plt.subplots(figsize=figsize, dpi=dpi)
+        else:
+            # Single panel for other modes
+            if figsize is None:
+                figsize = (10, 6)
+            fig, ax_cn = plt.subplots(figsize=figsize, dpi=dpi)
+            ax_rdf = None
+        
+        # Plot CN comparisons
+        if mode == 'multi_panel':
+            # Single plot with all salts grouped together
+            # Structure: [Salt1-Conc1-Peak1, Salt1-Conc1-Peak2, Salt1-Conc2-Peak1, Salt1-Conc2-Peak2, ...gap..., Salt2-...]
+            
+            all_bar_data = []  # List of dicts with bar info
+            x_positions = []
+            conc_labels_x = []  # X positions for concentration labels
+            conc_labels_text = []  # Concentration text labels
+            salt_label_positions = []  # X positions for salt labels
+            salt_label_texts = []  # Salt names
+            salt_boundaries = []  # Track where each salt group starts for vertical lines
+            
+            current_x = 0
+            gap_between_salts = 0.2  # Reduced gap between salt groups
+            
+            for salt_idx, salt_key in enumerate(salts_to_compare):
+                salt_label = self.salt_data[salt_key]['label']
+                
+                # Use custom_colors if provided
+                if custom_colors is not None and salt_idx < len(custom_colors):
+                    salt_color = custom_colors[salt_idx]
+                else:
+                    salt_color = self.salt_data[salt_key]['color']
+                
+                # Get all concentrations for this salt
+                concs_available = sorted(hydration_data[salt_key].keys())
+                if len(concs_available) == 0:
+                    continue
+                
+                salt_start_x = current_x
+                
+                for conc_key in concs_available:
+                    data = hydration_data[salt_key][conc_key]
+                    conc_label = self.salt_data[salt_key]['concentrations'][conc_key]['label']
+                    
+                    pair_start_x = current_x
+                    
+                    # Peak 1 bar
+                    all_bar_data.append({
+                        'x': current_x,
+                        'height': data['peak_1']['coordination_number']['mean'],
+                        'yerr': data['peak_1']['coordination_number']['std'],
+                        'color': salt_color,
+                        'hatch': peak_hatches['peak_1'],
+                        'label': 'Peak 1 (Inner Shell)' if salt_idx == 0 and conc_key == concs_available[0] else None
+                    })
+                    current_x += bar_width
+                    
+                    # Peak 2 bar
+                    all_bar_data.append({
+                        'x': current_x,
+                        'height': data['peak_2']['coordination_number']['mean'],
+                        'yerr': data['peak_2']['coordination_number']['std'],
+                        'color': salt_color,
+                        'hatch': peak_hatches['peak_2'],
+                        'label': 'Peak 2 (Outer Shell)' if salt_idx == 0 and conc_key == concs_available[0] else None
+                    })
+                    current_x += bar_width
+                    
+                    # Store concentration label position (center of the pair)
+                    pair_center_x = (pair_start_x + current_x - bar_width) / 2
+                    conc_labels_x.append(pair_center_x)
+                    # Remove " M" unit from concentration label
+                    conc_labels_text.append(conc_label.replace(' M', ''))
+                    
+                    # Add small gap between concentration pairs
+                    current_x += bar_width * 0.3
+                
+                # Calculate midpoint for salt label
+                salt_end_x = current_x - bar_width * 0.3
+                salt_midpoint = (salt_start_x + salt_end_x) / 2
+                salt_label_positions.append(salt_midpoint)
+                salt_label_texts.append(salt_label)
+                
+                # Add gap between salts
+                current_x += gap_between_salts
+                salt_boundaries.append(current_x - gap_between_salts / 2)
+            
+            # Plot all bars
+            for bar in all_bar_data:
+                ax_cn.bar(bar['x'], bar['height'], bar_width,
+                         yerr=bar['yerr'],
+                         color=bar['color'],
+                         alpha=bar_alpha,
+                         edgecolor=bar_edgecolor,
+                         linewidth=bar_edgewidth,
+                         hatch=bar['hatch'],
+                         label=bar['label'],
+                         capsize=4,
+                         error_kw={'linewidth': 1.5, 'capthick': 1.5})
+            
+            # Add vertical lines to separate salt groups
+            for boundary_x in salt_boundaries[:-1]:  # Don't draw line after last salt
+                ax_cn.axvline(x=boundary_x, color='gray', linestyle='--', linewidth=1.5, alpha=0.6)
+            
+            # Styling - primary x-axis shows concentration labels
+            ax_cn.set_xticks(conc_labels_x)
+            ax_cn.set_xticklabels(conc_labels_text, fontsize=tick_fontsize-1, rotation=conc_label_rotation, ha=conc_label_ha)
+            ax_cn.set_ylabel('CN', fontsize=label_fontsize, fontweight=label_fontweight)
+            ax_cn.set_xlim(-bar_width, current_x)
+            if ylim is not None:
+                ax_cn.set_ylim(ylim)
+            if show_grid:
+                ax_cn.grid(True, alpha=grid_alpha, linestyle=':', linewidth=0.5, axis='y')
+            ax_cn.tick_params(labelsize=tick_fontsize)
+            
+            # Add secondary x-axis for salt labels
+            ax_cn_secondary = ax_cn.secondary_xaxis('bottom')
+            ax_cn_secondary.set_xticks(salt_label_positions)
+            ax_cn_secondary.set_xticklabels(salt_label_texts, fontsize=tick_fontsize+1, fontweight='bold')
+            ax_cn_secondary.tick_params(length=0, pad=salt_label_pad)  # Move salt labels down
+            
+            # Legend
+            if show_legend:
+                from matplotlib.patches import Patch
+                legend_handles = [
+                    Patch(facecolor='none', edgecolor=bar_edgecolor, linewidth=bar_edgewidth,
+                          hatch=peak_hatches['peak_1'], label='Peak 1 (Inner Shell)'),
+                    Patch(facecolor='none', edgecolor=bar_edgecolor, linewidth=bar_edgewidth,
+                          hatch=peak_hatches['peak_2'], label='Peak 2 (Outer Shell)')
+                ]
+                ax_cn.legend(handles=legend_handles, fontsize=legend_fontsize, loc=legend_location, framealpha=legend_framealpha)
+        
+        else:
+            # Single panel mode (existing code)
+            # Extract CN data
+            cn_data = []  # [{label, peak_1_cn, peak_1_std, peak_2_cn, peak_2_std}]
+        
+            if mode == 'by_concentration':
+                for conc_key in concentrations:
+                    if conc_key not in hydration_data[salt_key]:
+                        continue
+                    
+                    data = hydration_data[salt_key][conc_key]
+                    conc_label = self.salt_data[salt_key]['concentrations'][conc_key]['label']
+                    
+                    # Apply CN cutoff override if provided
+                    cn_peak1 = data['peak_1']['coordination_number']['mean']
+                    std_peak1 = data['peak_1']['coordination_number']['std']
+                    cn_peak2 = data['peak_2']['coordination_number']['mean']
+                    std_peak2 = data['peak_2']['coordination_number']['std']
+                    
+                    cn_data.append({
+                        'label': conc_label,
+                        'peak_1_cn': cn_peak1,
+                        'peak_1_std': std_peak1,
+                        'peak_2_cn': cn_peak2,
+                        'peak_2_std': std_peak2
+                    })
+            
+            else:  # by_salt
+                for salt_key in salts_to_compare:
+                    if concentration not in hydration_data[salt_key]:
+                        continue
+                    
+                    data = hydration_data[salt_key][concentration]
+                    salt_label = self.salt_data[salt_key]['label']
+                    
+                    cn_peak1 = data['peak_1']['coordination_number']['mean']
+                    std_peak1 = data['peak_1']['coordination_number']['std']
+                    cn_peak2 = data['peak_2']['coordination_number']['mean']
+                    std_peak2 = data['peak_2']['coordination_number']['std']
+                    
+                    cn_data.append({
+                        'label': salt_label,
+                        'peak_1_cn': cn_peak1,
+                        'peak_1_std': std_peak1,
+                        'peak_2_cn': cn_peak2,
+                        'peak_2_std': std_peak2
+                    })
+            
+            # Bar chart (default)
+            x = np.arange(len(cn_data))
+            
+            peak1_cns = [d['peak_1_cn'] for d in cn_data]
+            peak1_stds = [d['peak_1_std'] for d in cn_data]
+            peak2_cns = [d['peak_2_cn'] for d in cn_data]
+            peak2_stds = [d['peak_2_std'] for d in cn_data]
+            labels = [d['label'] for d in cn_data]
+            
+            # For 'by_salt' mode, use salt-specific colors with hatches for peaks
+            if mode == 'by_salt':
+                # Get salt colors for each bar
+                bar_colors = [salt_colors_map[sk] for sk in salts_to_compare 
+                             if concentration in hydration_data[sk]]
+                
+                # Plot bars with salt colors and hatches for peaks
+                ax_cn.bar(x - bar_width/2, peak1_cns, bar_width,
+                         yerr=peak1_stds,
+                         color=bar_colors,
+                         alpha=bar_alpha,
+                         edgecolor=bar_edgecolor,
+                         linewidth=bar_edgewidth,
+                         hatch=peak_hatches['peak_1'],
+                         label='Peak 1 (Inner Shell)',
+                         capsize=4,
+                         error_kw={'linewidth': 1.5, 'capthick': 1.5})
+                
+                ax_cn.bar(x + bar_width/2, peak2_cns, bar_width,
+                         yerr=peak2_stds,
+                         color=bar_colors,
+                         alpha=bar_alpha,
+                         edgecolor=bar_edgecolor,
+                         linewidth=bar_edgewidth,
+                         hatch=peak_hatches['peak_2'],
+                         label='Peak 2 (Outer Shell)',
+                         capsize=4,
+                         error_kw={'linewidth': 1.5, 'capthick': 1.5})
+            else:
+                # For 'by_concentration' mode, use peak colors
+                if peak_colors is None:
+                    peak_colors = {'peak_1': '#1f77b4', 'peak_2': '#ff7f0e'}
+                
+                ax_cn.bar(x - bar_width/2, peak1_cns, bar_width,
+                         yerr=peak1_stds,
+                         color=peak_colors['peak_1'],
+                         alpha=bar_alpha,
+                         edgecolor=bar_edgecolor,
+                         linewidth=bar_edgewidth,
+                         hatch=peak_hatches['peak_1'],
+                         label='Peak 1 (Inner Shell)',
+                         capsize=4,
+                         error_kw={'linewidth': 1.5, 'capthick': 1.5})
+                
+                ax_cn.bar(x + bar_width/2, peak2_cns, bar_width,
+                         yerr=peak2_stds,
+                         color=peak_colors['peak_2'],
+                         alpha=bar_alpha,
+                         edgecolor=bar_edgecolor,
+                         linewidth=bar_edgewidth,
+                         hatch=peak_hatches['peak_2'],
+                         label='Peak 2 (Outer Shell)',
+                         capsize=4,
+                         error_kw={'linewidth': 1.5, 'capthick': 1.5})
+            
+            ax_cn.set_xticks(x)
+            ax_cn.set_xticklabels(labels, rotation=0, ha='center')
+            
+            # CN styling
+            ax_cn.set_ylabel('CN', fontsize=label_fontsize, fontweight=label_fontweight)
+            ax_cn.set_title(f'{cation_label} Hydration CN', fontsize=title_fontsize, fontweight=title_fontweight)
+            if ylim is not None:
+                ax_cn.set_ylim(ylim)
+            if show_grid:
+                ax_cn.grid(True, alpha=grid_alpha, linestyle=':', linewidth=0.5, axis='y')
+            if show_legend:
+                # Create custom legend handles with only hatches (no fill color)
+                from matplotlib.patches import Patch
+                legend_handles = [
+                    Patch(facecolor='none', edgecolor=bar_edgecolor, linewidth=bar_edgewidth,
+                          hatch=peak_hatches['peak_1'], label='Peak 1 (Inner Shell)'),
+                    Patch(facecolor='none', edgecolor=bar_edgecolor, linewidth=bar_edgewidth,
+                          hatch=peak_hatches['peak_2'], label='Peak 2 (Outer Shell)')
+                ]
+                ax_cn.legend(handles=legend_handles, fontsize=legend_fontsize, loc=legend_location, framealpha=legend_framealpha)
+            ax_cn.tick_params(labelsize=tick_fontsize)
+        
+        plt.tight_layout()
+        
+        # Print summary
+        if print_summary:
+            print(f"\n{'='*80}")
+            print(f"Coordination Number Summary: {oxygen_label}-{cation_label}")
+            print('='*80)
+            print(f"{'Series':<30} {'Peak 1 CN':<20} {'Peak 2 CN':<20} {'ΔCN':<10}")
+            print('-'*80)
+            
+            for salt_key in salts_to_compare:
+                # Get the concentrations to iterate over
+                if mode == 'multi_panel':
+                    concs_to_iterate = hydration_data[salt_key].keys()
+                else:
+                    concs_to_iterate = concentrations
+                
+                for conc_key in concs_to_iterate:
+                    if conc_key not in hydration_data.get(salt_key, {}):
+                        continue
+                    
+                    data = hydration_data[salt_key][conc_key]
+                    
+                    if mode == 'by_concentration':
+                        series_label = self.salt_data[salt_key]['concentrations'][conc_key]['label']
+                    else:
+                        series_label = f"{self.salt_data[salt_key]['label']} {conc_key}"
+                    
+                    cn1 = data['peak_1']['coordination_number']['mean']
+                    std1 = data['peak_1']['coordination_number']['std']
+                    cn2 = data['peak_2']['coordination_number']['mean']
+                    std2 = data['peak_2']['coordination_number']['std']
+                    delta = cn2 - cn1
+                    
+                    print(f"{series_label:<30} {cn1:.2f} ± {std1:.2f}       {cn2:.2f} ± {std2:.2f}       {delta:+.2f}")
+        
+        # Save figure
+        if save_plot:
+            if output_prefix is None:
+                # Extract oxygen and cation strings for filename
+                if isinstance(oxygen_label, dict):
+                    unique_oxygens = set(oxygen_label.values())
+                    oxygen_str = list(unique_oxygens)[0] if len(unique_oxygens) == 1 else "mixed_O"
+                else:
+                    oxygen_str = oxygen_label
+                
+                if isinstance(cation_label, dict):
+                    unique_cations = set(cation_label.values())
+                    cation_str = list(unique_cations)[0] if len(unique_cations) == 1 else "mixed_cations"
+                else:
+                    cation_str = cation_label
+                
+                if mode == 'by_concentration':
+                    output_prefix = f'hydration_comparison_{oxygen_str}_{cation_str}_{salt_key}_by_concentration'
+                elif mode == 'by_salt':
+                    output_prefix = f'hydration_comparison_{oxygen_str}_{cation_str}_{concentration}_by_salt'
+                else:  # multi_panel
+                    output_prefix = f'hydration_comparison_{oxygen_str}_{cation_str}_multi_panel'
+            
+            output_path = f'{output_prefix}.png'
+            plt.savefig(output_path, dpi=dpi, bbox_inches='tight')
+            print(f"\n✓ Figure saved: {output_path}")
+        
+        return fig, ax_cn

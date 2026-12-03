@@ -125,7 +125,10 @@ class ClayOrganicIonWaterAnalysisPlotter:
                           # Figure export control
                           save_fig=False, filename='rdf_comparison.png',
                           dpi=300, figsize=(10, 6), bbox_inches='tight',
-                          transparent_bg=False):
+                          transparent_bg=False,
+                          # Secondary axis control
+                          Use_Secondary=False, Secondary_RDF=None,
+                          secondary_ylabel='g(r)'):
         """
         Plot multiple RDFs on the same axes for comparison with extensive formatting control
         
@@ -304,6 +307,10 @@ class ClayOrganicIonWaterAnalysisPlotter:
             rdf_dict = filtered_dict
         
         fig, ax = plt.subplots(figsize=figsize)
+
+        # Secondary axis setup
+        secondary_set = set(Secondary_RDF) if (Use_Secondary and Secondary_RDF) else set()
+        ax2 = ax.twinx() if secondary_set else None
         
         # Generate colors if not provided
         if colors is None:
@@ -391,15 +398,18 @@ class ClayOrganicIonWaterAnalysisPlotter:
             # Get display label (use custom if provided)
             display_label = custom_labels.get(label, label) if custom_labels else label
             
+            # Route to primary or secondary axis
+            target_ax = ax2 if (ax2 is not None and label in secondary_set) else ax
+
             # Plot line
-            ax.plot(bins, rdf, label=display_label, color=color, linewidth=lw,
+            target_ax.plot(bins, rdf, label=display_label, color=color, linewidth=lw,
                    linestyle=ls, alpha=alpha,
                    marker=marker, markersize=markersize, 
                    markevery=max(1, len(bins)//20) if marker else None)
             
             # Fill under curve if requested
             if fill_under_curves:
-                ax.fill_between(bins, rdf, alpha=fill_alpha, color=color)
+                target_ax.fill_between(bins, rdf, alpha=fill_alpha, color=color)
         
         # Title
         if show_title:
@@ -415,10 +425,23 @@ class ClayOrganicIonWaterAnalysisPlotter:
         if show_minor_ticks:
             ax.minorticks_on()
             ax.tick_params(which='minor', direction=tick_direction)
+
+        # Secondary axis formatting
+        if ax2 is not None:
+            ax2.set_ylabel(secondary_ylabel, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax2.tick_params(axis='y', labelsize=tick_fontsize, direction=tick_direction)
+            if show_minor_ticks:
+                ax2.minorticks_on()
         
-        # Legend
+        # Legend — combine handles from both axes
         if show_legend:
-            legend = ax.legend(loc=legend_loc, framealpha=legend_framealpha, 
+            handles1, labels1 = ax.get_legend_handles_labels()
+            if ax2 is not None:
+                handles2, labels2 = ax2.get_legend_handles_labels()
+                handles1 = handles1 + handles2
+                labels1  = labels1  + labels2
+            legend = ax.legend(handles1, labels1, loc=legend_loc,
+                              framealpha=legend_framealpha,
                               fontsize=legend_fontsize, ncol=legend_ncol)
             # Set legend text font weight
             for text in legend.get_texts():
@@ -5727,7 +5750,10 @@ class ClayOrganicIonWaterAnalysisPlotter:
                              
                              # Surface elevation (shift data surface upward for clarity)
                              shift_surface=False,
-                             shift_amount=2.0):  # Amount to shift surface upward (Å)
+                             shift_amount=2.0,  # Amount to shift surface upward (Å)
+                             
+                             # Axis visibility (3D only)
+                             show_zaxis=True):
         """
         Plot cavity ion binding spatial distribution as 2D heatmaps, 3D histograms, or 3D surfaces with clay overlays.
         
@@ -6410,7 +6436,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                     cmap_to_use = cavity_occupancy_cmap
                     vmin_to_use = cavity_occupancy_vmin
                     vmax_to_use = cavity_occupancy_vmax
-                    cbar_label = 'Cavity Occupancy'
+                    cbar_label = 'Occupancy'
                 
                 if plot_mode == '2d':
                     # 2D HEATMAP MODE
@@ -6512,6 +6538,10 @@ class ClayOrganicIonWaterAnalysisPlotter:
                     ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)
                     ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)
                     ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)
+                    if not show_zaxis:
+                        ax.set_zlabel('')
+                        ax.set_zticklabels([])
+                        ax.tick_params(axis='z', which='both', length=0)
                     
                     # Set Z-axis limits
                     if show_both_clay_surfaces:
@@ -6627,6 +6657,10 @@ class ClayOrganicIonWaterAnalysisPlotter:
                     ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)
                     ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)
                     ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)
+                    if not show_zaxis:
+                        ax.set_zlabel('')
+                        ax.set_zticklabels([])
+                        ax.tick_params(axis='z', which='both', length=0)
                     
                     # Set Z-axis limits
                     if show_both_clay_surfaces:
@@ -6665,7 +6699,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                 else:
                     density_grid_key = 'ion_density_grid'
                     density_label = f'{species} Ion Density'
-                    density_cbar_label = 'Ion Density (ions/Ų)'
+                    density_cbar_label = 'ions/Å²'
                 
                 density_grid = xy_data[density_grid_key]
                 
@@ -6726,7 +6760,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                             cbar_label = density_cbar_label
                         else:
                             title = f'{species} Cavity Occupancy - z={z_center:.1f} Å ({surface_type})'
-                            cbar_label = 'Cavity Occupancy'
+                            cbar_label = 'Occupancy'
                         
                         ax.set_title(title, fontsize=title_fontsize)
                         ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)
@@ -6754,7 +6788,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                         ax = fig.add_subplot(111, projection='3d')
                         axes = [ax]
                     else:
-                        fig = plt.figure(figsize=(individual_figsize[0]*num_panels, individual_figsize[1]))
+                        fig = plt.figure(figsize=(individual_figsize[0]*num_panels + 3, individual_figsize[1]))
                         axes = []
                         for i in range(num_panels):
                             ax = fig.add_subplot(1, num_panels, i+1, projection='3d')
@@ -6779,7 +6813,9 @@ class ClayOrganicIonWaterAnalysisPlotter:
                     
                     # Adjust spacing for 3D
                     if num_panels > 1:
-                        plt.subplots_adjust(wspace=0.3)
+                        plt.subplots_adjust(left=0.25, wspace=0.3)
+                    else:
+                        plt.subplots_adjust(left=0.25)
                 
                 # SAVE SEPARATE INDIVIDUAL FIGURES (one per grid type)
                 if save_individual_figures:
@@ -6795,10 +6831,10 @@ class ClayOrganicIonWaterAnalysisPlotter:
                             
                             if grid_name == 'ion_density':
                                 save_title = f'{species} Ion Density - z={z_center:.1f} Å ({surface_type})'
-                                cbar_label = 'Ion Density (ions/Ų)'
+                                cbar_label = 'ions/Å²'
                             else:
                                 save_title = f'{species} Cavity Occupancy - z={z_center:.1f} Å ({surface_type})'
-                                cbar_label = 'Cavity Occupancy'
+                                cbar_label = 'Occupancy'
                             
                             save_ax.set_title(save_title, fontsize=title_fontsize)
                             save_ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)
@@ -6830,6 +6866,7 @@ class ClayOrganicIonWaterAnalysisPlotter:
                                 save_title = f'{species} Cavity Occupancy - z={z_center:.1f} Å ({surface_type})'
                             
                             save_ax.set_title(save_title, fontsize=title_fontsize, pad=20)
+                            save_fig.subplots_adjust(left=0.2)
                         
                         # Save with specific grid name in filename
                         if grid_name == 'density':

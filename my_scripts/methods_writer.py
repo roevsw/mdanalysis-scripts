@@ -6,6 +6,8 @@ register them in `get_default_methods_writer()`.
 
 from __future__ import annotations
 
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from html import escape
@@ -31,6 +33,225 @@ def _fmt(value: Any) -> str:
 def _sanitize_xml_text(value: str) -> str:
     """Remove XML-incompatible control characters before writing .docx."""
     return "".join(ch for ch in value if ch in "\t\n\r" or ord(ch) >= 32)
+
+
+# ── Word equation-editor (OMML) support ──────────────────────────────────────
+
+def _add_omml_para(doc, omml_xml: str) -> None:
+    """Insert a centred Word equation-editor paragraph (OMML) into *doc*.
+
+    Falls back to a centred plain-text paragraph when lxml is unavailable.
+    The OMML string must be a self-contained ``<m:oMathPara>`` element with
+    its namespace declaration included.
+    """
+    try:
+        from lxml import etree
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
+        p = doc.add_paragraph()
+        pPr = OxmlElement("w:pPr")
+        jc = OxmlElement("w:jc")
+        jc.set(qn("w:val"), "center")
+        pPr.append(jc)
+        p._p.insert(0, pPr)
+        omml_elem = etree.fromstring(omml_xml.encode("utf-8"))
+        p._p.append(omml_elem)
+    except Exception:
+        p = doc.add_paragraph(omml_xml)
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+
+# Pre-written OMML strings for the key equations.  Each is a standalone
+# <m:oMathPara> element with its namespace declared.  The Word equation
+# editor renders these as proper typeset equations.
+
+_M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+
+# V_i(r) = ½ k (r − r_{0,i})²
+_OMML_WHAM_BIAS = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:sSub><m:e><m:r><m:t>V</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve">(r) = </m:t></m:r>'
+    '<m:f><m:num><m:r><m:t>1</m:t></m:r></m:num>'
+    '<m:den><m:r><m:t>2</m:t></m:r></m:den></m:f>'
+    '<m:r><m:t xml:space="preserve"> k </m:t></m:r>'
+    '<m:sSup>'
+    '<m:e><m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>'
+    '<m:e><m:r><m:t xml:space="preserve">r \u2212 </m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>r</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>0,i</m:t></m:r></m:sub></m:sSub>'
+    '</m:e></m:d></m:e>'
+    '<m:sup><m:r><m:t>2</m:t></m:r></m:sup>'
+    '</m:sSup>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# P(r) = Σ_i H_i(r) / Σ_i N_i exp(f_i − β V_i(r))
+_OMML_WHAM_P = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:r><m:t xml:space="preserve">P(r) = </m:t></m:r>'
+    '<m:f>'
+    '<m:num>'
+    '<m:nary><m:naryPr><m:chr m:val="\u2211"/><m:limLoc m:val="undOvr"/>'
+    '<m:subHide m:val="0"/><m:supHide m:val="1"/></m:naryPr>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub><m:sup><m:r><m:t/></m:r></m:sup>'
+    '<m:e><m:sSub><m:e><m:r><m:t>H</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t>(r)</m:t></m:r></m:e>'
+    '</m:nary>'
+    '</m:num>'
+    '<m:den>'
+    '<m:nary><m:naryPr><m:chr m:val="\u2211"/><m:limLoc m:val="undOvr"/>'
+    '<m:subHide m:val="0"/><m:supHide m:val="1"/></m:naryPr>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub><m:sup><m:r><m:t/></m:r></m:sup>'
+    '<m:e>'
+    '<m:sSub><m:e><m:r><m:t>N</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> exp(</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>f</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> \u2212 \u03b2</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>V</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t>(r))</m:t></m:r>'
+    '</m:e>'
+    '</m:nary>'
+    '</m:den>'
+    '</m:f>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# exp(−f_i) = Σ_r P(r) exp(−β V_i(r)) Δr
+_OMML_WHAM_SELF = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:func><m:fName><m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
+    '<m:t>exp</m:t></m:r></m:fName>'
+    '<m:e><m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>'
+    '<m:e><m:r><m:t xml:space="preserve">\u2212</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>f</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '</m:e></m:d></m:e></m:func>'
+    '<m:r><m:t xml:space="preserve"> = </m:t></m:r>'
+    '<m:nary><m:naryPr><m:chr m:val="\u2211"/><m:limLoc m:val="undOvr"/>'
+    '<m:subHide m:val="0"/><m:supHide m:val="1"/></m:naryPr>'
+    '<m:sub><m:r><m:t>r</m:t></m:r></m:sub><m:sup><m:r><m:t/></m:r></m:sup>'
+    '<m:e>'
+    '<m:r><m:t xml:space="preserve">P(r) </m:t></m:r>'
+    '<m:func><m:fName><m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
+    '<m:t>exp</m:t></m:r></m:fName>'
+    '<m:e><m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>'
+    '<m:e><m:r><m:t xml:space="preserve">\u2212\u03b2</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>V</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t>(r)</m:t></m:r>'
+    '</m:e></m:d></m:e></m:func>'
+    '<m:r><m:t xml:space="preserve"> \u0394r</m:t></m:r>'
+    '</m:e></m:nary>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# θ = arccos( |n̂·ẑ| / |n̂| )
+_OMML_TILT = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:r><m:t xml:space="preserve">\u03b8 = </m:t></m:r>'
+    '<m:func><m:fName><m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
+    '<m:t>arccos</m:t></m:r></m:fName>'
+    '<m:e><m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>'
+    '<m:e><m:f>'
+    '<m:num><m:r><m:t xml:space="preserve">|n\u0302\u00b7z\u0302|</m:t></m:r></m:num>'
+    '<m:den><m:r><m:t xml:space="preserve">|n\u0302|</m:t></m:r></m:den>'
+    '</m:f></m:e></m:d></m:e></m:func>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# P(r,θ) = H_{2D}(r,θ) / D(r)
+_OMML_2D_PROB = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:r><m:t xml:space="preserve">P(r, \u03b8) = </m:t></m:r>'
+    '<m:f>'
+    '<m:num>'
+    '<m:sSub><m:e><m:r><m:t>H</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>2D</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve">(r, \u03b8)</m:t></m:r>'
+    '</m:num>'
+    '<m:den><m:r><m:t>D(r)</m:t></m:r></m:den>'
+    '</m:f>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# D(r) = Σ_i N_i exp(f_i − β V_i(r))
+_OMML_2D_DENOM = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:r><m:t xml:space="preserve">D(r) = </m:t></m:r>'
+    '<m:nary><m:naryPr><m:chr m:val="\u2211"/><m:limLoc m:val="undOvr"/>'
+    '<m:subHide m:val="0"/><m:supHide m:val="1"/></m:naryPr>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub><m:sup><m:r><m:t/></m:r></m:sup>'
+    '<m:e>'
+    '<m:sSub><m:e><m:r><m:t>N</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> exp(</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>f</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> \u2212 \u03b2</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>V</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t>(r))</m:t></m:r>'
+    '</m:e></m:nary>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# w_n = exp[ −log Σ_k N_k exp(f_k − u_{kn}) ]
+_OMML_MBAR_WEIGHT = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:sSub><m:e><m:r><m:t>w</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>n</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> = </m:t></m:r>'
+    '<m:func><m:fName><m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
+    '<m:t>exp</m:t></m:r></m:fName>'
+    '<m:e><m:d><m:dPr><m:begChr m:val="["/><m:endChr m:val="]"/></m:dPr>'
+    '<m:e>'
+    '<m:r><m:t xml:space="preserve">\u2212</m:t></m:r>'
+    '<m:func><m:fName><m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
+    '<m:t>log</m:t></m:r></m:fName>'
+    '<m:e>'
+    '<m:nary><m:naryPr><m:chr m:val="\u2211"/><m:limLoc m:val="undOvr"/>'
+    '<m:subHide m:val="0"/><m:supHide m:val="1"/></m:naryPr>'
+    '<m:sub><m:r><m:t>k</m:t></m:r></m:sub><m:sup><m:r><m:t/></m:r></m:sup>'
+    '<m:e>'
+    '<m:sSub><m:e><m:r><m:t>N</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>k</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> exp(</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>f</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>k</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve"> \u2212 </m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>u</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>kn</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t>)</m:t></m:r>'
+    '</m:e></m:nary>'
+    '</m:e></m:func>'
+    '</m:e></m:d></m:e></m:func>'
+    '</m:oMath></m:oMathPara>'
+)
+
+# W^{MBAR}(r,θ) = −k_B T ln P̂(r,θ)
+_OMML_MBAR_PMF2D = (
+    f'<m:oMathPara {_M}><m:oMath>'
+    '<m:sSup>'
+    '<m:e><m:r><m:t>W</m:t></m:r></m:e>'
+    '<m:sup><m:r><m:t>MBAR</m:t></m:r></m:sup>'
+    '</m:sSup>'
+    '<m:r><m:t xml:space="preserve">(r, \u03b8) = \u2212</m:t></m:r>'
+    '<m:sSub><m:e><m:r><m:t>k</m:t></m:r></m:e>'
+    '<m:sub><m:r><m:t>B</m:t></m:r></m:sub></m:sSub>'
+    '<m:r><m:t xml:space="preserve">T </m:t></m:r>'
+    '<m:func><m:fName><m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
+    '<m:t>ln</m:t></m:r></m:fName>'
+    '<m:e><m:r><m:t xml:space="preserve">P\u0302(r, \u03b8)</m:t></m:r></m:e>'
+    '</m:func>'
+    '</m:oMath></m:oMathPara>'
+)
 
 
 def build_water_spatial_methods_text(params: Dict[str, Any]) -> str:
@@ -425,6 +646,8 @@ def _show_methods_as_white_page(title: str, blocks) -> None:
                         html_parts.append(f"<h2>{safe}</h2>")
                 elif kind == "eq":
                         html_parts.append(f"<div class='eq'>{safe}</div>")
+                elif kind == "omml":
+                        pass  # Word equation editor only; "eq" companion handles notebook display
                 else:
                         html_parts.append(f"<p>{safe}</p>")
 
@@ -2157,6 +2380,1546 @@ def build_rdf_vs_z_methods_manuscript_blocks(params: Dict[str, Any]):
     return blocks
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# PMF VS Z — 1-D PROFILE
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_pmf_vs_z_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for calculate_pmf_vs_z."""
+    ion_types = params.get("ion_types", [])
+    temperature = params.get("temperature", 298.15)
+    units = params.get("units", "kJ_mol")
+    reference_region = params.get("reference_region", None)
+    bulk_region_z = params.get("bulk_region_z", 0.0)
+    shift_pmf = params.get("shift_pmf", True)
+    noise_region = params.get("noise_region", None)
+    flag_noise = params.get("flag_noise", False)
+    symmetrize = params.get("symmetrize", False)
+    symmetrize_method = params.get("symmetrize_method", "average")
+    smoothing = params.get("smoothing", False)
+    smoothing_method = params.get("smoothing_method", "gaussian")
+    limit_pmf_range = params.get("limit_pmf_range", False)
+    max_pmf_value = params.get("max_pmf_value", None)
+    replace_high_pmf_method = params.get("replace_high_pmf_method", "cap")
+
+    ion_str = ", ".join(ion_types) if ion_types else "N/A"
+    units_label = "kJ mol\u207b\u00b9" if "kJ" in str(units) else "kcal mol\u207b\u00b9"
+    ref_str = (
+        f"a custom reference region $z \\in [{_fmt(reference_region[0])},\\ {_fmt(reference_region[1])}]$ \u00c5 "
+        f"(bulk centre at $z = {_fmt(bulk_region_z)}$ \u00c5)"
+        if reference_region else "the bulk region"
+    )
+
+    lines = [
+        "## Methods: Potential of Mean Force Along the Channel Normal",
+        "",
+        rf"The one-dimensional potential of mean force (PMF) $W(z)$ along the channel normal "
+        rf"was computed from the ion number-density profile $\rho(z)$ via the relation",
+        "",
+        "$$",
+        rf"W(z) = -k_\mathrm{{B}}\,T\,\ln\!\left[\frac{{\rho(z)}}{{\rho_\mathrm{{ref}}}}\right]",
+        "$$",
+        "",
+        rf"where $k_\mathrm{{B}}$ is the Boltzmann constant, $T = {_fmt(temperature)}$ K, and "
+        rf"$\rho_\mathrm{{ref}}$ is the reference density evaluated at {ref_str}. "
+        rf"PMF values are reported in {units_label} for ion types: {ion_str}.",
+        "",
+    ]
+
+    if shift_pmf:
+        lines += [rf"The PMF profile was shifted so that the reference region equals zero ({ref_str}).", ""]
+
+    if flag_noise and noise_region:
+        lines += [
+            rf"Bins within the noise-flagging region "
+            rf"$z \in [{_fmt(noise_region[0])},\\ {_fmt(noise_region[1])}]$ \u00c5 were excluded "
+            rf"from analysis due to low ion sampling density in the channel centre.",
+            "",
+        ]
+
+    if symmetrize:
+        lines += [
+            rf"The PMF was symmetrised with respect to $z = 0$ using the "
+            rf"'{symmetrize_method}' method, exploiting the physical equivalence of the two "
+            rf"clay\u2013water interfaces.",
+            "",
+        ]
+
+    if smoothing:
+        lines += [
+            rf"A '{smoothing_method}' smoothing kernel was applied to reduce statistical noise "
+            rf"while preserving the principal features of the free-energy landscape.",
+            "",
+        ]
+
+    if limit_pmf_range and max_pmf_value is not None:
+        lines += [
+            rf"Extremely high PMF values exceeding {_fmt(max_pmf_value)} {units_label} — "
+            rf"arising in regions of vanishing ion density — were {replace_high_pmf_method}ped "
+            rf"to avoid artefacts in downstream visualisation.",
+            "",
+        ]
+
+    return "\n".join(lines)
+
+
+def build_pmf_vs_z_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    ion_types = params.get("ion_types", [])
+    temperature = params.get("temperature", 298.15)
+    units = params.get("units", "kJ_mol")
+    reference_region = params.get("reference_region", None)
+    bulk_region_z = params.get("bulk_region_z", 0.0)
+    shift_pmf = params.get("shift_pmf", True)
+    noise_region = params.get("noise_region", None)
+    flag_noise = params.get("flag_noise", False)
+    symmetrize = params.get("symmetrize", False)
+    symmetrize_method = params.get("symmetrize_method", "average")
+    smoothing = params.get("smoothing", False)
+    smoothing_method = params.get("smoothing_method", "gaussian")
+    limit_pmf_range = params.get("limit_pmf_range", False)
+    max_pmf_value = params.get("max_pmf_value", None)
+    replace_high_pmf_method = params.get("replace_high_pmf_method", "cap")
+
+    ion_str = ", ".join(ion_types) if ion_types else "N/A"
+    units_label = "kJ mol\u207b\u00b9" if "kJ" in str(units) else "kcal mol\u207b\u00b9"
+    ref_str = (
+        f"a custom reference region z \u2208 [{_fmt(reference_region[0])}, {_fmt(reference_region[1])}] \u00c5 "
+        f"(bulk centre at z\u2009=\u2009{_fmt(bulk_region_z)} \u00c5)"
+        if reference_region else "the bulk region"
+    )
+
+    body = (
+        f"The one-dimensional potential of mean force (PMF) W(z) along the channel normal "
+        f"was computed from the ion number-density profile \u03c1(z) via the Boltzmann relation "
+        f"W(z)\u2009=\u2009\u2212k\u1d2eT\u2009ln[\u03c1(z)/\u03c1_ref] (Eq.\u20091), "
+        f"where T\u2009=\u2009{_fmt(temperature)} K and \u03c1_ref is the reference density "
+        f"evaluated at {ref_str}. PMF values are reported in {units_label} for ion types: {ion_str}."
+    )
+    if shift_pmf:
+        body += " The profile was shifted so that the reference region equals zero."
+    if flag_noise and noise_region:
+        body += (
+            f" Bins within z \u2208 [{_fmt(noise_region[0])}, {_fmt(noise_region[1])}] \u00c5 "
+            f"were excluded due to low ion sampling density."
+        )
+    if symmetrize:
+        body += (
+            f" The PMF was symmetrised about z\u2009=\u20090 using the '{symmetrize_method}' "
+            f"method, exploiting the equivalence of the two clay\u2013water interfaces."
+        )
+    if smoothing:
+        body += f" A '{smoothing_method}' smoothing kernel was applied to reduce statistical noise."
+    if limit_pmf_range and max_pmf_value is not None:
+        body += (
+            f" PMF values exceeding {_fmt(max_pmf_value)} {units_label} were "
+            f"{replace_high_pmf_method}ped to avoid visualisation artefacts."
+        )
+
+    return [
+        ("p", body),
+        ("eq", "(Eq.\u20091)\u2003W(z) = \u2212k\u1d2eT \u00b7 ln[\u03c1(z)\u2009/\u2009\u03c1_ref]"),
+    ]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# PMF VS Z FROM ION DENSITY — PLANAR XY SLABS
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_pmf_vs_z_from_ion_density_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for calculate_pmf_vs_z_from_ion_density."""
+    ion_types = params.get("ion_types", [])
+    target_z_values = params.get("target_z_values", [])
+    z_slice_width = params.get("z_slice_width", 1.0)
+    xy_grid_size = params.get("xy_grid_size", 1.0)
+    temperature = params.get("temperature", 298.15)
+    use_cache = params.get("use_cache", True)
+
+    ion_str = ", ".join(ion_types) if ion_types else "N/A"
+    z_vals_str = ", ".join(_fmt(v) for v in target_z_values) if target_z_values else "N/A"
+
+    lines = [
+        "## Methods: Potential of Mean Force from Ion Density \u2014 Planar XY Slabs",
+        "",
+        rf"The planar PMF $W(x, y;\, z_k)$ was derived from the local ion areal density "
+        rf"$\rho_{{2D}}(x, y;\, z_k)$ computed within discrete $z$-slabs of half-width "
+        rf"$\Delta z / 2 = {_fmt(z_slice_width / 2)}$ \u00c5 centred at "
+        rf"$z_k \in \{{{z_vals_str}\}}$ \u00c5 for ion types: {ion_str}.",
+        "",
+        rf"A uniform 2D grid with spacing $\Delta_{{xy}} = {_fmt(xy_grid_size)}$ \u00c5 was "
+        rf"constructed over the $xy$ extent of the simulation box. The resulting 2D density "
+        rf"was converted to a local PMF via",
+        "",
+        "$$",
+        rf"W(x_i, y_j;\, z_k) = -k_\mathrm{{B}}\,T\,\ln\!\left["
+        rf"\frac{{\rho_{{2D}}(x_i, y_j;\, z_k)}}{{\langle\rho_{{2D}}\rangle_{{k}}}}\right]",
+        "$$",
+        "",
+        rf"where $T = {_fmt(temperature)}$ K and $\langle\rho_{{2D}}\rangle_k$ is the "
+        rf"spatial average over the full $xy$ grid within slab $k$.",
+        "",
+    ]
+
+    if use_cache:
+        lines += [
+            r"Intermediate density arrays were stored in a persistent cache to avoid "
+            r"redundant trajectory processing on repeated calls.",
+            "",
+        ]
+
+    return "\n".join(lines)
+
+
+def build_pmf_vs_z_from_ion_density_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    ion_types = params.get("ion_types", [])
+    target_z_values = params.get("target_z_values", [])
+    z_slice_width = params.get("z_slice_width", 1.0)
+    xy_grid_size = params.get("xy_grid_size", 1.0)
+    temperature = params.get("temperature", 298.15)
+    use_cache = params.get("use_cache", True)
+
+    ion_str = ", ".join(ion_types) if ion_types else "N/A"
+    z_vals_str = ", ".join(_fmt(v) for v in target_z_values) if target_z_values else "N/A"
+
+    body = (
+        f"The planar PMF W(x,\u2009y;\u2009z_k) was derived from the local ion areal density "
+        f"\u03c1_2D(x,\u2009y;\u2009z_k) within z-slabs of half-width "
+        f"\u0394z/2\u2009=\u2009{_fmt(z_slice_width / 2)} \u00c5 centred at "
+        f"z_k \u2208 {{{z_vals_str}}} \u00c5 for ion types: {ion_str}. "
+        f"A uniform 2D grid with spacing \u0394_xy\u2009=\u2009{_fmt(xy_grid_size)} \u00c5 "
+        f"was used; ion counts were accumulated over all frames and converted to a local "
+        f"PMF via the Boltzmann relation (Eq.\u20091), with T\u2009=\u2009{_fmt(temperature)} K "
+        f"and the lateral spatial average \u27e8\u03c1_2D\u27e9_k as reference."
+    )
+    if use_cache:
+        body += (
+            " Intermediate density arrays were stored in a persistent cache to avoid "
+            "redundant trajectory processing on repeated calls."
+        )
+
+    return [
+        ("p", body),
+        (
+            "eq",
+            "(Eq.\u20091)\u2003W(x\u1d62,\u2009y\u2c7c;\u2003z_k) = "
+            "\u2212k\u1d2eT \u00b7 ln[\u03c1_2D(x\u1d62,\u2009y\u2c7c;\u2009z_k)\u2009/\u2009\u27e8\u03c1_2D\u27e9_k]",
+        ),
+    ]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# PMF HEIGHT SURFACES — 3D ISOSURFACE RECONSTRUCTION
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_pmf_height_surfaces_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for create_pmf_height_surfaces."""
+    ion_types = params.get("ion_types", [])
+    z_surface_values = params.get("z_surface_values", [])
+    smoothing = params.get("smoothing", True)
+    z_scale_factor = params.get("z_scale_factor", None)
+    grid_upsampling_factor = params.get("grid_upsampling_factor", 2)
+    nan_handling = params.get("nan_handling", "interpolate")
+
+    ion_str = ", ".join(ion_types) if ion_types else "N/A"
+    z_surf_str = ", ".join(_fmt(v) for v in z_surface_values) if z_surface_values else "N/A"
+    scale_str = "determined automatically from the data range" if z_scale_factor is None else f"fixed at {_fmt(z_scale_factor)}"
+
+    lines = [
+        "## Methods: PMF Height Surfaces \u2014 3D Isosurface Reconstruction",
+        "",
+        rf"Three-dimensional PMF height surfaces were constructed from the planar PMF grids "
+        rf"$W(x, y;\, z_k)$ at reference planes $z_k \in \{{{z_surf_str}\}}$ \u00c5 for ion "
+        rf"types: {ion_str}. The height surface maps the local free-energy value to an "
+        rf"elevation above the reference plane, providing a topographic visualisation of "
+        rf"energetically preferred and unfavourable regions.",
+        "",
+        rf"The $xy$ grid was upsampled by a factor of {grid_upsampling_factor} "
+        rf"to enhance spatial resolution prior to surface construction. "
+        rf"The $z$-scaling factor was {scale_str}.",
+        "",
+    ]
+
+    if smoothing:
+        lines += [
+            r"A Gaussian smoothing kernel was applied to the PMF height field to suppress "
+            r"high-frequency statistical noise while preserving the dominant topographic features.",
+            "",
+        ]
+
+    if nan_handling == "interpolate":
+        lines += [
+            r"Grid cells with undefined PMF values (arising from zero ion count) were filled "
+            r"by bilinear interpolation from neighbouring cells before surface construction.",
+            "",
+        ]
+    else:
+        lines += [rf"Grid cells with undefined PMF values were handled using the '{nan_handling}' strategy.", ""]
+
+    return "\n".join(lines)
+
+
+def build_pmf_height_surfaces_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    ion_types = params.get("ion_types", [])
+    z_surface_values = params.get("z_surface_values", [])
+    smoothing = params.get("smoothing", True)
+    z_scale_factor = params.get("z_scale_factor", None)
+    grid_upsampling_factor = params.get("grid_upsampling_factor", 2)
+    nan_handling = params.get("nan_handling", "interpolate")
+
+    ion_str = ", ".join(ion_types) if ion_types else "N/A"
+    z_surf_str = ", ".join(_fmt(v) for v in z_surface_values) if z_surface_values else "N/A"
+    scale_str = "determined automatically from the data range" if z_scale_factor is None else f"fixed at {_fmt(z_scale_factor)}"
+
+    body = (
+        f"Three-dimensional PMF height surfaces were constructed from the planar PMF grids "
+        f"W(x,\u2009y;\u2009z_k) at reference planes z_k \u2208 {{{z_surf_str}}} \u00c5 "
+        f"for ion types: {ion_str}. The height surface maps the local free-energy value "
+        f"to an elevation above the reference plane. "
+        f"The xy grid was upsampled by a factor of {grid_upsampling_factor}; "
+        f"the z-scaling factor was {scale_str}."
+    )
+    if smoothing:
+        body += (
+            " A Gaussian smoothing kernel was applied to suppress high-frequency statistical "
+            "noise while preserving the dominant topographic features."
+        )
+    if nan_handling == "interpolate":
+        body += (
+            " Grid cells with undefined PMF values were filled by bilinear interpolation "
+            "from neighbouring cells before surface construction."
+        )
+    else:
+        body += f" Undefined PMF cells were handled using the '{nan_handling}' strategy."
+
+    return [("p", body)]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# NEURAL ENSEMBLE PMF — ClayPMF3D + ClayPMFNeuralEnsemble
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_neural_ensemble_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for the ClayPMFNeuralEnsemble workflow.
+
+    Covers: WHAM self-consistency equations, neural network architecture and
+    input normalisation, Approach-A (pooled grid) and Approach-B (importance-
+    weighted frames) loss functions, marginal-consistency regulariser, cosine
+    annealing schedule, hyperparameter tuning, ensemble statistics, and
+    coupling free-energy analysis.
+    """
+    n_replicates      = params.get("n_replicates", 5)
+    temperature       = params.get("temperature", 298.15)
+    k_spring          = params.get("k_spring", 1000.0)
+    equil_skip_ps     = params.get("equil_skip_ps", 1000.0)
+    n_r_bins          = params.get("n_r_bins", 50)
+    n_theta_bins      = params.get("n_theta_bins", 18)
+    theta_range       = params.get("theta_range", (0.0, 90.0))
+    cation_cutoff     = params.get("cation_cutoff", 0.5)
+    cation_name       = params.get("cation_name", [])
+    cation_range      = params.get("cation_range", (0, 4))
+    hidden_sizes      = params.get("hidden_sizes", [128, 128, 64])
+    n_layers          = len(hidden_sizes)
+    seed              = params.get("seed", 42)
+    salt              = params.get("salt", "")
+    n_salt            = params.get("n_salt", None)
+    fit_a             = params.get("fit_a", {})
+    fit_b             = params.get("fit_b", {})
+    lambda_marg       = params.get("lambda_marg", 1.0)
+    val_frac          = params.get("val_frac", 0.15)
+    tune_cv_epochs    = params.get("tune_cv_epochs", 150)
+    tune_cv_patience  = params.get("tune_cv_patience", 30)
+    zero_at           = params.get("zero_at", "bulk")
+    pmf_max           = fit_a.get("pmf_max", params.get("pmf_max", 20.0))
+    r_min             = fit_a.get("r_min", params.get("r_min", 0.20))
+    lr_max_a          = fit_a.get("lr", 3e-4)
+    lr_min_a          = fit_a.get("lr_min", 1e-6)
+    epochs_a          = fit_a.get("epochs", 50000)
+    l2_a              = fit_a.get("l2", 1e-5)
+    batch_a           = fit_a.get("batch_size", 256)
+    lr_max_b          = fit_b.get("lr", 3e-4)
+    epochs_b          = fit_b.get("epochs", 50000)
+    l2_b              = fit_b.get("l2", 1e-4)
+    batch_b           = fit_b.get("batch_size", 512)
+    n_r_b             = fit_b.get("n_r_bins", 80)
+    n_t_b             = fit_b.get("n_theta_bins", 36)
+
+    cat_str   = ", ".join(cation_name) if isinstance(cation_name, list) else str(cation_name)
+    hs_str    = " \u2192 ".join(str(h) for h in hidden_sizes)
+    salt_str  = f" ({salt}, {n_salt} molecules)" if salt and n_salt is not None else ""
+    kT        = 8.314472e-3 * temperature   # kJ/mol
+    beta      = 1.0 / kT
+
+    lines = [
+        "## Methods: Neural Ensemble PMF \u2014 Three-Dimensional Free-Energy Surface",
+        "",
+        # ── Section 1: Umbrella sampling and histogram accumulation ──────────
+        "### 2.1 Umbrella Sampling and 3D Histogram",
+        "",
+        rf"The three-dimensional potential of mean force (PMF) "
+        rf"$W(r, \theta, n_\mathrm{{cat}})$ was computed from {n_replicates} independent "
+        rf"umbrella-sampling (US) replicates{salt_str} at $T = {_fmt(temperature)}$ K. "
+        rf"A harmonic bias potential",
+        "",
+        "$$",
+        r"V_i^{\mathrm{bias}}(r) = \tfrac{1}{2}\,k\,(r - r_i^0)^2",
+        "$$",
+        "",
+        rf"with spring constant $k = {_fmt(k_spring)}$ kJ mol$^{{-1}}$ nm$^{{-2}}$ "
+        rf"restrained the solute along the surface-normal reaction coordinate $r$ "
+        rf"centred at window position $r_i^0$. "
+        rf"The first {_fmt(equil_skip_ps)} ps of each window were discarded as equilibration "
+        rf"before histogram accumulation. "
+        rf"A three-dimensional histogram $H(r, \theta, n_\mathrm{{cat}})$ was built using "
+        rf"$n_r = {n_r_bins}$ radial bins and $n_\theta = {n_theta_bins}$ angular bins "
+        rf"over $\theta \in [{_fmt(theta_range[0])}^\circ,\, {_fmt(theta_range[1])}^\circ]$, "
+        rf"where $\theta$ is the tilt angle of the CIP long axis relative to the clay-surface normal. "
+        rf"The cation-coordination number $n_\mathrm{{cat}}$ counted {cat_str} ions "
+        rf"within {_fmt(cation_cutoff)} nm of the CIP carboxylate oxygen atoms, "
+        rf"discretised to integer values in $[{cation_range[0]},\, {cation_range[1]}]$.",
+        "",
+        # ── Section 2: WHAM self-consistency ────────────────────────────────
+        "### 2.2 Weighted Histogram Analysis Method (WHAM)",
+        "",
+        rf"The unbiased probability density $\rho(\mathbf{{x}})$ over the collective "
+        rf"coordinate $\mathbf{{x}} = (r, \theta, n_\mathrm{{cat}})$ was recovered by "
+        rf"solving the WHAM self-consistency equations iteratively:",
+        "",
+        "$$",
+        r"\rho(\mathbf{x}) = \frac{\displaystyle\sum_{i=1}^{N_w} n_i(\mathbf{x})}",
+        r"{\displaystyle\sum_{i=1}^{N_w} N_i\,\exp\!\bigl[-\beta\,V_i^{\mathrm{bias}}(\mathbf{x}) + f_i\bigr]}",
+        "$$",
+        "",
+        "$$",
+        r"e^{-f_i} = \sum_{\mathbf{x}} \rho(\mathbf{x})\,\exp\!\bigl[-\beta\,V_i^{\mathrm{bias}}(\mathbf{x})\bigr]",
+        "$$",
+        "",
+        rf"where $N_w$ is the number of US windows, $n_i(\mathbf{{x}})$ is the raw "
+        rf"count in bin $\mathbf{{x}}$ from window $i$, $N_i$ is the total frame count "
+        rf"in window $i$, $\beta = 1/k_\mathrm{{B}}T = {beta:.4f}$ (kJ mol$^{{-1}}$)$^{{-1}}$, "
+        rf"and $f_i$ are dimensionless free-energy offsets updated self-consistently until "
+        rf"$|\Delta f_i| < 10^{{-6}}$. "
+        rf"The PMF was then obtained as",
+        "",
+        "$$",
+        r"W(\mathbf{x}) = -k_\mathrm{B}T\,\ln\rho(\mathbf{x}) + C",
+        "$$",
+        "",
+        rf"where the additive constant $C$ was chosen so that $W = 0$ in the "
+        rf"{zero_at} region. "
+        rf"Bins with $r < {_fmt(r_min)}$ nm were masked as inaccessible, and "
+        rf"$W$ was clipped at $W_\mathrm{{max}} = {_fmt(pmf_max)}$ kJ mol$^{{-1}}$ to "
+        rf"suppress divergences in sparsely visited grid cells. "
+        rf"This procedure was repeated independently for each of the {n_replicates} replicates.",
+        "",
+        # ── Section 3: Neural network architecture ───────────────────────────
+        "### 2.3 Neural Network Architecture and Input Normalisation",
+        "",
+        rf"To smooth WHAM noise and propagate inter-replicate uncertainty, each WHAM "
+        rf"surface was fitted with a fully connected feed-forward neural network "
+        rf"$\hat{{W}}_\phi : \mathbb{{R}}^3 \to \mathbb{{R}}$ with {n_layers} hidden layers "
+        rf"of widths {hs_str} and tanh activations (linear output layer). "
+        rf"The scalar output is the predicted PMF value. "
+        rf"Networks were initialised with Xavier uniform weights (global seed {seed}). "
+        rf"The three input features were $z$-score normalised before training:",
+        "",
+        "$$",
+        r"\tilde{r} = \frac{r - \mu_r}{\sigma_r}, \quad"
+        r"\tilde{\theta} = \frac{\theta - \mu_\theta}{\sigma_\theta}, \quad"
+        r"\tilde{n} = \frac{n_\mathrm{cat} - \mu_n}{\sigma_n}",
+        "$$",
+        "",
+        rf"where $\mu$ and $\sigma$ are the mean and standard deviation computed over "
+        rf"all visited grid cells, ensuring that all three inputs contribute equally "
+        rf"to the gradient signal during training regardless of their physical scales.",
+        "",
+        # ── Section 4: Approach A ─────────────────────────────────────────────
+        "### 2.4 Training Approach A \u2014 Pooled WHAM Grid Cells",
+        "",
+        rf"In Approach~A, the network was trained to reproduce the WHAM PMF at every "
+        rf"visited grid cell $\mathbf{{x}} \in \mathcal{{C}}$. "
+        rf"The primary loss was the mean-squared error (MSE):",
+        "",
+        "$$",
+        r"\mathcal{L}_A = \frac{1}{|\mathcal{C}|}\sum_{\mathbf{x}\in\mathcal{C}}"
+        r"\bigl[\hat{W}_\phi(\mathbf{x}) - W_\mathrm{WHAM}(\mathbf{x})\bigr]^2",
+        r"+ \lambda_{\mathrm{L_2}}\|\phi\|^2",
+        r"+ \lambda_{\mathrm{marg}}\,\mathcal{R}_{\mathrm{marg}}",
+        "$$",
+        "",
+        rf"with $\lambda_{{\mathrm{{L_2}}}} = {_fmt(l2_a)}$ (L$_2$ weight decay) and "
+        rf"$\lambda_{{\mathrm{{marg}}}} = {_fmt(lambda_marg)}$ (marginal-correction blending factor). "
+        rf"Rather than adding a penalty term to the loss function, marginal consistency "
+        rf"was enforced by a pre-training target correction: "
+        rf"for each radial bin $r_i$, the 3-D training targets were shifted by "
+        rf"$\delta(r_i) = \lambda_{{\mathrm{{marg}}}}\,[W^{{1D}}_{{\mathrm{{WHAM}}}}(r_i) - W^{{1D}}_{{\mathrm{{ref}}}}(r_i)]$ "
+        rf"before any gradient step, where $W^{{1D}}_{{\mathrm{{ref}}}}(r_i)$ is the "
+        rf"log-sum-exp r-marginal of the original WHAM 3-D surface:",
+        "",
+        "$$",
+        r"W^{1D}_{\mathrm{ref}}(r_i) = -k_\mathrm{B}T\,\ln\!\sum_{j,k}"
+        r"\exp\!\Bigl(-\frac{W_{\mathrm{WHAM}}(r_i,\theta_j,n_k)}{k_\mathrm{B}T}\Bigr)",
+        "$$",
+        "",
+        rf"This shifts every target in bin $r_i$ by the same constant $\delta(r_i)$, "
+        rf"so the corrected targets already satisfy "
+        rf"$W^{{1D}}(r_i) = W^{{1D}}_{{\mathrm{{WHAM}}}}(r_i)$ exactly when $\lambda_{{\mathrm{{marg}}}} = 1$. "
+        rf"The NN then minimises plain MSE on these corrected targets. "
+        rf"Training used the Adam optimiser for {epochs_a:,} epochs with batch size "
+        rf"{batch_a} and a cosine annealing learning-rate schedule:",
+        "",
+        "$$",
+        rf"\eta(t) = \eta_{{\min}} + \tfrac{{1}}{{2}}\,(\eta_{{\max}} - \eta_{{\min}})"
+        rf"\left[1 + \cos\!\left(\frac{{\pi\,t}}{{T}}\right)\right]",
+        "$$",
+        "",
+        rf"with $\eta_{{\max}} = {_fmt(lr_max_a)}$, $\eta_{{\min}} = {_fmt(lr_min_a)}$, "
+        rf"and $T = {epochs_a:,}$ total epochs. "
+        rf"A validation split (`val_split`) of grid cells was held out "
+        rf"for early-stopping monitoring.",
+        "",
+        # ── Section 5: Approach B ─────────────────────────────────────────────
+        "### 2.5 Training Approach B \u2014 WHAM-Weighted Histogram PMF",
+        "",
+        rf"Approach~B constructed a fine-grid PMF by accumulating trajectory frames "
+        rf"with per-frame WHAM weights $w_f$, then trained the NN on that weighted PMF "
+        rf"with plain MSE. "
+        rf"The per-frame weights were computed from the converged WHAM free-energy offsets $f_i$:",
+        "",
+        "$$",
+        r"w_f = "
+        r"\frac{\exp\!\bigl[-\beta V_{i(f)}^{\mathrm{bias}}(r_f) - f_{i(f)}\bigr]}"
+        r"{\displaystyle\sum_{i=1}^{N_w} N_i\,\exp\!\bigl[-\beta V_i^{\mathrm{bias}}(r_f) + f_i\bigr]}",
+        "$$",
+        "",
+        rf"where $i(f)$ is the window from which frame $f$ was drawn. "
+        rf"These weights were then used to fill a finer 3-D histogram "
+        rf"($n_r = {n_r_b}$, $n_\theta = {n_t_b}$, same $n_\mathrm{{cat}}$ bins), "
+        rf"yielding an unbiased probability density $P_{{\mathrm{{fine}}}}$ and a "
+        rf"corresponding fine-resolution PMF $W_{{\mathrm{{fine}}}}(\mathbf{{x}}) = -k_\mathrm{{B}}T\,\ln P_{{\mathrm{{fine}}}}$. "
+        rf"The NN was then trained on this fine-grid PMF by minimising plain MSE:",
+        "",
+        "$$",
+        r"\mathcal{L}_B = \frac{1}{|\mathcal{C}_\mathrm{fine}|}"
+        r"\sum_{\mathbf{x}\in\mathcal{C}_\mathrm{fine}}"
+        r"\bigl[\hat{W}_\phi(\mathbf{x}) - W_{\mathrm{fine}}(\mathbf{x})\bigr]^2"
+        r"+ \lambda_{\mathrm{L_2}}\|\phi\|^2",
+        "$$",
+        "",
+        rf"The finer histogram resolution better resolves the contact-layer structure "
+        rf"and implicitly up-weights configurations with high unbiased probability. "
+        rf"Training used Adam for {epochs_b:,} epochs (batch {batch_b}, "
+        rf"$\lambda_{{\mathrm{{L_2}}}} = {_fmt(l2_b)}$) "
+        rf"with the same cosine schedule as Approach~A ($\eta_{{\max}} = {_fmt(lr_max_b)}$).",
+        "",
+        # ── Section 6: Hyperparameter tuning ──────────────────────────────────
+        "### 2.6 Hyperparameter Optimisation",
+        "",
+        rf"For Approach~A, the network width, learning rate, and $\lambda_{{\mathrm{{L_2}}}}$ "
+        rf"were selected by $k$-fold cross-validation ($k = 5$) over a grid of candidates "
+        rf"(hidden sizes, lr, L$_2$). "
+        rf"Each combination was trained for {tune_cv_epochs} epochs and the configuration "
+        rf"minimising the mean validation MSE across folds was used for production. "
+        rf"For Approach~B, which operates on the fine-grid PMF, "
+        rf"hyperparameters were selected by a single held-out validation split "
+        rf"with early stopping (patience = {tune_cv_patience} epochs), "
+        rf"since $k$-fold cross-validation is not supported for the frame-reweighted workflow. "
+        rf"The optimal configuration per approach was then used to train one network per "
+        rf"replicate, yielding an ensemble of {n_replicates} models.",
+        "",
+        # ── Section 7: Ensemble statistics and uncertainty ────────────────────
+        "### 2.7 Ensemble Mean, Uncertainty, and Coupling Free Energies",
+        "",
+        rf"After training, the ensemble mean and sample standard deviation of the "
+        rf"PMF were computed point-wise across the {n_replicates} trained networks:",
+        "",
+        "$$",
+        r"\langle W \rangle(\mathbf{x}) = \frac{1}{M}\sum_{m=1}^M \hat{W}^{(m)}_\phi(\mathbf{x})",
+        "$$",
+        "",
+        "$$",
+        r"\sigma_W(\mathbf{x}) = \sqrt{\frac{1}{M-1}\sum_{m=1}^M"
+        r"\bigl[\hat{W}^{(m)}_\phi(\mathbf{x}) - \langle W \rangle(\mathbf{x})\bigr]^2}",
+        "$$",
+        "",
+        rf"where $M = {n_replicates}$. "
+        rf"The standard deviation field $\sigma_W$ provides a spatially resolved "
+        rf"estimate of the inter-replicate statistical uncertainty, "
+        rf"and is larger in sparsely sampled or geometrically frustrated regions. "
+        rf"One-dimensional marginal profiles "
+        rf"$\langle W \rangle(r)$, $\langle W \rangle(\theta)$, and "
+        rf"$\langle W \rangle(n_\mathrm{{cat}})$ were obtained from the ensemble mean "
+        rf"by Boltzmann marginalisation over the remaining coordinates. "
+        rf"To quantify synergistic contributions of radial distance $r$ and tilt "
+        rf"angle $\theta$ to the adsorption free energy, the coupling free energy was defined as",
+        "",
+        "$$",
+        r"\Delta\Delta W(r,\theta) = \langle W \rangle(r,\theta)"
+        r"- W(r) - W(\theta) + W_0",
+        "$$",
+        "",
+        rf"where $W(r) = -k_\mathrm{{B}}T \ln \sum_j \exp(-\langle W \rangle(r,\theta_j)/k_\mathrm{{B}}T)$, "
+        rf"$W(\theta) = -k_\mathrm{{B}}T \ln \sum_i \exp(-\langle W \rangle(r_i,\theta)/k_\mathrm{{B}}T)$, "
+        rf"and $W_0$ is a bulk-referencing constant. "
+        rf"A positive $\Delta\Delta W$ indicates that the two coordinates are "
+        rf"anticorrelated (the system cannot simultaneously optimise both), "
+        rf"while a negative value indicates synergistic stabilisation.",
+        "",
+    ]
+
+    return "\n".join(lines)
+
+
+def build_neural_ensemble_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose+equation blocks for Word output.
+
+    Seven subsections mirroring build_neural_ensemble_methods_text:
+    US/histogram, WHAM equations, NN architecture, Approach A loss,
+    Approach B loss, hyperparameter tuning, ensemble statistics.
+    """
+    n_replicates      = params.get("n_replicates", 5)
+    temperature       = params.get("temperature", 298.15)
+    k_spring          = params.get("k_spring", 1000.0)
+    equil_skip_ps     = params.get("equil_skip_ps", 1000.0)
+    n_r_bins          = params.get("n_r_bins", 50)
+    n_theta_bins      = params.get("n_theta_bins", 18)
+    theta_range       = params.get("theta_range", (0.0, 90.0))
+    cation_cutoff     = params.get("cation_cutoff", 0.5)
+    cation_name       = params.get("cation_name", [])
+    cation_range      = params.get("cation_range", (0, 4))
+    hidden_sizes      = params.get("hidden_sizes", [128, 128, 64])
+    n_layers          = len(hidden_sizes)
+    seed              = params.get("seed", 42)
+    salt              = params.get("salt", "")
+    n_salt            = params.get("n_salt", None)
+    fit_a             = params.get("fit_a", {})
+    fit_b             = params.get("fit_b", {})
+    lambda_marg       = params.get("lambda_marg", 1.0)
+    val_frac          = params.get("val_frac", 0.15)
+    tune_cv_epochs    = params.get("tune_cv_epochs", 150)
+    tune_cv_patience  = params.get("tune_cv_patience", 30)
+    zero_at           = params.get("zero_at", "bulk")
+    pmf_max           = fit_a.get("pmf_max", params.get("pmf_max", 20.0))
+    r_min             = fit_a.get("r_min", params.get("r_min", 0.20))
+    lr_max_a          = fit_a.get("lr", 3e-4)
+    lr_min_a          = fit_a.get("lr_min", 1e-6)
+    epochs_a          = fit_a.get("epochs", 50000)
+    l2_a              = fit_a.get("l2", 1e-5)
+    batch_a           = fit_a.get("batch_size", 256)
+    lr_max_b          = fit_b.get("lr", 3e-4)
+    epochs_b          = fit_b.get("epochs", 50000)
+    l2_b              = fit_b.get("l2", 1e-4)
+    batch_b           = fit_b.get("batch_size", 512)
+    n_r_b             = fit_b.get("n_r_bins", 80)
+    n_t_b             = fit_b.get("n_theta_bins", 36)
+
+    cat_str  = ", ".join(cation_name) if isinstance(cation_name, list) else str(cation_name)
+    hs_str   = " \u2192 ".join(str(h) for h in hidden_sizes)
+    salt_str = f" ({salt}, {n_salt} molecules)" if salt and n_salt is not None else ""
+    kT       = 8.314472e-3 * temperature
+    beta     = 1.0 / kT
+
+    # ── P1: US histogram ────────────────────────────────────────────────────
+    p1 = (
+        f"The three-dimensional PMF W(r,\u2009\u03b8,\u2009n_cat) was computed from "
+        f"{n_replicates} independent umbrella-sampling replicates{salt_str} at "
+        f"T\u2009=\u2009{_fmt(temperature)}\u2009K using a harmonic bias "
+        f"V_i(r)\u2009=\u2009\u00bd\u2009k(r\u2009\u2212\u2009r_i\u2070)\u00b2 with "
+        f"k\u2009=\u2009{_fmt(k_spring)}\u2009kJ\u2009mol\u207b\u00b9\u2009nm\u207b\u00b2 "
+        f"(Eq.\u20091). The first {_fmt(equil_skip_ps)}\u2009ps were discarded as "
+        f"equilibration. A 3D histogram was built over "
+        f"{n_r_bins}\u2009radial \u00d7 {n_theta_bins}\u2009angular bins "
+        f"(\u03b8\u2009\u2208\u2009[{_fmt(theta_range[0])}\u00b0,\u2009"
+        f"{_fmt(theta_range[1])}\u00b0]), with n_cat counting {cat_str} ions "
+        f"within {_fmt(cation_cutoff)}\u2009nm of the CIP carboxylate "
+        f"(n_cat\u2009\u2208\u2009[{cation_range[0]},\u2009{cation_range[1]}])."
+    )
+
+    # ── P2: WHAM ────────────────────────────────────────────────────────────
+    p2 = (
+        f"The unbiased probability density \u03c1(x) was recovered by solving the "
+        f"WHAM self-consistency equations (Eq.\u20092\u20133) iteratively until "
+        f"|\u0394f_i|\u2009<\u200910\u207b\u2076, where f_i are dimensionless free-energy "
+        f"offsets for each window. "
+        f"\u03b2\u2009=\u2009{beta:.4f}\u2009(kJ\u2009mol\u207b\u00b9)\u207b\u00b9 "
+        f"at {_fmt(temperature)}\u2009K. "
+        f"The PMF was obtained as W(x)\u2009=\u2009\u2212k\u1d2eT\u2009ln\u2009\u03c1(x) (Eq.\u20094), "
+        f"referenced to zero at the {zero_at} region, clipped at "
+        f"{_fmt(pmf_max)}\u2009kJ\u2009mol\u207b\u00b9, and restricted to r\u2009\u2265\u2009{_fmt(r_min)}\u2009nm."
+    )
+
+    # ── P3: NN architecture ─────────────────────────────────────────────────
+    p3 = (
+        f"Per-replicate WHAM surfaces were smoothed with a neural ensemble of "
+        f"{n_replicates} feed-forward networks ({n_layers}\u2009hidden layers: "
+        f"{hs_str}, tanh hidden activations, linear output, Xavier initialisation, seed\u2009{seed}). "
+        f"The three inputs (r,\u2009\u03b8,\u2009n_cat) were z-score normalised before "
+        f"training (Eq.\u20095) so that all coordinates contribute equally to the "
+        f"gradient signal regardless of their physical scales."
+    )
+
+    # ── P4: Approach A ──────────────────────────────────────────────────────
+    p4 = (
+        f"Approach\u2009A minimised MSE over all visited WHAM grid cells C "
+        f"with L\u2082 weight decay (\u03bb_L2\u2009=\u2009{_fmt(l2_a)}). "
+        f"Before training, a per-r-bin target correction (\u03bb_marg\u2009=\u2009{_fmt(lambda_marg)}) "
+        f"shifted each 3D training target by \u03b4(r_i)\u2009=\u2009\u03bb_marg\u2009[W\u00b9\u1d30(r_i)\u2009\u2212\u2009W\u00b9\u1d30_ref(r_i)], "
+        f"where W\u00b9\u1d30_ref is the log-sum-exp r-marginal of the WHAM surface (Eq.\u20097). "
+        f"This ensures the corrected targets satisfy W\u00b9\u1d30(r)\u2009=\u2009W\u00b9\u1d30_WHAM(r) exactly (\u03bb=1). "
+        f"Training: Adam, {epochs_a:,}\u2009epochs, batch\u2009{batch_a}, "
+        f"cosine annealing \u03b7_max\u2009=\u2009{_fmt(lr_max_a)}, \u03b7_min\u2009=\u2009{_fmt(lr_min_a)} (Eq.\u20098)."
+    )
+
+    # ── P5: Approach B ──────────────────────────────────────────────────────
+    p5 = (
+        f"Approach\u2009B first built a fine-grid PMF by filling a {n_r_b}\u2009r\u2009\u00d7\u2009{n_t_b}\u2009\u03b8 "
+        f"histogram with per-frame WHAM weights w_f (Eq.\u20099), then trained the NN "
+        f"on that weighted PMF with plain MSE (Eq.\u200910). "
+        f"The fine grid implicitly up-weights contact-layer configurations that carry "
+        f"high unbiased probability. "
+        f"Training: Adam, {epochs_b:,}\u2009epochs, batch\u2009{batch_b}, "
+        f"\u03bb_L2\u2009=\u2009{_fmt(l2_b)}, \u03b7_max\u2009=\u2009{_fmt(lr_max_b)}."
+    )
+
+    # ── P6: Tuning ──────────────────────────────────────────────────────────
+    p6 = (
+        f"For Approach\u2009A, network width, lr, and \u03bb_L2 were selected by "
+        f"5-fold cross-validation ({tune_cv_epochs}\u2009epochs per fold) over a "
+        f"predefined grid. "
+        f"For Approach\u2009B, hyperparameters were selected by a single held-out "
+        f"validation split with early stopping (patience\u2009=\u2009{tune_cv_patience}\u2009epochs), "
+        f"since k-fold CV is not supported for the frame-reweighted workflow. "
+        f"The best configuration per approach was used to train one network per "
+        f"replicate, yielding {n_replicates} models per approach."
+    )
+
+    # ── P7: Ensemble statistics ─────────────────────────────────────────────
+    p7 = (
+        f"The ensemble mean \u27e8W\u27e9(x) and sample standard deviation \u03c3_W(x) "
+        f"were computed across the {n_replicates} trained networks (Eq.\u200910\u201311), "
+        f"providing spatially resolved inter-replicate uncertainty. "
+        f"One-dimensional marginal profiles W(r), W(\u03b8), and W(n_cat) were obtained "
+        f"by Boltzmann marginalisation of \u27e8W\u27e9 over the remaining coordinates. "
+        f"Coupling free energies \u0394\u0394W(r,\u03b8)\u2009=\u2009\u27e8W\u27e9(r,\u03b8)\u2009"
+        f"\u2212\u2009W(r)\u2009\u2212\u2009W(\u03b8)\u2009+\u2009W\u2080 (Eq.\u200912) "
+        f"quantified synergistic contributions of distance and tilt to the adsorption free energy: "
+        f"positive values indicate anticorrelation; negative values indicate cooperative stabilisation."
+    )
+
+    return [
+        ("p", p1),
+        ("eq", "(Eq.\u20091)\u2003V_i(r) = \u00bd\u2009k\u2009(r \u2212 r_i\u2070)\u00b2"),
+        ("p", p2),
+        ("eq", "(Eq.\u20092)\u2003\u03c1(x) = [\u03a3_i n_i(x)] / [\u03a3_i N_i exp(\u2212\u03b2 V_i(x) + f_i)]"),
+        ("eq", "(Eq.\u20093)\u2003exp(\u2212f_i) = \u03a3_x \u03c1(x) exp(\u2212\u03b2 V_i(x))"),
+        ("eq", "(Eq.\u20094)\u2003W(x) = \u2212k\u1d2eT ln \u03c1(x) + C"),
+        ("p", p3),
+        ("eq", "(Eq.\u20095)\u2003\u1e7d = (v \u2212 \u03bc_v) / \u03c3_v  \u2003for v \u2208 {r, \u03b8, n_cat}"),
+        ("p", p4),
+        ("eq", "(Eq.\u20096)\u2003L_A = (1/|C|)\u2009\u03a3_{x\u2208C} [W\u0302(x) \u2212 W_WHAM(x)]\u00b2 + \u03bb_L2\u2009\u2016\u03d5\u2016\u00b2"),
+        ("eq", "(Eq.\u20097)\u2003W\u00b9\u1d30_ref(r_i) = \u2212k\u1d2eT ln \u03a3_{j,k} exp(\u2212W_WHAM(r_i,\u03b8_j,n_k)/k\u1d2eT)"),
+        ("eq", "(Eq.\u20098)\u2003\u03b7(t) = \u03b7_min + \u00bd(\u03b7_max \u2212 \u03b7_min)[1 + cos(\u03c0t/T)]"),
+        ("p", p5),
+        ("eq", "(Eq.\u20099)\u2003w_f = exp[\u2212\u03b2 V_{i(f)}(r_f) \u2212 f_{i(f)}] / \u03a3_i N_i exp[\u2212\u03b2 V_i(r_f) + f_i]"),
+        ("eq", "(Eq.\u200910)\u2003L_B = (1/|C_fine|) \u03a3_{x\u2208C_fine} [W\u0302(x) \u2212 W_fine(x)]\u00b2 + \u03bb_L2\u2009\u2016\u03d5\u2016\u00b2"),
+        ("p", p6),
+        ("p", p7),
+        ("eq", "(Eq.\u200910)\u2003\u27e8W\u27e9(x) = (1/M) \u03a3_{m=1}^M W\u0302\u1d50(x)"),
+        ("eq", "(Eq.\u200911)\u2003\u03c3_W(x) = \u221a[(1/(M\u22121)) \u03a3_m (W\u0302\u1d50(x) \u2212 \u27e8W\u27e9(x))\u00b2]"),
+        ("eq", "(Eq.\u200912)\u2003\u0394\u0394W(r,\u03b8) = \u27e8W\u27e9(r,\u03b8) \u2212 W(r) \u2212 W(\u03b8) + W\u2080"),
+    ]
+
+
+# \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+# PMF 1-D MARGINALS \u2014 W(r), W(\u03b8), W(n_cat)
+# \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+def build_pmf_marginals_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for 1-D marginal PMF analysis.
+
+    Covers: Boltzmann marginalisation of W(r,\u03b8,n_cat), comparison with an
+    external 1-D WHAM reference PMF, symmetrisation, and unit conversion.
+    """
+    temperature         = params.get("temperature", 298.15)
+    zero_at             = params.get("zero_at", "bulk")
+    bulk_frac           = params.get("bulk_frac", 0.2)
+    r_min               = params.get("r_min", 0.20)
+    reference_source    = params.get("reference_pmf_source", "csv")
+    ref_energy_units    = params.get("reference_energy_units", "kT")
+    symmetrize_ref      = params.get("symmetrize_reference", True)
+    pmf_max             = params.get("pmf_max", 20.0)
+    salt                = params.get("salt", "")
+    n_salt              = params.get("n_salt", None)
+    n_replicates        = params.get("n_replicates", 5)
+
+    salt_str = f" ({salt}, {n_salt} molecules)" if salt and n_salt is not None else ""
+    kT_val   = 8.314472e-3 * temperature
+
+    lines = [
+        "## Methods: One-Dimensional PMF Marginals",
+        "",
+        # \u2500\u2500 Para 1: Boltzmann marginalisation \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        rf"One-dimensional marginal free-energy profiles were extracted from the "
+        rf"ensemble-mean 3D PMF $\langle W(r, \theta, n_\mathrm{{cat}})\rangle$ "
+        rf"by Boltzmann marginalisation. "
+        rf"The marginal along the surface-normal coordinate $r$ was obtained as",
+        "",
+        "$$",
+        r"W(r) = -k_\mathrm{B}\,T\,\ln\!\left["
+        r"\sum_{j,k} \exp\!\left(-\frac{\langle W(r,\theta_j,n_k)\rangle}{k_\mathrm{B}T}\right)\right]",
+        "$$",
+        "",
+        rf"and analogously for $W(\theta)$ and $W(n_\mathrm{{cat}})$ by summing over "
+        rf"the remaining dimensions. "
+        rf"Only bins visited by at least one trajectory frame were included "
+        rf"(\texttt{{mask\_unvisited=True}}). "
+        rf"All profiles were referenced to zero in the outermost "
+        rf"{int(bulk_frac * 100)}\\% of the radial range (\texttt{{zero\_at='{zero_at}'}}), "
+        rf"and values at $r < {_fmt(r_min)}$ nm were excluded. "
+        rf"Profiles were computed independently for WHAM (mean $\pm$ inter-replicate "
+        rf"standard deviation across {n_replicates} replicates), "
+        rf"Approach-A neural network, and Approach-B neural network, "
+        rf"allowing direct visual comparison of the three free-energy estimates.",
+        "",
+        # \u2500\u2500 Para 2: Reference PMF \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    ]
+
+    if reference_source == "csv":
+        lines += [
+            rf"An external one-dimensional reference PMF{salt_str} was loaded from "
+            rf"a pre-computed WHAM output file. "
+            rf"Energies were originally reported in units of $k_\mathrm{{B}}T$ and "
+            rf"converted to kJ mol$^{{-1}}$ by multiplying by "
+            rf"$k_\mathrm{{B}}T = {_fmt(kT_val)}$ kJ mol$^{{-1}}$ at $T = {_fmt(temperature)}$ K.",
+            "",
+        ]
+
+    if symmetrize_ref:
+        lines += [
+            r"Because the simulation employs two equivalent clay surfaces at $\pm z$, "
+            r"the reference PMF was symmetrised by averaging the profiles obtained from "
+            r"the positive- and negative-$z$ branches:",
+            "",
+            "$$",
+            r"W_\mathrm{sym}(r) = \tfrac{1}{2}\left[W(r) + W(-r)\right]",
+            "$$",
+            "",
+            rf"after interpolating the negative branch onto the positive-$r$ grid. "
+            rf"The symmetrised profile was subsequently clipped at "
+            rf"$W_\mathrm{{max}} = {_fmt(pmf_max)}$ kJ mol$^{{-1}}$ "
+            rf"and bulk-referenced to zero.",
+            "",
+        ]
+
+    return "\n".join(lines)
+
+
+def build_pmf_marginals_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    temperature      = params.get("temperature", 298.15)
+    zero_at          = params.get("zero_at", "bulk")
+    bulk_frac        = params.get("bulk_frac", 0.2)
+    r_min            = params.get("r_min", 0.20)
+    reference_source = params.get("reference_pmf_source", "csv")
+    symmetrize_ref   = params.get("symmetrize_reference", True)
+    pmf_max          = params.get("pmf_max", 20.0)
+    salt             = params.get("salt", "")
+    n_salt           = params.get("n_salt", None)
+    n_replicates     = params.get("n_replicates", 5)
+
+    salt_str = f" ({salt}, {n_salt} molecules)" if salt and n_salt is not None else ""
+    kT_val   = 8.314472e-3 * temperature
+
+    p1 = (
+        f"One-dimensional marginal free-energy profiles W(r), W(\u03b8), and W(n_cat) "
+        f"were extracted from the ensemble-mean 3D PMF by Boltzmann marginalisation "
+        f"(Eq.\u20091), summing over the two remaining dimensions at each grid point. "
+        f"Only bins visited by at least one trajectory frame were included. "
+        f"All profiles were bulk-referenced (outermost {int(bulk_frac * 100)}\u202f\u0025 of "
+        f"the radial range) and restricted to r \u2265 {_fmt(r_min)} nm. "
+        f"WHAM mean \u00b1 inter-replicate standard deviation ({n_replicates} replicates), "
+        f"Approach-A NN, and Approach-B NN profiles were plotted together for direct comparison."
+    )
+
+    p2 = ""
+    if reference_source == "csv":
+        p2 = (
+            f"An external 1-D reference PMF{salt_str} was loaded from a pre-computed WHAM output. "
+            f"Energies were converted from k\u1d2eT to kJ mol\u207b\u00b9 "
+            f"(k\u1d2eT\u2009=\u2009{_fmt(kT_val)} kJ mol\u207b\u00b9 at {_fmt(temperature)} K)."
+        )
+        if symmetrize_ref:
+            p2 += (
+                f" The profile was symmetrised by averaging the \u00b1z branches (Eq.\u20092) "
+                f"and clipped at {_fmt(pmf_max)} kJ mol\u207b\u00b9 before bulk-referencing."
+            )
+
+    blocks = [
+        ("p", p1),
+        ("eq", "(Eq.\u20091)\u2003W(r) = \u2212k\u1d2eT \u00b7 ln[\u03a3_{j,k} exp(\u2212\u27e8W(r,\u03b8_j,n_k)\u27e9 / k\u1d2eT)]"),
+    ]
+    if p2:
+        blocks.append(("p", p2))
+    if symmetrize_ref and reference_source == "csv":
+        blocks.append(("eq", "(Eq.\u20092)\u2003W_sym(r) = \u00bd\u2009[W(r) + W(\u2212r)]"))
+    return blocks
+
+
+# \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+# MINIMUM FREE ENERGY PATH (MFEP)
+# \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+def build_mfep_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for Minimum Free Energy Path (MFEP) analysis.
+
+    The MFEP is the lowest-free-energy trajectory through W(r, \u03b8), connecting
+    the bulk state to the adsorbed state.
+    """
+    temperature   = params.get("temperature", 298.15)
+    n_cat_slice   = params.get("n_cat_slice", 0)
+    zero_at       = params.get("zero_at", "bulk")
+    r_min         = params.get("r_min", 0.20)
+    method        = params.get("method", "steepest_descent")
+    n_images      = params.get("n_images", 50)
+    convergence   = params.get("convergence_threshold", 1e-4)
+    pmf_max       = params.get("pmf_max", 20.0)
+    smooth_sigma  = params.get("smooth_sigma", None)
+
+    method_str = {
+        "steepest_descent": "steepest-descent gradient following on the smoothed PMF surface",
+        "neb": "nudged elastic band (NEB) method",
+        "string": "string method with reparametrisation",
+    }.get(method, method)
+
+    lines = [
+        "## Methods: Minimum Free Energy Path",
+        "",
+        # \u2500\u2500 Para 1: definition \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        rf"The minimum free energy path (MFEP) through the two-dimensional PMF "
+        rf"$W(r, \theta)$ was identified to characterise the dominant adsorption "
+        rf"mechanism of CIP at the clay surface. "
+        rf"The 2D surface was obtained by marginalising the ensemble-mean 3D PMF "
+        rf"at $n_\mathrm{{cat}} = {n_cat_slice}$ "
+        rf"(with {zero_at}-referenced energies, $r \geq {_fmt(r_min)}$ nm, "
+        rf"clipped at {_fmt(pmf_max)} kJ mol$^{{-1}}$). "
+    ]
+
+    if smooth_sigma is not None:
+        lines += [
+            rf"Prior to path tracing, the surface was smoothed with a Gaussian kernel "
+            rf"of bandwidth $\sigma = {_fmt(smooth_sigma)}$ to remove grid-scale "
+            rf"numerical noise without altering the principal landscape topology.",
+            "",
+        ]
+    else:
+        lines += [""]  # blank line separator
+
+    lines += [
+        # \u2500\u2500 Para 2: MFEP algorithm \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        rf"The MFEP was traced using {method_str} "
+        rf"with {n_images} path images discretising the path between the bulk "
+        rf"reference state ($r \to r_\mathrm{{max}}$) and the adsorbed energy minimum. "
+        rf"Convergence was declared when the maximum displacement of any image "
+        rf"between successive iterations fell below "
+        rf"$\epsilon = {convergence}$ (in reduced grid units). "
+        rf"The path was parameterised by arc length $s \in [0, 1]$, "
+        rf"with $s = 0$ at the bulk end and $s = 1$ at the adsorption minimum, "
+        rf"and the PMF profile along the path, $W(s)$, "
+        rf"was extracted by bilinear interpolation of the underlying $W(r, \theta)$ grid.",
+        "",
+        # \u2500\u2500 Para 3: physical interpretation \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        rf"The MFEP encodes the most probable adsorption pathway: the sequence of "
+        rf"$(r, \theta)$ configurations that a molecule traverses as it moves from "
+        rf"bulk solution to the clay surface at minimal free-energy cost. "
+        rf"The barrier height $\Delta W^\ddagger = \max_s W(s) - W(s=0)$ "
+        rf"was taken as the kinetic adsorption barrier, and the adsorption free energy "
+        rf"$\Delta W_\mathrm{{ads}} = W(s=1) - W(s=0)$ as the thermodynamic driving force. "
+        rf"Both quantities were compared across salt types and concentrations "
+        rf"to assess the role of the ionic environment in mediating CIP–clay binding.",
+        "",
+    ]
+
+    return "\n".join(lines)
+
+
+def build_mfep_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    temperature   = params.get("temperature", 298.15)
+    n_cat_slice   = params.get("n_cat_slice", 0)
+    zero_at       = params.get("zero_at", "bulk")
+    r_min         = params.get("r_min", 0.20)
+    method        = params.get("method", "steepest_descent")
+    n_images      = params.get("n_images", 50)
+    convergence   = params.get("convergence_threshold", 1e-4)
+    pmf_max       = params.get("pmf_max", 20.0)
+    smooth_sigma  = params.get("smooth_sigma", None)
+
+    method_str = {
+        "steepest_descent": "steepest-descent gradient following",
+        "neb": "nudged elastic band (NEB)",
+        "string": "string method with reparametrisation",
+    }.get(method, method)
+
+    p1 = (
+        f"The minimum free energy path (MFEP) through the 2D PMF W(r,\u2009\u03b8) "
+        f"was identified to characterise the dominant CIP adsorption mechanism. "
+        f"The surface was obtained by fixing n_cat\u2009=\u2009{n_cat_slice} and "
+        f"marginalising the ensemble-mean 3D PMF ({zero_at}-referenced, "
+        f"r \u2265 {_fmt(r_min)} nm, clipped at {_fmt(pmf_max)} kJ mol\u207b\u00b9)."
+    )
+    if smooth_sigma is not None:
+        p1 += (
+            f" A Gaussian smoothing kernel (\u03c3\u2009=\u2009{_fmt(smooth_sigma)}) "
+            f"was applied before path tracing to suppress grid-scale noise."
+        )
+
+    p2 = (
+        f"The MFEP was traced via {method_str} using {n_images} path images "
+        f"connecting the bulk reference (r \u2192 r_max) to the adsorption minimum. "
+        f"Convergence was declared when the maximum image displacement fell below "
+        f"\u03b5\u2009=\u2009{convergence} (reduced grid units). "
+        f"The path was parameterised by arc length s \u2208 [0,\u20091], and the PMF "
+        f"profile W(s) was extracted by bilinear interpolation of the W(r,\u03b8) grid."
+    )
+
+    p3 = (
+        f"The adsorption barrier \u0394W\u2021\u2009=\u2009max_s W(s) \u2212 W(s=0) "
+        f"and adsorption free energy \u0394W_ads\u2009=\u2009W(s=1) \u2212 W(s=0) "
+        f"were extracted from W(s) and compared across salt types and concentrations "
+        f"to assess the ionic environment\u2019s role in mediating CIP\u2013clay binding."
+    )
+
+    return [
+        ("p", p1),
+        ("p", p2),
+        ("p", p3),
+    ]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 1D WHAM — UMBRELLA SAMPLING FREE-ENERGY PROFILE W(r)
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_wham_1d_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for 1D WHAM via ClayPMF."""
+    temperature   = params.get("temperature",   298.15)
+    n_windows     = params.get("n_windows",     30)
+    k             = params.get("k",             1000.0)
+    n_bins        = params.get("n_bins",        200)
+    tolerance     = params.get("tolerance",     1e-6)
+    max_iter      = params.get("max_iter",      50000)
+    equil_skip_ps = params.get("equil_skip_ps", 2000.0)
+    spacing_nm    = params.get("spacing_nm",    None)
+    r_range       = params.get("r_range",       None)
+    bulk_fraction = params.get("bulk_fraction", 0.2)
+    ion_name      = params.get("ion_name",      "CIP")
+
+    beta = 1.0 / (8.314462618e-3 * temperature)
+
+    spacing_str = (
+        f" separated by {_fmt(spacing_nm)}\u2009nm" if spacing_nm else ""
+    )
+    r_range_str = (
+        f" over $r \\in [{_fmt(r_range[0])},\\ {_fmt(r_range[1])}]$\u2009nm"
+        if r_range else ""
+    )
+
+    lines = [
+        "## Methods: One-Dimensional PMF via Umbrella Sampling and WHAM",
+        "",
+        rf"The one-dimensional potential of mean force (PMF) $W(r)$ as a function of "
+        rf"the separation $r$ between the {ion_name} molecule and the clay surface was "
+        rf"computed by umbrella sampling (Torrie \& Valleau, 1977) combined with the "
+        rf"Weighted Histogram Analysis Method (WHAM; Kumar et al.\, 1992).",
+        "",
+        rf"**Umbrella windows.** A total of $K = {n_windows}$ independent umbrella windows "
+        rf"were simulated{spacing_str}{r_range_str}. In each window $i$ a harmonic "
+        rf"restraint",
+        "",
+        r"$$",
+        rf"V_i(r) = \tfrac{{1}}{{2}}\,k\,(r - r_{{0,i}})^2",
+        r"$$",
+        "",
+        rf"with spring constant $k = {_fmt(k)}$\u2009kJ\u2009mol\u207b\u00b9\u2009nm\u207b\u00b2 "
+        rf"was applied to the {ion_name} pull coordinate. "
+        rf"Because each GROMACS \texttt{{pullx}} file contains two independent "
+        rf"{ion_name} molecules, every window yielded two independent time series, "
+        rf"giving $R = 2K = {2 * n_windows}$ pseudo-windows in total. "
+        rf"The first {_fmt(equil_skip_ps)}\u2009ps of each trajectory were discarded "
+        rf"as equilibration.",
+        "",
+        r"**WHAM self-consistency.** The unbiased probability density was obtained "
+        r"by solving the WHAM equations iteratively (Kumar et al.\, 1992):",
+        "",
+        r"$$",
+        r"P(r) = \frac{\displaystyle\sum_{i=1}^{R} H_i(r)}",
+        r"           {\displaystyle\sum_{i=1}^{R} N_i \exp\!\bigl(f_i - \beta\,V_i(r)\bigr)}",
+        r"$$",
+        "",
+        r"where $H_i(r)$ is the histogram of window $i$ in bin $r$, $N_i$ is the "
+        r"total number of samples in window $i$, $f_i$ are the dimensionless WHAM "
+        rf"free energies, and $\beta = 1/(k_\mathrm{{B}}T) = {beta:.4f}$\u2009(kJ\u2009mol\u207b\u00b9)\u207b\u00b9 "
+        rf"at $T = {_fmt(temperature)}$\u2009K. "
+        rf"The histogram grid contained {n_bins} equally spaced bins. "
+        rf"The $f_i$ were updated self-consistently via",
+        "",
+        r"$$",
+        r"\exp(-f_i) = \sum_{r} P(r)\,\exp\!\bigl(-\beta\,V_i(r)\bigr)\,\Delta r",
+        r"$$",
+        "",
+        rf"until $\max_i |f_i^{{(n+1)}} - f_i^{{(n)}}| < {tolerance}$ (kJ\u2009mol\u207b\u00b9), "
+        rf"or a maximum of {max_iter:,} iterations was reached. "
+        r"The $f_i$ were mean-centred after each iteration to prevent drift.",
+        "",
+        r"**PMF and bulk reference.** The PMF was computed as $W(r) = -k_\mathrm{B}T\,\ln P(r)$, "
+        rf"then shifted so that the mean of $W$ over the lowest {int(bulk_fraction * 100)}\% "
+        r"of the $r$-axis (the pore centre, bulk-like region) equals zero.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def build_wham_1d_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    temperature   = params.get("temperature",   298.15)
+    n_windows     = params.get("n_windows",     30)
+    k             = params.get("k",             1000.0)
+    n_bins        = params.get("n_bins",        200)
+    tolerance     = params.get("tolerance",     1e-6)
+    max_iter      = params.get("max_iter",      50000)
+    equil_skip_ps = params.get("equil_skip_ps", 2000.0)
+    spacing_nm    = params.get("spacing_nm",    None)
+    r_range       = params.get("r_range",       None)
+    bulk_fraction = params.get("bulk_fraction", 0.2)
+    ion_name      = params.get("ion_name",      "CIP")
+
+    beta = 1.0 / (8.314462618e-3 * temperature)
+
+    spacing_str = f", separated by {_fmt(spacing_nm)}\u2009nm," if spacing_nm else ""
+    r_range_str = (
+        f" over r \u2208 [{_fmt(r_range[0])}, {_fmt(r_range[1])}]\u2009nm"
+        if r_range else ""
+    )
+
+    p1 = (
+        f"The one-dimensional potential of mean force (PMF) W(r) describing the "
+        f"distance-dependent free energy of {ion_name} adsorption on the clay surface "
+        f"was computed by umbrella sampling combined with the Weighted Histogram "
+        f"Analysis Method (WHAM; Kumar et al., 1992). A total of K\u2009=\u2009{n_windows} "
+        f"independent umbrella windows were simulated{spacing_str}{r_range_str}, each "
+        f"restrained by a harmonic bias V\u1d62(r)\u2009=\u2009\u00bdk(r\u2212r\u2080\u1d62)\u00b2 "
+        f"with spring constant k\u2009=\u2009{_fmt(k)}\u2009kJ\u2009mol\u207b\u00b9\u2009nm\u207b\u00b2. "
+        f"Because each GROMACS pullx file records two independent {ion_name} molecules, "
+        f"every window contributed two independent trajectories, giving "
+        f"R\u2009=\u20092K\u2009=\u2009{2 * n_windows} pseudo-windows in total. "
+        f"The first {_fmt(equil_skip_ps)}\u2009ps of each window were discarded as equilibration."
+    )
+
+    p2 = (
+        f"The WHAM self-consistency equations (Eq.\u20091\u20132) were solved iteratively "
+        f"on a {n_bins}-bin histogram grid until the maximum change in any dimensionless "
+        f"free energy f\u1d62 fell below \u03b5\u2009=\u2009{tolerance} (max. "
+        f"{max_iter:,} iterations). "
+        f"The inverse thermal energy was \u03b2\u2009=\u2009{beta:.4f}\u2009(kJ\u2009mol\u207b\u00b9)\u207b\u00b9 "
+        f"at T\u2009=\u2009{_fmt(temperature)}\u2009K. "
+        f"The PMF W(r)\u2009=\u2009\u2212k\u1d2eT\u2009ln\u2009P(r) was shifted so that "
+        f"the mean over the lowest {int(bulk_fraction * 100)}\u2009% of the r-axis "
+        f"(the bulk-like pore centre) equals zero."
+    )
+
+    eq1 = (
+        "(Eq.\u20091)\u2003P(r) = \u03a3\u1d62 H\u1d62(r) / "
+        "\u03a3\u1d62 N\u1d62 exp(f\u1d62 \u2212 \u03b2 V\u1d62(r))"
+    )
+    eq2 = (
+        "(Eq.\u20092)\u2003exp(\u2212f\u1d62) = \u03a3_r P(r) exp(\u2212\u03b2 V\u1d62(r)) \u0394r"
+    )
+
+    return [
+        ("p", p1),
+        ("eq", eq1),
+        ("omml", _OMML_WHAM_P),
+        ("eq", eq2),
+        ("omml", _OMML_WHAM_SELF),
+        ("p", p2),
+    ]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 2D WHAM — JOINT DISTANCE–TILT PMF W(r, θ)
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_wham_2d_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for 2D WHAM via ClayPMF2D."""
+    temperature    = params.get("temperature",    298.15)
+    n_windows      = params.get("n_windows",      30)
+    k              = params.get("k",              1000.0)
+    n_r_bins       = params.get("n_r_bins",       50)
+    n_theta_bins   = params.get("n_theta_bins",   36)
+    theta_range    = params.get("theta_range",    (0.0, 90.0))
+    ring_selection = params.get("ring_selection", "quinolone ring atoms")
+    n_ring_atoms   = params.get("n_ring_atoms",   10)
+    equil_skip_ps  = params.get("equil_skip_ps",  2000.0)
+    stride         = params.get("stride",         1)
+    tolerance      = params.get("tolerance",      1e-6)
+    max_iter       = params.get("max_iter",       50000)
+    bulk_fraction  = params.get("bulk_fraction",  0.2)
+    ion_name       = params.get("ion_name",       "CIP")
+
+    theta_min, theta_max = theta_range
+    theta_step = (theta_max - theta_min) / n_theta_bins
+
+    lines = [
+        "## Methods: Two-Dimensional PMF \u2014 Distance\u2013Tilt Free-Energy Surface W(r,\u202f\u03b8)",
+        "",
+        rf"The umbrella sampling free-energy calculation was extended to the joint "
+        rf"coordinate $(r, \theta)$, yielding the two-dimensional PMF "
+        rf"$W(r,\theta)$ (ClayPMF2D; two-step 2D WHAM). "
+        rf"Here $r$ is the separation between the {ion_name} centre-of-mass and the clay "
+        rf"surface, and $\theta \in [{_fmt(theta_min)}^\circ,\, {_fmt(theta_max)}^\circ]$ "
+        rf"is the tilt angle of the {ion_name} aromatic ring with respect to the clay "
+        rf"surface normal.",
+        "",
+        rf"**Tilt-angle computation.** For every trajectory frame, the tilt angle "
+        rf"$\theta$ was computed from the Cartesian positions of the {n_ring_atoms} "
+        rf"{ring_selection} atoms via singular-value decomposition (SVD). "
+        rf"The atomic positions were centred on their centroid; the last right "
+        rf"singular vector of the centred coordinate matrix gives the direction of "
+        rf"minimum variance, which equals the plane normal $\hat{{n}}$ of the "
+        rf"best-fitting aromatic plane. The tilt angle was then obtained as",
+        "",
+        r"$$",
+        r"\theta = \arccos\!\left(\frac{|\hat{n} \cdot \hat{z}|}{|\hat{n}|}\right)",
+        r"$$",
+        "",
+        rf"so that $\theta = 0^\circ$ corresponds to the ring lying flat "
+        rf"(normal parallel to $z$) and $\theta = 90^\circ$ to an edge-on orientation. "
+        rf"Whole-molecule PBC unwrapping (\texttt{{mol.unwrap()}}) was applied "
+        rf"frame-by-frame using the \textit{{MDAnalysis}} bond graph (TPR topology), "
+        rf"and inter-frame discontinuities were suppressed by the NoJump trajectory "
+        "transformation (MDAnalysis \u2265 2.1). "
+        f"Trajectories were read at every {stride}\u02e2\u1d57 frame after discarding "
+        f"the first {_fmt(equil_skip_ps)}\u2009ps of equilibration. "
+        "\u03b8 arrays were cached on disk to avoid re-reading XTC files.",
+        "",
+        rf"**Two-step 2D WHAM.** Because the harmonic bias $V_i(r) = \tfrac{{1}}{{2}}k(r-r_{{0,i}})^2$ "
+        rf"($k = {_fmt(k)}$\u2009kJ\u2009mol\u207b\u00b9\u2009nm\u207b\u00b2) acts only "
+        rf"on $r$ and not on $\theta$, the WHAM free energies $\{{f_i\}}$ can be "
+        rf"obtained from the one-dimensional marginal histograms $H_{{1\mathrm{{D}},i}}(r)$ "
+        rf"alone. The algorithm proceeds in two steps:",
+        "",
+        rf"**How the 2D surface is filled by thermal sampling.** "
+        rf"The continuous joint PMF $W(r,\theta)$ arises entirely from thermal sampling "
+        rf"and requires no interpolation or fitting. Because the harmonic bias acts "
+        rf"exclusively on $r$, the {ion_name} molecule is free to rotate to any tilt "
+        rf"angle in every window. Each window $i$, pinned near $r_{{0,i}}$, therefore "
+        rf"thermally explores the full $\theta \in [0^\circ, 90^\circ]$ range and fills "
+        rf"a narrow horizontal stripe in the $(r,\theta)$ grid: narrow in $r$ (the "
+        rf"harmonic spring confines sampling to a few tenths of a nanometre around "
+        rf"$r_{{0,i}}$) but spanning all tilt angles. The $K = {n_windows}$ windows "
+        rf"are spaced to tile and overlap along the $r$ axis, so their combined "
+        rf"stripes cover the entire ${{n_r_bins}}\u202f\times\u202f{n_theta_bins}$ "
+        rf"grid without gaps. WHAM (Steps\u20091\u20132 below) debiases each stripe "
+        rf"and stitches all of them into a single, globally consistent "
+        rf"$P(r,\theta)$. The optional Gaussian smoothing ($\sigma = 0.8$ grid units) "
+        rf"applied before display is a purely cosmetic post-processing step that "
+        rf"has no effect on the derived free energies. No neural network is "
+        rf"involved in constructing this surface.",
+        "",
+        rf"*Step 1 — solve for $f_i$ using 1D marginals.* "
+        rf"The 1D unbiased probability $P(r)$ and free energies $\{{f_i\}}$ are "
+        rf"computed by the standard WHAM iteration on the marginal counts "
+        rf"$H_{{1\mathrm{{D}},i}}(r) = \sum_{{\theta}} H_{{2\mathrm{{D}},i}}(r,\theta)$, "
+        rf"exactly as described in the 1D WHAM section above "
+        rf"(tolerance $= {tolerance}$, max.\u2009iter.\u2009$= {max_iter:,}$).",
+        "",
+        rf"*Step 2 — construct $P(r,\theta)$ using the converged $f_i$.* "
+        rf"The unbiased joint probability density is obtained analytically from the "
+        rf"total 2D histogram $H_{{2\mathrm{{D}}}}(r,\theta) = \sum_i H_{{2\mathrm{{D}},i}}(r,\theta)$ "
+        rf"and the denominator $D(r) = \sum_i N_i \exp(f_i - \beta V_i(r))$ which "
+        rf"depends only on $r$ (because $V_i$ depends only on $r$):",
+        "",
+        r"$$",
+        r"P(r,\theta) = \frac{H_{\mathrm{2D}}(r,\theta)}{D(r)}, \qquad",
+        r"D(r) = \sum_{i=1}^{R} N_i\,\exp\!\bigl(f_i - \beta\,V_i(r)\bigr)",
+        r"$$",
+        "",
+        rf"The joint probability was normalised so that "
+        rf"$\sum_{{r,\theta}} P(r,\theta)\,\Delta r\,\Delta\theta = 1$ "
+        rf"over the grid of {n_r_bins} $r$-bins $\times$ {n_theta_bins} "
+        rf"$\theta$-bins ($\Delta\theta = {theta_step:.1f}^\circ$ per bin). "
+        rf"The 2D PMF was then computed as $W(r,\theta) = -k_\mathrm{{B}}T\ln P(r,\theta)$, "
+        rf"with the zero reference set to the global minimum. A subsequent bulk "
+        rf"reference correction shifted the entire surface so that the mean of "
+        rf"$W$ over the lowest {int(bulk_fraction * 100)}\% of the $r$-axis equals zero.",
+        "",
+        r"**Marginal PMFs.** One-dimensional marginals were recovered by Boltzmann "
+        r"integration: $P(r) = \sum_\theta P(r,\theta)\,\Delta\theta$ and "
+        r"$P(\theta) = \sum_r P(r,\theta)\,\Delta r$, from which "
+        r"$W(r) = -k_\mathrm{B}T\ln P(r)$ and $W(\theta) = -k_\mathrm{B}T\ln P(\theta)$.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def build_wham_2d_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    temperature    = params.get("temperature",    298.15)
+    n_windows      = params.get("n_windows",      30)
+    k              = params.get("k",              1000.0)
+    n_r_bins       = params.get("n_r_bins",       50)
+    n_theta_bins   = params.get("n_theta_bins",   36)
+    theta_range    = params.get("theta_range",    (0.0, 90.0))
+    ring_selection = params.get("ring_selection", "quinolone ring atoms")
+    n_ring_atoms   = params.get("n_ring_atoms",   10)
+    equil_skip_ps  = params.get("equil_skip_ps",  2000.0)
+    stride         = params.get("stride",         1)
+    tolerance      = params.get("tolerance",      1e-6)
+    max_iter       = params.get("max_iter",       50000)
+    bulk_fraction  = params.get("bulk_fraction",  0.2)
+    ion_name       = params.get("ion_name",       "CIP")
+
+    theta_min, theta_max = theta_range
+    theta_step = (theta_max - theta_min) / n_theta_bins
+
+    p1 = (
+        f"The umbrella sampling framework was extended to the joint coordinate "
+        f"(r, \u03b8), yielding the two-dimensional PMF W(r,\u2009\u03b8) via a "
+        f"two-step 2D WHAM algorithm (ClayPMF2D). Here r is the "
+        f"{ion_name}\u2013clay separation and \u03b8 \u2208 [{_fmt(theta_min)}\u00b0,"
+        f"\u2009{_fmt(theta_max)}\u00b0] is the tilt angle of the {ion_name} aromatic "
+        f"ring relative to the clay surface normal. For each trajectory frame, "
+        f"\u03b8 was computed from the positions of the {n_ring_atoms} {ring_selection} atoms "
+        f"by singular-value decomposition (SVD): the atomic positions were centred "
+        f"on their centroid and the last right singular vector of the coordinate matrix "
+        f"was taken as the ring-plane normal \u0144. The tilt angle was then "
+        f"\u03b8\u2009=\u2009arccos(|\u0144\u00b7\u1e91|/|\u0144|), so \u03b8\u2009=\u20090\u00b0 "
+        f"denotes a flat-lying ring and \u03b8\u2009=\u200990\u00b0 an edge-on orientation. "
+        f"Whole-molecule PBC unwrapping (MDAnalysis TPR topology) and the NoJump "
+        f"inter-frame transformation were applied to ensure geometrical continuity. "
+        f"Trajectories were sampled at every {stride}\u02e2\u1d57 frame after "
+        f"discarding {_fmt(equil_skip_ps)}\u2009ps of equilibration; \u03b8 arrays "
+        f"were cached on disk."
+    )
+
+    eq_tilt = (
+        "\u03b8 = arccos( |n\u0302\u00b7z\u0302| / |n\u0302| )"
+    )
+
+    p_surface = (
+        f"The joint free-energy surface W(r,\u2009\u03b8) is densely filled by "
+        f"thermal sampling and requires no interpolation. Because the harmonic bias "
+        f"acts only on r, the {ion_name} molecule freely explores all tilt angles "
+        f"in every window. Each window i, pinned near r\u2080\u1d62, fills a "
+        f"complete horizontal stripe in the (r,\u2009\u03b8) grid (narrow in r, "
+        f"spanning all \u03b8), and the K\u2009=\u2009{n_windows} windows tile the "
+        f"r axis with overlapping stripes that together cover the entire "
+        f"{n_r_bins}\u2009\u00d7\u2009{n_theta_bins} grid. "
+        f"WHAM (Steps 1\u20132) debiases each stripe and stitches all of them into "
+        f"a single, globally consistent P(r,\u2009\u03b8). The optional Gaussian "
+        f"smoothing (\u03c3\u2009=\u20090.8 grid units) applied at the display stage "
+        f"is cosmetic only and has no effect on the derived free energies. "
+        f"No neural network is involved."
+    )
+
+    p2 = (
+        f"Because the harmonic bias V\u1d62(r)\u2009=\u2009\u00bdk(r\u2212r\u2080\u1d62)\u00b2 "
+        f"(k\u2009=\u2009{_fmt(k)}\u2009kJ\u2009mol\u207b\u00b9\u2009nm\u207b\u00b2) "
+        f"acts only on r, the WHAM free energies {{f\u1d62}} were first determined "
+        f"from the marginal 1D histograms H\u2081\u1d30(r) by the standard WHAM "
+        f"iteration (tolerance {tolerance}, max.\u2009{max_iter:,}\u2009iter.; Eq.\u20091\u20132 above). "
+        f"The 2D unbiased probability was then constructed analytically as "
+        f"P(r,\u03b8)\u2009=\u2009H\u2082\u1d30(r,\u03b8)\u2009/\u2009D(r), where "
+        f"D(r)\u2009=\u2009\u03a3\u1d62 N\u1d62 exp(f\u1d62\u2212\u03b2V\u1d62(r)) "
+        f"(Eq.\u20093). The surface was computed on a {n_r_bins}\u2009r-bins "
+        f"\u00d7 {n_theta_bins}\u2009\u03b8-bins grid "
+        f"(\u0394\u03b8\u2009=\u2009{theta_step:.1f}\u00b0) and shifted so that "
+        f"the mean W over the lowest {int(bulk_fraction * 100)}\u2009% of the r-axis "
+        f"(bulk reference) equals zero. One-dimensional marginals W(r) and W(\u03b8) "
+        f"were recovered by Boltzmann integration over the complementary coordinate."
+    )
+
+    eq3 = (
+        "(Eq.\u20093)\u2003P(r,\u03b8) = H\u2082\u1d30(r,\u03b8) / D(r),\u2003"
+        "D(r) = \u03a3\u1d62 N\u1d62 exp(f\u1d62 \u2212 \u03b2 V\u1d62(r))"
+    )
+
+    return [
+        ("p", p1),
+        ("eq", eq_tilt),
+        ("omml", _OMML_TILT),
+        ("p", p_surface),
+        ("p", p2),
+        ("eq", eq3),
+        ("omml", _OMML_2D_PROB),
+        ("omml", _OMML_2D_DENOM),
+    ]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# MBAR 2D — CROSS-VALIDATION OF W(r, θ) VIA MBAR REWEIGHTING
+# ──────────────────────────────────────────────────────────────────────────────
+
+def build_mbar_2d_methods_text(params: Dict[str, Any]) -> str:
+    """Build Markdown/LaTeX methods text for MBAR 1D + 2D via ClayMBAR."""
+    temperature    = params.get("temperature",    298.15)
+    n_windows      = params.get("n_windows",      30)
+    n_bins_mbar    = params.get("n_bins_mbar",    200)
+    n_r_bins       = params.get("n_r_bins",       50)
+    n_theta_bins   = params.get("n_theta_bins",   36)
+    theta_range    = params.get("theta_range",    (0.0, 90.0))
+    bulk_fraction  = params.get("bulk_fraction",  0.2)
+    smooth         = params.get("smooth",         True)
+    smooth_sigma   = params.get("smooth_sigma",   0.8)
+    solver         = params.get("solver_protocol", "robust")
+    ion_name       = params.get("ion_name",       "CIP")
+    chunk_size     = params.get("chunk_size",      50000)
+
+    theta_min, theta_max = theta_range
+
+    lines = [
+        "## Methods: MBAR Cross-Validation of the 2D Free-Energy Surface",
+        "",
+        rf"To cross-validate the 2D WHAM result, the Multistate Bennett Acceptance "
+        rf"Ratio (MBAR; Shirts \& Chodera, 2008) was applied to the same umbrella "
+        rf"sampling dataset using the \textit{{pymbar}} library (v\,4+) via the "
+        rf"\texttt{{ClayMBAR}} class.",
+        "",
+        rf"**1D MBAR.** The full reduced-energy matrix $u_{{kn}}$ was assembled from "
+        rf"the $R = 2K = {2 * n_windows}$ pseudo-windows, where "
+        rf"$u_{{kn}} = \beta V_k(r_n) = \beta\tfrac{{1}}{{2}}k(r_n - r_{{0,k}})^2$ "
+        rf"is the reduced bias of state $k$ evaluated at sample $r_n$. MBAR was "
+        rf"solved via \texttt{{pymbar.FES}} (solver protocol: \textit{{{solver}}}) to "
+        rf"obtain the optimal dimensionless free energies $f_k$ and the 1D PMF "
+        rf"$W^\mathrm{{MBAR}}(r)$ on a {n_bins_mbar}-bin histogram grid.",
+        "",
+        rf"**2D MBAR reweighting.** The converged $f_k$ were reused without "
+        rf"re-optimisation to project the $N_\mathrm{{total}}$ samples onto a "
+        rf"two-dimensional $(r,\theta)$ grid ({n_r_bins} $r$-bins $\times$ "
+        rf"{n_theta_bins} $\theta$-bins, $\theta \in "
+        rf"[{_fmt(theta_min)}^\circ,\, {_fmt(theta_max)}^\circ]$). "
+        rf"For each sample $n$ the unnormalised MBAR weight is",
+        "",
+        r"$$",
+        r"w_n = \exp\!\left[-\log\!\sum_{k=1}^{R} N_k\,\exp\!\bigl(f_k - u_{kn}\bigr)\right]",
+        r"$$",
+        "",
+        rf"The weighted 2D histogram $\hat{{P}}(r,\theta) \propto \sum_n w_n\,\delta_{{r_n,r}}\,\delta_{{\theta_n,\theta}}$ "
+        rf"was accumulated in chunks of {chunk_size:,} samples (log-space shift for "
+        rf"numerical stability) to keep peak memory at $O(K \times \mathrm{{chunk}})$. "
+        rf"Bins never directly visited by any sample were masked as NaN (identified "
+        rf"from the unweighted count histogram) to distinguish genuine zero-probability "
+        rf"regions from MBAR extrapolation artefacts.",
+        "",
+        rf"The 2D MBAR PMF was then obtained as $W^\mathrm{{MBAR}}(r,\theta) = "
+        rf"-k_\mathrm{{B}}T\ln\hat{{P}}(r,\theta)$ and zero-referenced to the bulk "
+        rf"(lowest {int(bulk_fraction * 100)}\% of the $r$-axis, corresponding to the "
+        rf"pore centre).",
+        "",
+        rf"**Smoothing and visualisation.** The {ion_name} tilt angles $\theta$ used "
+        rf"in both 2D WHAM and 2D MBAR were extracted from the GROMACS XTC trajectories "
+        rf"by \texttt{{ClayPMF2D.load\_theta\_data()}} as described above. "
+        rf"As with the 2D WHAM surface, the 2D MBAR surface is densely filled by "
+        rf"thermal sampling without interpolation: the harmonic bias acts only on $r$, "
+        rf"so every window explores the full $\theta$ range, and the {n_windows} "
+        rf"windows together tile the entire $(r,\theta)$ grid "
+        rf"(see \S\,Two-Dimensional PMF for details). "
+        rf"For display, both the WHAM and MBAR surfaces were optionally smoothed with "
+        rf"a NaN-aware isotropic Gaussian kernel ($\sigma = {_fmt(smooth_sigma)}$ grid "
+        rf"units, \texttt{{scipy.ndimage.gaussian\_filter}}).",
+        "",
+        r"\noindent\textit{Note: this smoothing is a post-hoc visualisation step only. "
+        r"It is entirely independent of the neural-network PMF reconstruction "
+        r"(\S\,Neural Ensemble PMF), which applies to the three-dimensional surface "
+        r"W(r,\,\theta,\,n_\mathrm{cat}) and is not used here.}",
+        "",
+        rf"**Side-by-side comparison.** The figure \texttt{{plot\_mbar\_2d(compare\_wham=True)}} "
+        rf"renders two filled-contour panels on a shared colour scale: the left panel "
+        rf"shows $W^\mathrm{{WHAM}}(r,\theta)$ and the right panel $W^\mathrm{{MBAR}}(r,\theta)$, "
+        rf"both in kJ\u2009mol\u207b\u00b9. Agreement between the two methods provides "
+        rf"a consistency check that the PMF landscape is robust to the choice of "
+        rf"free-energy estimator.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def build_mbar_2d_methods_manuscript_blocks(params: Dict[str, Any]):
+    """Build manuscript-friendly prose blocks for Word output."""
+    temperature    = params.get("temperature",    298.15)
+    n_windows      = params.get("n_windows",      30)
+    n_bins_mbar    = params.get("n_bins_mbar",    200)
+    n_r_bins       = params.get("n_r_bins",       50)
+    n_theta_bins   = params.get("n_theta_bins",   36)
+    theta_range    = params.get("theta_range",    (0.0, 90.0))
+    bulk_fraction  = params.get("bulk_fraction",  0.2)
+    smooth_sigma   = params.get("smooth_sigma",   0.8)
+    solver         = params.get("solver_protocol", "robust")
+    ion_name       = params.get("ion_name",       "CIP")
+    chunk_size     = params.get("chunk_size",     50000)
+
+    theta_min, theta_max = theta_range
+    R = 2 * n_windows
+
+    p1 = (
+        f"To cross-validate the 2D WHAM surface, the same umbrella sampling dataset "
+        f"was re-analysed with the Multistate Bennett Acceptance Ratio "
+        f"(MBAR; Shirts & Chodera, 2008) implemented in the pymbar library (v4+) "
+        f"through the ClayMBAR class. The full reduced-energy matrix u\u2096\u2099 "
+        f"was assembled from R\u2009=\u2009{R} pseudo-windows and solved via "
+        f"pymbar.FES (solver: {solver}) to obtain the optimal dimensionless free "
+        f"energies f\u2096 and the 1D MBAR PMF W\u1d39\u1d2e\u1d2e\u1d35\u1d3f(r) "
+        f"on a {n_bins_mbar}-bin grid."
+    )
+
+    p2 = (
+        f"The converged f\u2096 were reused without re-optimisation to construct "
+        f"the 2D MBAR surface W\u1d39\u1d2e\u1d2e\u1d35\u1d3f(r,\u2009\u03b8) by "
+        f"post-hoc reweighting (Eq.\u20094). Each sample n received an unnormalised "
+        f"MBAR weight w\u2099\u2009=\u2009exp[\u2212log\u2009\u03a3\u2096 N\u2096 "
+        f"exp(f\u2096\u2212u\u2096\u2099)], and the weights were accumulated into a "
+        f"{n_r_bins}\u2009r-bins \u00d7 {n_theta_bins}\u2009\u03b8-bins "
+        f"(\u03b8 \u2208 [{_fmt(theta_min)}\u00b0, {_fmt(theta_max)}\u00b0]) histogram "
+        f"in chunks of {chunk_size:,} samples for memory efficiency. "
+        f"Bins with zero unweighted counts were masked as NaN to distinguish "
+        f"unsampled regions from MBAR extrapolation. The PMF was zero-referenced "
+        f"to the lowest {int(bulk_fraction * 100)}\u2009% of the r-axis (pore centre, "
+        f"bulk-like)."
+    )
+
+    p3 = (
+        f"For visualisation, both surfaces were smoothed with a NaN-aware isotropic "
+        f"Gaussian kernel (\u03c3\u2009=\u2009{_fmt(smooth_sigma)}\u2009grid units; "
+        f"scipy.ndimage.gaussian_filter). This smoothing is strictly a post-hoc "
+        f"display step and is entirely independent of the neural-network PMF "
+        f"reconstruction, which applies only to the three-dimensional surface "
+        f"W(r,\u2009\u03b8,\u2009n_cat) and was not used in computing W(r,\u2009\u03b8). "
+        f"As with the 2D WHAM surface, the MBAR 2D surface is densely filled by "
+        f"thermal sampling without interpolation: the harmonic bias acts only on r, "
+        f"so every window thermally explores the full \u03b8 range, and the "
+        f"K\u2009=\u2009{n_windows} windows together tile the entire (r,\u03b8) grid "
+        f"(see Two-Dimensional PMF section for the detailed explanation). "
+        f"The figure plot_mbar_2d(compare_wham=True) renders W\u1d42\u1d34\u1d2e\u1d39(r,\u03b8) "
+        f"and W\u1d39\u1d2e\u1d2e\u1d35\u1d3f(r,\u03b8) side-by-side on a shared colour "
+        f"scale, providing a direct consistency check between the two free-energy estimators."
+    )
+
+    eq4 = (
+        "(Eq.\u20094)\u2003w\u2099 = exp[\u2212log \u03a3\u2096 N\u2096 exp(f\u2096 \u2212 u\u2096\u2099)],\u2003"
+        "W\u1d39\u1d2e\u1d2e\u1d35\u1d3f(r,\u03b8) = \u2212k\u1d2eT ln P\u0302(r,\u03b8)"
+    )
+
+    return [
+        ("p", p1),
+        ("p", p2),
+        ("eq", eq4),
+        ("omml", _OMML_MBAR_WEIGHT),
+        ("omml", _OMML_MBAR_PMF2D),
+        ("p", p3),
+    ]
+
+
 def write_rdf_vs_z_methods(
     results_obj=None,
     params: Optional[Dict[str, Any]] = None,
@@ -2318,6 +4081,60 @@ def write_all_methods(
             build_rdf_vs_z_methods_manuscript_blocks,
             build_rdf_vs_z_methods_text,
         ),
+        (
+            "pmf_vs_z",
+            "Potential of Mean Force Along the Channel Normal",
+            build_pmf_vs_z_methods_manuscript_blocks,
+            build_pmf_vs_z_methods_text,
+        ),
+        (
+            "pmf_vs_z_from_ion_density",
+            "Potential of Mean Force from Ion Density \u2014 Planar XY Slabs",
+            build_pmf_vs_z_from_ion_density_methods_manuscript_blocks,
+            build_pmf_vs_z_from_ion_density_methods_text,
+        ),
+        (
+            "pmf_height_surfaces",
+            "PMF Height Surfaces \u2014 3D Isosurface Reconstruction",
+            build_pmf_height_surfaces_methods_manuscript_blocks,
+            build_pmf_height_surfaces_methods_text,
+        ),
+        (
+            "neural_ensemble",
+            "Neural Ensemble PMF \u2014 Three-Dimensional Free-Energy Surface",
+            build_neural_ensemble_methods_manuscript_blocks,
+            build_neural_ensemble_methods_text,
+        ),
+        (
+            "pmf_marginals",
+            "One-Dimensional PMF Marginals \u2014 W(r), W(\u03b8), W(n_cat)",
+            build_pmf_marginals_methods_manuscript_blocks,
+            build_pmf_marginals_methods_text,
+        ),
+        (
+            "mfep",
+            "Minimum Free Energy Path",
+            build_mfep_methods_manuscript_blocks,
+            build_mfep_methods_text,
+        ),
+        (
+            "wham_1d",
+            "One-Dimensional PMF via Umbrella Sampling and WHAM",
+            build_wham_1d_methods_manuscript_blocks,
+            build_wham_1d_methods_text,
+        ),
+        (
+            "wham_2d",
+            "Two-Dimensional PMF \u2014 Distance\u2013Tilt Free-Energy Surface W(r,\u202f\u03b8)",
+            build_wham_2d_methods_manuscript_blocks,
+            build_wham_2d_methods_text,
+        ),
+        (
+            "mbar_2d",
+            "MBAR Cross-Validation of the 2D Free-Energy Surface",
+            build_mbar_2d_methods_manuscript_blocks,
+            build_mbar_2d_methods_text,
+        ),
     ]
 
     combined_blocks: list = []
@@ -2337,55 +4154,60 @@ def write_all_methods(
         _show_methods_as_white_page(title=doc_title, blocks=combined_blocks)
 
     saved_path = None
-    if save_docx and combined_blocks:
+    if save_docx and md_parts:
         out_dir = Path(output_dir) if output_dir else Path.cwd()
         out_dir.mkdir(parents=True, exist_ok=True)
 
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         saved_path = out_dir / f"all_methods_{ts}.docx"
 
-        doc = Document()
+        # Use pandoc to convert Markdown+LaTeX → Word with proper equation editor.
+        # The combined_md already contains ## headers and $$...$$ math blocks.
+        full_md = f"# {doc_title}\n\n" + combined_md
 
-        for heading_style_name in ("Heading 1", "Heading 2"):
-            if heading_style_name in doc.styles:
-                doc.styles[heading_style_name].font.name = "Times New Roman"
-                doc.styles[heading_style_name].font.color.rgb = RGBColor(0, 0, 0)
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".md", delete=False, encoding="utf-8"
+        ) as _tmp:
+            _tmp.write(full_md)
+            _tmp_path = _tmp.name
 
-        h1 = doc.add_heading(doc_title, level=1)
-        h1.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        for run in h1.runs:
-            run.font.name = "Times New Roman"
-            run.font.color.rgb = RGBColor(0, 0, 0)
+        _pandoc_candidates = [
+            "/opt/anaconda3/bin/pandoc",
+            "pandoc",
+        ]
+        _pandoc_bin = None
+        for _candidate in _pandoc_candidates:
+            try:
+                subprocess.run(
+                    [_candidate, "--version"],
+                    capture_output=True, check=True,
+                )
+                _pandoc_bin = _candidate
+                break
+            except (FileNotFoundError, subprocess.CalledProcessError):
+                pass
 
-        for kind, text in combined_blocks:
-            line = _sanitize_xml_text(str(text))
-            if not line:
-                continue
-            if kind == "h2":
-                h2 = doc.add_heading(line, level=2)
-                h2.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                for run in h2.runs:
-                    run.font.name = "Times New Roman"
-                    run.font.color.rgb = RGBColor(0, 0, 0)
-            elif kind == "eq":
-                p = doc.add_paragraph(line)
-                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                for run in p.runs:
-                    run.font.name = "Times New Roman"
-                    run.font.size = Pt(11)
-            else:
-                p = doc.add_paragraph(line)
-                p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-                p.paragraph_format.space_after = Pt(8)
-                for run in p.runs:
-                    run.font.name = "Times New Roman"
-                    run.font.size = Pt(11)
-
-        doc.styles["Normal"].font.name = "Times New Roman"
-        doc.styles["Normal"].font.size = Pt(12)
-
-        doc.save(str(saved_path))
-        print(f"Combined methods Word file saved -> {saved_path}")
+        try:
+            if _pandoc_bin is None:
+                raise RuntimeError(
+                    "pandoc not found. Install with: "
+                    "conda install -c conda-forge pandoc"
+                )
+            _result = subprocess.run(
+                [
+                    _pandoc_bin,
+                    _tmp_path,
+                    "--from=markdown+tex_math_dollars",
+                    "--to=docx",
+                    f"--output={saved_path}",
+                ],
+                capture_output=True, text=True,
+            )
+            if _result.returncode != 0:
+                raise RuntimeError(_result.stderr.strip())
+            print(f"Combined methods Word file saved -> {saved_path}")
+        finally:
+            Path(_tmp_path).unlink(missing_ok=True)
 
     return combined_md, saved_path
 
@@ -2405,6 +4227,24 @@ __all__ = [
     "build_coordination_shells_methods_manuscript_blocks",
     "build_rdf_vs_z_methods_text",
     "build_rdf_vs_z_methods_manuscript_blocks",
+    "build_pmf_vs_z_methods_text",
+    "build_pmf_vs_z_methods_manuscript_blocks",
+    "build_pmf_vs_z_from_ion_density_methods_text",
+    "build_pmf_vs_z_from_ion_density_methods_manuscript_blocks",
+    "build_pmf_height_surfaces_methods_text",
+    "build_pmf_height_surfaces_methods_manuscript_blocks",
+    "build_neural_ensemble_methods_text",
+    "build_neural_ensemble_methods_manuscript_blocks",
+    "build_pmf_marginals_methods_text",
+    "build_pmf_marginals_methods_manuscript_blocks",
+    "build_mfep_methods_text",
+    "build_mfep_methods_manuscript_blocks",
+    "build_wham_1d_methods_text",
+    "build_wham_1d_methods_manuscript_blocks",
+    "build_wham_2d_methods_text",
+    "build_wham_2d_methods_manuscript_blocks",
+    "build_mbar_2d_methods_text",
+    "build_mbar_2d_methods_manuscript_blocks",
     "get_default_methods_writer",
     "write_water_spatial_methods",
     "write_water_dipole_methods",
@@ -2413,4 +4253,473 @@ __all__ = [
     "write_coordination_shells_methods",
     "write_rdf_vs_z_methods",
     "write_all_methods",
+    "write_drug_adsorption_results",
 ]
+
+
+# ============================================================================
+# write_drug_adsorption_results
+# ============================================================================
+
+def write_drug_adsorption_results(
+    csv_neutral:  str = None,
+    csv_negative: str = None,
+    csv_positive: str = None,
+    output_dir:   str = None,
+    show_in_notebook: bool = True,
+    save_docx:    bool = True,
+    docx_filename: str = None,
+    clay_type:    str = 'montmorillonite (MMT)',
+    table_ref:    str = 'Table 1',
+    figure_ref:   str = 'Figure 1',
+) -> tuple:
+    """
+    Write a manuscript-style Results and Discussion section for drug adsorption
+    on clay from the three thermo_drugs_*.csv files.
+
+    Reads whichever CSVs are provided (any combination of neutral/negative/positive).
+    Produces one Word document with:
+      - Overview section (clay context, methods used for ranking)
+      - One section per charge group (ranked results, within-group variation)
+      - Cross-group comparison section
+
+    Column name differences between CSVs are handled internally.
+
+    Parameters
+    ----------
+    csv_neutral / csv_negative / csv_positive : str or None
+        Paths to the CSV files.  Pass None to skip that group.
+    output_dir : str or None
+        Output directory.  Defaults to directory of the first CSV provided.
+    show_in_notebook : bool
+    save_docx : bool
+    docx_filename : str or None
+        Auto-generated with timestamp if None.
+    clay_type : str
+        Full clay mineral name used in prose.
+    table_ref / figure_ref : str
+        Reference tags used in the text.
+
+    Returns
+    -------
+    text : str
+    docx_path : str or None
+    """
+    import pandas as pd
+    import numpy as np
+    from datetime import datetime
+    from pathlib import Path
+
+    # ── helpers ───────────────────────────────────────────────────────
+    def _safe(val, fmt='.2f', fallback='N/A'):
+        try:
+            v = float(val)
+            return f'{v:{fmt}}' if np.isfinite(v) else fallback
+        except Exception:
+            return fallback
+
+    def _sd(row, col):
+        sd_col = f'{col}_sd'
+        try:
+            v = float(row[sd_col])
+            return v if np.isfinite(v) and v > 0 else None
+        except Exception:
+            return None
+
+    def _fmt_mean_sd(row, col, fmt='.2f'):
+        try:
+            val = float(row[col])
+            if not np.isfinite(val):
+                return 'N/A'
+            sd = _sd(row, col)
+            if sd:
+                return f'{val:{fmt}} \u00b1 {sd:.2f}'
+            return f'{val:{fmt}}'
+        except Exception:
+            return 'N/A'
+
+    def _load(path, charge):
+        """Load CSV and normalise column names to a common schema."""
+        df = pd.read_csv(path)
+        # dG_ads
+        if 'dG_ads_mean' in df.columns:
+            df['_dG_ads'] = df['dG_ads_mean']
+            df['_dG_ads_sd'] = df.get('dG_ads_sd', pd.Series(np.nan, index=df.index))
+        elif 'dG_ads_kJmol' in df.columns:
+            df['_dG_ads'] = df['dG_ads_kJmol']
+            df['_dG_ads_sd'] = np.nan
+        else:
+            df['_dG_ads'] = np.nan
+            df['_dG_ads_sd'] = np.nan
+        # d_min
+        if 'd_min_mean' in df.columns:
+            df['_d_min'] = df['d_min_mean']
+            df['_d_min_sd'] = df.get('d_min_sd', pd.Series(np.nan, index=df.index))
+        elif 'd_min_A' in df.columns:
+            df['_d_min'] = df['d_min_A']
+            df['_d_min_sd'] = np.nan
+        else:
+            df['_d_min'] = np.nan
+            df['_d_min_sd'] = np.nan
+        # dG_KA
+        df['_dG_KA'] = df.get('dG_KA_kJmol', pd.Series(np.nan, index=df.index))
+        df['_dG_KA_sd'] = df.get('dG_KA_kJmol_sd', pd.Series(np.nan, index=df.index))
+        # Kd_henry
+        df['_Kd_henry'] = df.get('Kd_henry_cm3g', pd.Series(np.nan, index=df.index))
+        df['_Kd_henry_sd'] = df.get('Kd_henry_cm3g_sd', pd.Series(np.nan, index=df.index))
+        # Kd_uM
+        df['_Kd_uM'] = df.get('Kd_uM', pd.Series(np.nan, index=df.index))
+        df['_Kd_uM_sd'] = df.get('Kd_uM_sd', pd.Series(np.nan, index=df.index))
+        df['_charge'] = charge
+        return df
+
+    # ── load data ─────────────────────────────────────────────────────
+    groups = {}
+    first_path = None
+    for path, charge in [(csv_neutral, 'neutral'),
+                          (csv_negative, 'negative'),
+                          (csv_positive, 'positive')]:
+        if path is not None:
+            groups[charge] = _load(path, charge)
+            if first_path is None:
+                first_path = Path(path)
+
+    if not groups:
+        raise ValueError("At least one CSV path must be provided.")
+
+    if output_dir is None:
+        output_dir = first_path.parent
+    output_dir = Path(output_dir)
+
+    # ── charge context ────────────────────────────────────────────────
+    _charge_info = {
+        'positive': {
+            'desc': 'cationic (positively charged)',
+            'mechanism': (
+                'electrostatic attraction between the positively charged drug '
+                'and the permanently negatively charged clay surface. '
+                'The surface charge of MMT arises from isomorphous substitution of '
+                'Al\u00b3\u207a by Mg\u00b2\u207a in the octahedral layer, generating a '
+                'net layer charge of approximately \u22120.33 e per formula unit. '
+                'This direct Coulombic attraction drives strong and consistent adsorption '
+                'across cationic compounds.'
+            ),
+            'expected': 'strongest',
+        },
+        'neutral': {
+            'desc': 'electrically neutral',
+            'mechanism': (
+                'non-electrostatic interactions, principally van der Waals dispersion '
+                'forces, hydrophobic effects, and hydrogen bonding with surface silanol '
+                'and hydroxyl groups. In the absence of net charge, the adsorption '
+                'strength is governed by molecular size, hydrophobicity (log P), '
+                'and the complementarity of the molecular geometry with the clay surface topology.'
+            ),
+            'expected': 'intermediate',
+        },
+        'negative': {
+            'desc': 'anionic (negatively charged)',
+            'mechanism': (
+                'non-electrostatic interactions despite the electrostatic repulsion '
+                'between the negatively charged drug and the negatively charged clay surface. '
+                'Any adsorption observed is therefore driven purely by van der Waals '
+                'and hydrophobic interactions, and is expected to be weaker than for '
+                'neutral or cationic compounds.'
+            ),
+            'expected': 'weakest',
+        },
+    }
+
+    # ── build blocks ──────────────────────────────────────────────────
+    all_dg = pd.concat([
+        df[['Compound', '_dG_KA', '_charge']].assign(charge=charge)
+        for charge, df in groups.items()
+    ], ignore_index=True)
+    overall_best = all_dg.loc[all_dg['_dG_KA'].idxmin()] if all_dg['_dG_KA'].notna().any() else None
+    n_total = sum(len(df) for df in groups.values())
+
+    blocks = [
+        ('h1', 'Results and Discussion: Drug Adsorption onto Clay'),
+
+        ('h2', 'Overview'),
+        ('p',
+         f'The adsorption thermodynamics of {n_total} pharmaceutical compounds onto '
+         f'{clay_type} clay were characterised from one-dimensional potentials of mean '
+         f'force (PMF) computed by umbrella sampling molecular dynamics simulations. '
+         f'Compounds were classified by their charge state at physiological pH into '
+         f'cationic, neutral, and anionic groups, comprising '
+         f'{len(groups.get("positive", pd.DataFrame()))} cationic, '
+         f'{len(groups.get("neutral", pd.DataFrame()))} neutral, and '
+         f'{len(groups.get("negative", pd.DataFrame()))} anionic compounds. '
+         f'Three independent thermodynamic quantities were extracted from each PMF profile '
+         f'(see {table_ref} and {figure_ref}): the raw PMF minimum \u0394G_ads '
+         f'(well depth), the standard free energy \u0394G\u00b0_KA from the W\u00a0<\u00a00 '
+         f'basin integral referenced to a 1\u00a0nm\u00b2 site area at 1\u00a0M standard '
+         f'concentration (Method\u00a03, analogous to dGfromPMF), and the Henry-law surface '
+         f'partition coefficient K_d (Method\u00a02, S_m\u00a0=\u00a0750\u00a0m\u00b2\u00a0g\u207b\u00b9). '
+         f'Adsorption strength was ranked by \u0394G\u00b0_KA; more negative values indicate '
+         f'thermodynamically stronger adsorption at the standard state.'),
+    ]
+
+    # ── per-group sections ────────────────────────────────────────────
+    order = ['positive', 'neutral', 'negative']
+    for charge in order:
+        if charge not in groups:
+            continue
+        df = groups[charge].copy()
+        info = _charge_info[charge]
+        df_sorted = df.sort_values('_dG_KA')
+        n = len(df_sorted)
+
+        # strongest and weakest adsorbers
+        valid = df_sorted.dropna(subset=['_dG_KA'])
+        if len(valid) == 0:
+            continue
+        strongest = valid.iloc[0]
+        weakest   = valid.iloc[-1]
+
+        s_name = strongest['Compound'].replace('_', ' ').title()
+        w_name = weakest['Compound'].replace('_', ' ').title()
+        s_dg   = _fmt_mean_sd(strongest, '_dG_KA')
+        w_dg   = _fmt_mean_sd(weakest,   '_dG_KA')
+        s_kd   = _fmt_mean_sd(strongest, '_Kd_henry')
+        w_kd   = _fmt_mean_sd(weakest,   '_Kd_henry')
+        s_dmin = _fmt_mean_sd(strongest, '_d_min')
+        w_dmin = _fmt_mean_sd(weakest,   '_d_min')
+
+        # geometry classification
+        def _geom(row):
+            try:
+                d = float(row['_d_min'])
+                if d < 4.0:   return 'inner-sphere (direct contact)'
+                if d < 8.0:   return 'outer-sphere'
+                return 'diffuse-layer'
+            except Exception:
+                return 'unknown'
+
+        s_geom = _geom(strongest)
+        w_geom = _geom(weakest)
+
+        # within-group spread
+        dg_vals = valid['_dG_KA'].values
+        dg_range = float(np.nanmax(dg_vals) - np.nanmin(dg_vals))
+
+        # positive-dG compounds
+        pos_dg = valid[valid['_dG_KA'] > 0]
+        neg_dg = valid[valid['_dG_KA'] <= 0]
+
+        section_title = {
+            'positive': 'Cationic Drug Compounds',
+            'neutral':  'Neutral Drug Compounds',
+            'negative': 'Anionic Drug Compounds',
+        }[charge]
+
+        blocks.append(('h2', section_title))
+        blocks.append(('p',
+            f'The {n} {info["desc"]} compounds exhibited adsorption '
+            f'driven by {info["mechanism"]} '
+            f'The standard free energy \u0394G\u00b0_KA ranged from '
+            f'{_safe(np.nanmin(dg_vals), "+.2f")} to '
+            f'{_safe(np.nanmax(dg_vals), "+.2f")}\u00a0kJ\u00a0mol\u207b\u00b9, '
+            f'spanning {dg_range:.1f}\u00a0kJ\u00a0mol\u207b\u00b9 across the group '
+            f'({len(neg_dg)} compounds showed net-favourable adsorption with \u0394G\u00b0_KA\u00a0<\u00a00, '
+            f'{len(pos_dg)} showed net-unfavourable values despite having a negative PMF well). '
+            f'The strongest adsorber was {s_name} '
+            f'(\u0394G\u00b0_KA\u00a0=\u00a0{s_dg}\u00a0kJ\u00a0mol\u207b\u00b9, '
+            f'K_d\u00a0=\u00a0{s_kd}\u00a0cm\u00b3\u00a0g\u207b\u00b9, '
+            f'd_min\u00a0=\u00a0{s_dmin}\u00a0\u00c5, {s_geom} configuration), '
+            f'while the weakest was {w_name} '
+            f'(\u0394G\u00b0_KA\u00a0=\u00a0{w_dg}\u00a0kJ\u00a0mol\u207b\u00b9, '
+            f'K_d\u00a0=\u00a0{w_kd}\u00a0cm\u00b3\u00a0g\u207b\u00b9, '
+            f'd_min\u00a0=\u00a0{w_dmin}\u00a0\u00c5, {w_geom} configuration).'))
+
+        # within-group variation explanation
+        if charge == 'positive':
+            blocks.append(('p',
+                f'The within-group variation of {dg_range:.1f}\u00a0kJ\u00a0mol\u207b\u00b9 '
+                f'among cationic compounds reflects differences in molecular size, '
+                f'charge localisation, and conformational flexibility. Larger, more '
+                f'planar molecules can maximise van der Waals contact with the clay basal '
+                f'plane in addition to the electrostatic contribution, leading to deeper '
+                f'and wider adsorption wells. The FWHM of the PMF well provides a direct '
+                f'measure of this additional contribution: compounds with larger FWHM '
+                f'values exhibit broader wells that contribute more to the partition '
+                f'integral and yield lower (more negative) \u0394G\u00b0_KA.'))
+        elif charge == 'neutral':
+            blocks.append(('p',
+                f'The substantial within-group spread of {dg_range:.1f}\u00a0kJ\u00a0mol\u207b\u00b9 '
+                f'among neutral compounds underscores the dominant role of molecular '
+                f'hydrophobicity and size. Compounds with high octanol-water partition '
+                f'coefficients (log\u00a0P) or large aromatic surface areas tend to show '
+                f'stronger adsorption because their partial desolvation cost is lower and '
+                f'their van der Waals interaction with the ditrigonal cavities of the '
+                f'siloxane surface is larger. Compounds showing positive \u0394G\u00b0_KA '
+                f'despite a negative PMF well have wells that are too narrow to overcome '
+                f'the entropic cost of confinement to the 1\u00a0nm\u00b2 standard site '
+                f'at 1\u00a0M concentration; they do transiently visit the surface but '
+                f'do not accumulate thermodynamically.'))
+        elif charge == 'negative':
+            blocks.append(('p',
+                f'The observation that {len(neg_dg)} anionic compounds still exhibit '
+                f'net-favourable adsorption (\u0394G\u00b0_KA\u00a0<\u00a00) despite '
+                f'electrostatic repulsion from the clay surface demonstrates that '
+                f'van der Waals and hydrophobic forces can overcome the electrostatic '
+                f'penalty for sufficiently hydrophobic molecules. The adsorption distances '
+                f'd_min are systematically larger than for cationic compounds, consistent '
+                f'with outer-sphere or diffuse-layer configurations where the molecule '
+                f'is screened from the surface charge by one or more water layers.'))
+
+        # ranked list (top 5)
+        blocks.append(('p',
+            f'Ranked by \u0394G\u00b0_KA (most favourable first), the top compounds were: '
+            + ', '.join(
+                f'{row["Compound"].replace("_"," ").title()} '
+                f'({_safe(row["_dG_KA"], "+.1f")}\u00a0kJ\u00a0mol\u207b\u00b9)'
+                for _, row in df_sorted.head(min(5, len(df_sorted))).iterrows()
+                if pd.notna(row['_dG_KA'])
+            ) + '.'))
+
+    # ── cross-group comparison ────────────────────────────────────────
+    if len(groups) > 1:
+        blocks.append(('h2', 'Cross-Group Comparison'))
+
+        means = {}
+        for charge, df in groups.items():
+            vals = df['_dG_KA'].dropna().values
+            if len(vals):
+                means[charge] = float(np.mean(vals))
+
+        trend_text = (
+            f'As expected for {clay_type}, the mean \u0394G\u00b0_KA followed the trend '
+        )
+        sorted_charges = sorted(means, key=lambda c: means[c])
+        trend_parts = [
+            f'{c} ({means[c]:+.2f}\u00a0kJ\u00a0mol\u207b\u00b9)'
+            for c in sorted_charges
+        ]
+        trend_text += ' < '.join(trend_parts) + '.'
+
+        blocks.append(('p',
+            trend_text + ' '
+            f'The stronger adsorption of cationic compounds is consistent with the '
+            f'permanent negative layer charge of {clay_type}, which provides a direct '
+            f'electrostatic driving force absent for neutral and anionic species. '
+            f'The partial adsorption of anionic compounds suggests that, for the '
+            f'compounds studied, hydrophobic and van der Waals interactions are '
+            f'sufficient to partially compensate the electrostatic repulsion, '
+            f'particularly for large polycyclic or amphiphilic molecules. '
+            f'This hierarchy has practical implications for the retention of '
+            f'pharmaceutical pollutants in clay-containing soils: cationic drugs '
+            f'are most effectively immobilised by MMT, while anionic drugs show '
+            f'higher mobility and are at greater risk of leaching into groundwater.'))
+
+        blocks.append(('p',
+            f'The Henry-law partition coefficient K_d provides a quantity directly '
+            f'comparable to experimental batch-adsorption measurements. The simulation-derived '
+            f'K_d values reported here were obtained at zero ionic strength (no co-ions), '
+            f'representing an upper bound; in realistic soil pore water, electrostatic '
+            f'screening by background electrolytes would reduce K_d for cationic species '
+            f'while having a smaller effect on neutral and anionic compounds. '
+            f'The PMF minimum distance d_min offers additional mechanistic insight: '
+            f'compounds with d_min\u00a0<\u00a04\u00a0\u00c5 form inner-sphere surface '
+            f'complexes in direct contact with the clay surface, while those with '
+            f'd_min\u00a0=\u00a04\u20138\u00a0\u00c5 adopt outer-sphere configurations '
+            f'mediated by interfacial water layers, consistent with the known surface '
+            f'hydration structure of {clay_type}.'))
+
+    # ── plain text ────────────────────────────────────────────────────
+    text_lines = []
+    for kind, content in blocks:
+        if kind == 'h1':
+            text_lines.append(f'\n{"="*70}\n{content}\n{"="*70}')
+        elif kind == 'h2':
+            text_lines.append(f'\n{content}\n{"-"*len(content)}')
+        elif kind == 'eq':
+            text_lines.append(f'\n    {content}\n')
+        else:
+            text_lines.append(content)
+    full_text = '\n'.join(text_lines)
+
+    # ── notebook display ──────────────────────────────────────────────
+    if show_in_notebook:
+        try:
+            from IPython.display import display as _display, HTML
+            css = """
+<style>
+.drug-results-page {
+    max-width:880px; margin:16px 0; padding:32px 40px;
+    background:#fff; border:1px solid #d0d0d0; border-radius:4px;
+    font-family:"Times New Roman",Times,serif;
+    font-size:11pt; line-height:1.7; color:#111;
+}
+.drug-results-page h1 {font-size:13pt;font-weight:bold;text-align:center;margin-bottom:18px;}
+.drug-results-page h2 {font-size:11pt;font-weight:bold;margin-top:16px;margin-bottom:4px;}
+.drug-results-page p  {text-align:justify;margin:6px 0;}
+</style>
+"""
+            html_parts = [css, '<div class="drug-results-page">']
+            for kind, content in blocks:
+                if kind == 'h1':
+                    html_parts.append(f'<h1>{content}</h1>')
+                elif kind == 'h2':
+                    html_parts.append(f'<h2>{content}</h2>')
+                else:
+                    html_parts.append(f'<p>{content}</p>')
+            html_parts.append('</div>')
+            _display(HTML(''.join(html_parts)))
+        except ImportError:
+            print(full_text)
+
+    # ── Word document ─────────────────────────────────────────────────
+    docx_path = None
+    if save_docx:
+        try:
+            from docx import Document
+            from docx.enum.text import WD_ALIGN_PARAGRAPH
+            from docx.shared import Pt, RGBColor
+
+            def _san(s):
+                return ''.join(c for c in s if c in '\t\n\r' or ord(c) >= 32)
+
+            if docx_filename is None:
+                ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+                docx_filename = f'drug_adsorption_results_{ts}.docx'
+
+            doc = Document()
+            for sty in ('Heading 1', 'Heading 2'):
+                if sty in doc.styles:
+                    doc.styles[sty].font.name  = 'Times New Roman'
+                    doc.styles[sty].font.color.rgb = RGBColor(0, 0, 0)
+            doc.styles['Normal'].font.name = 'Times New Roman'
+            doc.styles['Normal'].font.size = Pt(11)
+
+            for kind, content in blocks:
+                content = _san(content)
+                if kind == 'h1':
+                    h = doc.add_heading(content, level=1)
+                    h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    for run in h.runs:
+                        run.font.name = 'Times New Roman'
+                        run.font.color.rgb = RGBColor(0, 0, 0)
+                elif kind == 'h2':
+                    h = doc.add_heading(content, level=2)
+                    for run in h.runs:
+                        run.font.name = 'Times New Roman'
+                        run.font.color.rgb = RGBColor(0, 0, 0)
+                else:
+                    p = doc.add_paragraph(content)
+                    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                    p.paragraph_format.space_after = Pt(6)
+                    for run in p.runs:
+                        run.font.name = 'Times New Roman'
+                        run.font.size = Pt(11)
+
+            out_path = output_dir / docx_filename
+            doc.save(str(out_path))
+            docx_path = str(out_path)
+            print(f'\u2713 Results Word saved: {out_path}')
+
+        except ImportError:
+            print('[write_drug_adsorption_results] python-docx not installed.')
+
+    return full_text, docx_path

@@ -45,6 +45,7 @@ class ZDirectionalAnalysis(AnalysisBase):
                 cation='resname NA or resname K or resname MG or resname CA',
                 anion='resname CL or resname BR or resname F or resname I',
                 center_box=True,
+                start_frame=None, end_frame=None, step_frame=1,
                 **kwargs):
         '''
         Initialize Z-directional analysis.
@@ -80,19 +81,38 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Create universe object FIRST
         if universe is not None:
             self.universe = universe
+            self.topology_file = getattr(universe, 'filename', None)
+            self.trajectory_file = str(universe.trajectory.filename) if hasattr(universe.trajectory, 'filename') else None
         elif top is not None and traj is not None:
             print(f"Loading trajectory from files:")
             print(f"  Topology: {top}")
             print(f"  Trajectory: {traj}")
             self.universe = mda.Universe(top, traj)
+            self.topology_file = top
+            self.trajectory_file = traj if isinstance(traj, str) else str(traj)
         else:
             raise ValueError("Must provide either 'universe' or both 'top' and 'traj' parameters")
+        
+        # Slice trajectory to equilibrated frames only
+        n_total = len(self.universe.trajectory)
+        _start = int(start_frame) if start_frame is not None else 0
+        _stop = int(end_frame) if end_frame is not None else n_total
+        _step = int(step_frame) if step_frame is not None else 1
+        if _start != 0 or _stop != n_total or _step != 1:
+            self.universe.transfer_to_memory(start=_start, stop=_stop, step=_step)
+            print(f"  Trajectory sliced: frames {_start} to {_stop-1} (step={_step}), {len(self.universe.trajectory)} frames loaded")
         
         # NOW initialize parent class with trajectory
         super().__init__(self.universe.trajectory, **kwargs)
         
         self.n_bins = n_bins
         self.center_box = center_box
+        
+        # Store frame range for all analyses
+        n_total = len(self.universe.trajectory)
+        self.analysis_start_frame = int(start_frame) if start_frame is not None else 0
+        self.analysis_end_frame = int(end_frame) if end_frame is not None else n_total
+        self.analysis_step_frame = int(step_frame) if step_frame is not None else 1
         
         # Store selection strings for later use
         self.water_selection = water
@@ -1577,7 +1597,8 @@ class ZDirectionalAnalysis(AnalysisBase):
             import hashlib
             ions_str = "_".join(sorted(ion_types))
             z_vals_str = "_".join([f"{z:.1f}" for z in sorted(target_z_values)])
-            param_str = f"{ions_str}_z{z_vals_str}_w{z_slice_width}_xy{xy_grid_size}_T{temperature}_ref{reference_z}_step{step}"
+            traj_str = getattr(z_analysis, 'trajectory_file', '') or ''
+            param_str = f"{ions_str}_z{z_vals_str}_w{z_slice_width}_xy{xy_grid_size}_T{temperature}_ref{reference_z}_step{step}_traj{traj_str}"
             param_hash = hashlib.md5(param_str.encode()).hexdigest()[:8]
             cache_filename = f"pmf_density_cache_{param_hash}.npz"
         
@@ -6065,7 +6086,7 @@ class ZDirectionalAnalysis(AnalysisBase):
     #         traceback.print_exc()
     #         return None
 
-    def calculate_clay_interface_boundaries(self, n_frames_average=50):
+    def calculate_clay_interface_boundaries(self, n_frames_average=50, start_frame=None, end_frame=None):
         """Calculate clay interface boundaries with configurable frame averaging for cleaved clay systems"""
         
         print("🧱 CALCULATING CLAY INTERFACE BOUNDARIES...")
@@ -6077,29 +6098,38 @@ class ZDirectionalAnalysis(AnalysisBase):
             # ✅ COLLECT BOTH SI AND MG POSITIONS FROM MULTIPLE FRAMES
             all_si_positions = []
             all_mg_positions = []
+            all_ob_positions = []
             
-            # Use frames around frame 100 (centered on frame 100)
-            center_frame = min(100, len(self.universe.trajectory) - 1)
-            start_frame = max(0, center_frame - n_frames_average//2)
-            end_frame = min(len(self.universe.trajectory), center_frame + n_frames_average//2)
+            # Frame range logic: explicit start/end_frame override the old center_frame approach
+            n_total = len(self.universe.trajectory)
+            if start_frame is not None or end_frame is not None:
+                _start = int(start_frame) if start_frame is not None else 0
+                _end = int(end_frame) if end_frame is not None else n_total
+            else:
+                center_frame = min(100, n_total - 1)
+                _start = max(0, center_frame - n_frames_average//2)
+                _end = min(n_total, center_frame + n_frames_average//2)
             
-            # Ensure we have the requested number of frames (or close to it)
-            actual_frames = end_frame - start_frame
+            frame_range = list(range(_start, _end))
+            if n_frames_average < len(frame_range):
+                step = max(1, len(frame_range) // n_frames_average)
+                frame_range = frame_range[::step]
+            
+            actual_frames = len(frame_range)
             
             print(f"📊 Frame averaging configuration:")
             print(f"   Requested frames: {n_frames_average}")
-            print(f"   Center frame: {center_frame}")
-            print(f"   Frame range: {start_frame} to {end_frame-1}")
+            print(f"   Frame range: {frame_range[0]} to {frame_range[-1]}")
             print(f"   Actual frames: {actual_frames}")
             
-            for frame_idx in range(start_frame, end_frame):
+            for frame_idx in frame_range:
                 self.universe.trajectory[frame_idx]
                 
-                # Get Si atoms (always split between upper/lower in cleaved systems)
-                si_atoms = self.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
+                # Get Si atoms (tetrahedral layer only — Al is octahedral, do NOT include here)
+                si_atoms = self.universe.select_atoms("(resname MMT or resname MM001) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT or name SI1 or name SI2 or name SI3 or name SI4 or name SI5 or name SI6 or name SI7 or name SI8 or name SI*)")
                 
-                # Get Mg atoms (variable distribution between frames)
-                mg_atoms = self.universe.select_atoms("resname MMT and (name Mgo or name MGO)")
+                # Get Mg/Al atoms (octahedral layer — Al substitutes for Mg in MMT)
+                mg_atoms = self.universe.select_atoms("(resname MMT or resname MM001) and (name Mgo or name MGO or name MG1 or name MG2 or name MG3 or name MG4 or name MG5 or name MG6 or name MG* or name Al or name AL or name Alt or name ALT or name AL1 or name AL2 or name AL3 or name AL4)")
                 
                 if len(si_atoms) > 0:
                     si_z = si_atoms.positions[:, 2].copy()
@@ -6118,22 +6148,32 @@ class ZDirectionalAnalysis(AnalysisBase):
                         mg_z -= self.universe.dimensions[2] / 2.0
                     
                     all_mg_positions.extend(mg_z)
+
+                # Get Ob (basal oxygen) atoms
+                ob_atoms = self.universe.select_atoms("(resname MMT or resname MM001) and name Ob")
+                if len(ob_atoms) > 0:
+                    ob_z = ob_atoms.positions[:, 2].copy()
+                    if self.center_box:
+                        ob_z -= self.universe.dimensions[2] / 2.0
+                    all_ob_positions.extend(ob_z)
             
             # Convert to arrays
             si_positions = np.array(all_si_positions) if all_si_positions else np.array([])
             mg_positions = np.array(all_mg_positions) if all_mg_positions else np.array([])
+            ob_positions = np.array(all_ob_positions) if all_ob_positions else np.array([])
             
             # ✅ CHECK FOR CLAY DETECTION FAILURE
             if len(si_positions) == 0 and len(mg_positions) == 0:
                 print("❌ CLAY DETECTION FAILED: No Si or Mg atoms found")
                 print("   Checked atom selections:")
-                print("   - Si: 'resname MMT and (name Si or name SI or name Sio or name SIO)'")
-                print("   - Mg: 'resname MMT and (name Mgo or name MGO)'")
+                print("   - Si/Al: '(resname MMT or resname MM001) and (name Si* or name SI* or name Al* or name AL*)'")
+                print("   - Mg: '(resname MMT or resname MM001) and (name Mgo or name MGO or name MG*)'")
                 return None
             
             print(f"✅ Found clay atoms:")
             print(f"   Si positions analyzed: {len(si_positions)} (from {actual_frames} frames)")
             print(f"   Mg positions analyzed: {len(mg_positions)} (from {actual_frames} frames)")
+            print(f"   Ob positions analyzed: {len(ob_positions)} (from {actual_frames} frames)")
             
             # ✅ ANALYZE SI ATOMS (PRIMARY REFERENCE - ALWAYS SPLIT)
             si_upper = si_positions[si_positions >= 0] if len(si_positions) > 0 else np.array([])
@@ -6142,6 +6182,10 @@ class ZDirectionalAnalysis(AnalysisBase):
             # ✅ ANALYZE MG ATOMS (VARIABLE DISTRIBUTION)
             mg_upper = mg_positions[mg_positions >= 0] if len(mg_positions) > 0 else np.array([])
             mg_lower = mg_positions[mg_positions < 0] if len(mg_positions) > 0 else np.array([])
+
+            # ✅ ANALYZE Ob ATOMS (BASAL OXYGENS)
+            ob_upper = ob_positions[ob_positions >= 0] if len(ob_positions) > 0 else np.array([])
+            ob_lower = ob_positions[ob_positions < 0] if len(ob_positions) > 0 else np.array([])
             
             # Print distribution analysis
             print(f"\n📊 Cleaved clay distribution analysis:")
@@ -6151,6 +6195,9 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"   Mg atoms (variable):")
             print(f"     Upper region: {len(mg_upper)} atoms")
             print(f"     Lower region: {len(mg_lower)} atoms")
+            print(f"   Ob atoms (basal oxygen):")
+            print(f"     Upper region: {len(ob_upper)} atoms")
+            print(f"     Lower region: {len(ob_lower)} atoms")
             
             # ✅ ADDITIONAL VALIDATION: Check if we have reasonable clay distribution
             if len(si_positions) > 0:
@@ -6180,6 +6227,13 @@ class ZDirectionalAnalysis(AnalysisBase):
             # Mg layer boundaries (supplementary information)
             boundaries['mgo_average_z_positive'] = np.mean(mg_upper) if len(mg_upper) > 0 else None
             boundaries['mgo_average_z_negative'] = np.mean(mg_lower) if len(mg_lower) > 0 else None
+
+            # Ob (basal oxygen) layer boundaries
+            boundaries['ob_average_z_positive'] = np.mean(ob_upper) if len(ob_upper) > 0 else None
+            boundaries['ob_average_z_negative'] = np.mean(ob_lower) if len(ob_lower) > 0 else None
+            boundaries['n_ob_upper'] = len(ob_upper)
+            boundaries['n_ob_lower'] = len(ob_lower)
+            boundaries['n_ob_atoms'] = len(ob_positions)
             
             # Additional boundaries for compatibility with plotting method
             boundaries['upper_clay_avg'] = boundaries['clay_average_z_positive']  # Alias
@@ -6217,9 +6271,8 @@ class ZDirectionalAnalysis(AnalysisBase):
             boundaries['n_frames_requested'] = n_frames_average
             boundaries['center_frame'] = center_frame
             
-            # Store in results
-            if not hasattr(self.results, 'clay_interface_boundaries'):
-                self.results.clay_interface_boundaries = boundaries
+            # Store in results (always update with latest calculation)
+            self.results.clay_interface_boundaries = boundaries
             
             # Print summary with proper handling of None values
             print(f"\n📊 CLAY INTERFACE BOUNDARIES SUMMARY:")
@@ -6227,10 +6280,12 @@ class ZDirectionalAnalysis(AnalysisBase):
             print(f"   Upper region (z > 0):")
             print(f"     Si layer average:     {boundaries['si_average_z_positive']:.2f} Å" if boundaries['si_average_z_positive'] is not None else "     Si layer average:     No Si atoms found")
             print(f"     Mg layer average:     {boundaries['mgo_average_z_positive']:.2f} Å" if boundaries['mgo_average_z_positive'] is not None else "     Mg layer average:     No Mg atoms found")
+            print(f"     Ob layer average:     {boundaries['ob_average_z_positive']:.2f} Å" if boundaries['ob_average_z_positive'] is not None else "     Ob layer average:     No Ob atoms found")
             print(f"     Overall clay average: {boundaries['clay_average_z_positive']:.2f} Å" if boundaries['clay_average_z_positive'] is not None else "     Overall clay average: No atoms found")
             print(f"   Lower region (z < 0):")
             print(f"     Si layer average:     {boundaries['si_average_z_negative']:.2f} Å" if boundaries['si_average_z_negative'] is not None else "     Si layer average:     No Si atoms found")
             print(f"     Mg layer average:     {boundaries['mgo_average_z_negative']:.2f} Å" if boundaries['mgo_average_z_negative'] is not None else "     Mg layer average:     No Mg atoms found")
+            print(f"     Ob layer average:     {boundaries['ob_average_z_negative']:.2f} Å" if boundaries['ob_average_z_negative'] is not None else "     Ob layer average:     No Ob atoms found")
             print(f"     Overall clay average: {boundaries['clay_average_z_negative']:.2f} Å" if boundaries['clay_average_z_negative'] is not None else "     Overall clay average: No atoms found")
             print(f"   Mg distribution: {boundaries['mg_distribution']}")
             print(f"   Frame averaging: {actual_frames} frames (requested: {n_frames_average})")
@@ -6536,8 +6591,71 @@ class ZDirectionalAnalysis(AnalysisBase):
     def _load_cache(self, cache_filename):
         """Load analysis results from cache file, including per-frame data"""
         try:
+            # Safe unpickler: stubs out MDAnalysis classes that may be missing
+            # (e.g. MDAnalysis.analysis.results.Results from newer MDAnalysis versions)
+            # so caches saved with a different MDAnalysis version still load cleanly.
+
+            _TRAJ_PREFIXES = (
+                'MDAnalysis.lib.formats',
+                'MDAnalysis.coordinates',
+            )
+
+            class _TrajectoryStub:
+                def __init__(self, *a, **kw): pass
+                def close(self):              pass
+                def __len__(self):            return 0
+                def __iter__(self):           return iter([])
+                def __del__(self):            pass
+                def __getstate__(self):       return {}
+                def __setstate__(self, s):    pass
+                def __reduce__(self):         return (self.__class__, ())
+
+            class _UniverseStub:
+                def __init__(self, *a, **kw): pass
+                def __reduce__(self):         return (self.__class__, ())
+                @classmethod
+                def _unpickle_U(cls, *a, **kw): return cls()
+
+            class _AtomGroupStub:
+                def __init__(self, *a, **kw): pass
+                def __len__(self):            return 0
+                def __iter__(self):           return iter([])
+                def __reduce__(self):         return (self.__class__, ())
+
+            def _unpickle_stub(*a, **kw):
+                return _AtomGroupStub()
+
+            class _ResultsStub(dict):
+                """Stand-in for MDAnalysis.analysis.results.Results (a UserDict).
+                Must be a dict subclass so pickle can restore the dict items correctly."""
+                def __getattr__(self, key):
+                    try: return self[key]
+                    except KeyError: raise AttributeError(key)
+                def __setattr__(self, key, value):
+                    self[key] = value
+
+            class _SafeUnpickler(pickle.Unpickler):
+                def find_class(self, module, name):
+                    if any(module.startswith(p) for p in _TRAJ_PREFIXES):
+                        return _TrajectoryStub
+                    if module == 'MDAnalysis.core.universe' and name == 'Universe':
+                        return _UniverseStub
+                    if module == 'MDAnalysis.core.groups' and name == '_unpickle':
+                        return _unpickle_stub
+                    if module == 'MDAnalysis.core.groups':
+                        return _AtomGroupStub
+                    if module == 'MDAnalysis.analysis.results':
+                        return _ResultsStub
+                    # numpy 2.x -> 1.x compatibility: remap numpy._core to numpy.core
+                    if module.startswith('numpy._core'):
+                        module = module.replace('numpy._core', 'numpy.core', 1)
+                        import importlib
+                        mod = importlib.import_module(module)
+                        return getattr(mod, name)
+                    return super().find_class(module, name)
+
             with open(cache_filename, 'rb') as f:
-                cache_data = pickle.load(f)
+                cache_data = _SafeUnpickler(f).load()
             
             # Load main results
             self.results = cache_data['results']
@@ -8417,12 +8535,12 @@ class ZDirectionalAnalysis(AnalysisBase):
         # Get clay atoms
         try:
             # Mg atoms
-            mg_atoms = self.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
+            mg_atoms = self.universe.select_atoms("(resname MMT or resname MM001) and (name Mgo or name MGO or name MG1 or name MG2 or name MG3 or name MG4 or name MG5 or name MG6 or name MG*)")
             print(f"Found {len(mg_atoms)} Mg atoms")
             
             # Si atoms  
-            si_atoms = self.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
-            print(f"Found {len(si_atoms)} Si atoms")
+            si_atoms = self.universe.select_atoms("(resname MMT or resname MM001) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT or name SI1 or name SI2 or name SI3 or name SI4 or name SI5 or name SI6 or name SI7 or name SI8 or name SI* or name Al or name AL or name Alt or name ALT or name AL1 or name AL2 or name AL3 or name AL4)")
+            print(f"Found {len(si_atoms)} Si/Al atoms")
             
             if len(mg_atoms) == 0 and len(si_atoms) == 0:
                 print("❌ No clay atoms found!")
@@ -17704,7 +17822,8 @@ class ZDirectionalAnalysis(AnalysisBase):
                                             projection_radius=2.8,  
                                             use_cache=True,
                                             cache_filename='water_dipole_xy_cache.npz',
-                                            max_frames=None):
+                                            max_frames=None,
+                                            clay_com_reference=False):
         """
         Calculate water dipole orientation in XY plane at different Z-slices
         with consistent grid data and coordinate arrays to fix heat map alignment issues.
@@ -17821,6 +17940,8 @@ class ZDirectionalAnalysis(AnalysisBase):
         print(f"  Z-slice width: {z_slice_width:.2f} Å")
         print(f"  XY grid size: {xy_grid_size:.2f} Å")
         print(f"  Frame sampling: every {step} frame(s)")
+        if clay_com_reference:
+            print(f"  Clay COM reference: ENABLED — per-frame Si XY COM subtraction to remove box drift")
         
         # Check cache
         cache_exists = os.path.exists(cache_filename)
@@ -17840,7 +17961,8 @@ class ZDirectionalAnalysis(AnalysisBase):
                     cached_params.get('smoothing_method') == smoothing_method and
                     cached_params.get('xy_projection', False) == xy_projection and
                     cached_params.get('projection_method', 'elliptical') == projection_method and
-                    abs(cached_params.get('projection_radius', 2.8) - projection_radius) < 0.01
+                    abs(cached_params.get('projection_radius', 2.8) - projection_radius) < 0.01 and
+                    cached_params.get('clay_com_reference', False) == clay_com_reference
                 )
 
                 if non_spatial_match:
@@ -18131,6 +18253,17 @@ class ZDirectionalAnalysis(AnalysisBase):
         if self.center_box and self.universe.dimensions is not None:
             z_offset = self.universe.dimensions[2] / 2
 
+        # Pre-select Si atoms once for clay COM reference (positions auto-update with trajectory)
+        _si_atoms_for_com = None
+        if clay_com_reference:
+            _si_atoms_for_com = self.universe.select_atoms(
+                "(resname MMT or resname MM001) and (name Si or name SI or name Sio or name SIO or name Sit or name SIT or name SI1 or name SI2 or name SI3 or name SI4 or name SI5 or name SI6 or name SI7 or name SI8 or name SI* or name Al or name AL or name Alt or name ALT or name AL1 or name AL2 or name AL3 or name AL4)")
+            if len(_si_atoms_for_com) == 0:
+                print("⚠️ clay_com_reference=True but no Si atoms found — COM correction disabled")
+                _si_atoms_for_com = None
+            else:
+                print(f"✓ Clay COM reference: {len(_si_atoms_for_com)} Si atoms will anchor XY grid per frame")
+
         # Process each z-slice (only missing ones when using incremental cache)
         for z_idx, z_center in enumerate(z_centers_to_compute):
             print(f"\n🔍 Processing z-slice {z_idx + 1}/{len(z_centers_to_compute)}: z = {z_center:.2f} Å...")
@@ -18159,6 +18292,13 @@ class ZDirectionalAnalysis(AnalysisBase):
                 
                 if max_frames is not None and frame_count >= max_frames:
                     break
+
+                # Per-frame clay COM shift (new; existing path unchanged when clay_com_reference=False)
+                shift_x, shift_y = 0.0, 0.0
+                if clay_com_reference and _si_atoms_for_com is not None:
+                    _si_com_xy = _si_atoms_for_com.positions[:, :2].mean(axis=0)
+                    shift_x = box_x / 2.0 - _si_com_xy[0]
+                    shift_y = box_y / 2.0 - _si_com_xy[1]
                 
                 # Get water oxygen atoms in this z-slice
                 water_oxygens = self.waters.select_atoms('name OW or name Ow')
@@ -18194,7 +18334,10 @@ class ZDirectionalAnalysis(AnalysisBase):
                     # Get oxygen XY position
                     O_pos = oxygen.position
                     x, y = O_pos[0], O_pos[1]
-                    
+                    # Apply per-frame clay COM shift if requested (no-op when clay_com_reference=False)
+                    if clay_com_reference:
+                        x += shift_x
+                        y += shift_y
                     # Apply periodic boundary conditions
                     x = x % box_x
                     y = y % box_y
@@ -18214,7 +18357,12 @@ class ZDirectionalAnalysis(AnalysisBase):
                     # Apply spatial method or projection
                     if xy_projection:
                         # NEW: Apply XY projection
-                        weights = apply_xy_projection(dipole, water_molecule, O_pos, value)
+                        _O_pos_ref = O_pos
+                        if clay_com_reference:
+                            _O_pos_ref = O_pos.copy()
+                            _O_pos_ref[0] += shift_x
+                            _O_pos_ref[1] += shift_y
+                        weights = apply_xy_projection(dipole, water_molecule, _O_pos_ref, value)
                         
                         if orientation_metric == 'vector_field':
                             vector_x_grid += dipole[0] * weights
@@ -18331,6 +18479,9 @@ class ZDirectionalAnalysis(AnalysisBase):
                             
                             for atom_name, atom_pos in atom_positions.items():
                                 atom_x, atom_y = atom_pos[0] % box_x, atom_pos[1] % box_y
+                                if clay_com_reference:  # apply per-frame shift in clay reference frame
+                                    atom_x = (atom_pos[0] + shift_x) % box_x
+                                    atom_y = (atom_pos[1] + shift_y) % box_y
                                 atom_weight = atom_weights[atom_name]
                                 atom_radius = atom_radii[atom_name]
                                 
@@ -18560,7 +18711,8 @@ class ZDirectionalAnalysis(AnalysisBase):
                             'hydrogen_vdw_radius': hydrogen_vdw_radius,
                             'xy_projection': xy_projection,
                             'projection_method': projection_method,
-                            'projection_radius': projection_radius},
+                            'projection_radius': projection_radius,
+                            'clay_com_reference': clay_com_reference},
                     results=results)
             print("✓ Cache saved successfully")
         except Exception as e:
@@ -21049,6 +21201,14 @@ class ZDirectionalAnalysis(AnalysisBase):
         plotter = self.get_plotter()
         if plotter:
             return plotter.plot_dipole_orientation_vs_z(**kwargs)
+        else:
+            print("Plotter not available.")
+
+    def plot_dipole_density_composite(self, **kwargs):
+        '''Convenience method for the composite dipole heatmap + density figure'''
+        plotter = self.get_plotter()
+        if plotter:
+            return plotter.plot_dipole_density_composite(**kwargs)
         else:
             print("Plotter not available.")
 

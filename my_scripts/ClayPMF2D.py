@@ -176,10 +176,19 @@ class ClayPMF2D:
         tolerance=1e-6,
         max_iter=50000,
         verbose=True,
+        skip_first_windows=0,
+        pull_selection='both',
     ):
         self.umbrella_dir  = os.path.abspath(umbrella_dir)
         self.n_windows     = int(n_windows)
-        self.k             = float(k)
+        # k supports float, 'auto', '', or None — same convention as ClayPMF
+        if k in ('auto', '', None):
+            self._k_input = 'auto'
+            self.k        = None   # resolved per-window in load_data
+        else:
+            self._k_input = float(k)
+            self.k        = float(k)
+        self.k_values      = None  # set by load_data()
         self.T             = float(T)
         self.equil_skip_ps = float(equil_skip_ps)
         self.n_r_bins      = int(n_r_bins)
@@ -191,6 +200,8 @@ class ClayPMF2D:
         self.tolerance     = tolerance
         self.max_iter      = int(max_iter)
         self.verbose       = verbose
+        self.skip_first_windows = max(0, int(skip_first_windows))
+        self.pull_selection     = pull_selection
 
         self.beta = 1.0 / (self.K_B * self.T)   # mol / kJ
 
@@ -412,14 +423,16 @@ class ClayPMF2D:
         self
         """
         self._log(
-            f"Loading {self.n_windows} pullx files from:\n  {self.umbrella_dir}"
+            f"Loading {self.n_windows - self.skip_first_windows} pullx files from:\n  {self.umbrella_dir}"
         )
 
         self.z_data         = []
         self.t_data         = []
         self.window_centers = []
+        _loaded_indices     = []
 
-        for i in range(1, self.n_windows + 1):
+        _start = 1 + self.skip_first_windows
+        for i in range(_start, self.n_windows + 1):
             fpath = os.path.join(
                 self.umbrella_dir, f'{self.pullx_prefix}{i}.xvg'
             )
@@ -428,10 +441,9 @@ class ClayPMF2D:
 
             time, z1, z2 = self._read_pullx(fpath)
 
-            # Window centres: mean of first 25 frames (pull_coord_start=yes)
-            n_cf = min(25, len(z1))
-            c1   = float(np.mean(z1[:n_cf]))
-            c2   = float(np.mean(z2[:n_cf]))
+            # pull_coord_start=yes → restraint origin = position at t=0 (frame 0)
+            c1 = float(z1[0])
+            c2 = float(z2[0])
 
             mask    = time >= self.equil_skip_ps
             t_prod  = time[mask]
@@ -445,8 +457,9 @@ class ClayPMF2D:
                 )
 
             self.z_data.append((z1_prod, z2_prod))
-            self.t_data.append(t_prod)          # same time array for both CIPs
+            self.t_data.append(t_prod)
             self.window_centers.append((c1, c2))
+            _loaded_indices.append(i)
 
             if self.verbose and i % 5 == 0:
                 self._log(
@@ -454,9 +467,36 @@ class ClayPMF2D:
                     f"n_frames={len(z1_prod):,}"
                 )
 
+        # Resolve per-window k values
+        if self._k_input == 'auto':
+            import re as _re
+            k_arr, missing = [], []
+            for idx in _loaded_indices:
+                mdp = os.path.join(self.umbrella_dir, f'umbrella{idx}.mdp')
+                kv = None
+                if os.path.isfile(mdp):
+                    with open(mdp) as _f:
+                        for _line in _f:
+                            _m = _re.match(r'pull[_-]coord1[_-]k\s*=\s*([\d.eE+\-]+)', _line)
+                            if _m:
+                                kv = float(_m.group(1)); break
+                if kv is None:
+                    missing.append(idx); kv = 1000.0
+                k_arr.append(kv)
+            self.k_values = np.array(k_arr, dtype=float)
+            self.k = float(self.k_values[0])
+            if missing:
+                self._log(f"WARNING: MDP not found for windows {missing} — fell back to k=1000.")
+            self._log(f"k values read from MDP: unique = {sorted(set(self.k_values.tolist()))} kJ/mol/nm²")
+        else:
+            self.k_values = np.full(len(_loaded_indices), float(self._k_input))
+            self.k = float(self._k_input)
+
+        n_loaded = len(self.z_data)
+        self.n_windows = n_loaded  # update to reflect skip_first_windows
         self._log(
-            f"Done — {self.n_windows} windows × 2 CIPs = "
-            f"{2 * self.n_windows} pseudo-windows total."
+            f"Done — {n_loaded} windows × 2 CIPs = "
+            f"{2 * n_loaded} pseudo-windows total."
         )
         # Preserve original pullx data so load_theta_data() always has access
         # to the dense pullx arrays for interpolation, even after z_data /
@@ -474,6 +514,7 @@ class ClayPMF2D:
         structure_file,
         clay_selection='resname MMT',
         surface_pct=95,
+        clay_ref='Si',
     ):
         """
         Detect the outermost clay layer z-position using MDAnalysis.
@@ -487,7 +528,15 @@ class ClayPMF2D:
         clay_selection : str
             MDAnalysis selection for clay atoms. Default ``'resname MMT'``.
         surface_pct : float
-            Kept for API compatibility; not used (mean of upper Si atoms is used).
+            Kept for API compatibility; not used (mean of upper atoms is used).
+        clay_ref : str
+            Atom type to use as clay surface reference. Common options:
+            - ``'Si'`` : Silicon atoms (tetrahedral layer)
+            - ``'Ob'`` : Basal oxygen atoms (clay surface)
+            - ``'Mgo'``: Octahedral magnesium
+            Or specify any custom atom name (e.g., ``'Sit'``, ``'Sio'``).
+            The method will search for case-insensitive variants.
+            Default ``'Si'``.
 
         Returns
         -------
@@ -502,16 +551,36 @@ class ClayPMF2D:
         u      = mda.Universe(structure_file)
         Lz_ang = float(u.dimensions[2])
 
-        si_sel = u.select_atoms(
-            f"({clay_selection}) and "
-            "(name Si or name SI or name Sio or name SIO)"
-        )
-        if len(si_sel) > 0:
-            si_z     = si_sel.positions[:, 2] - Lz_ang / 2.0
-            upper_si = si_z[si_z > 0]
-            if len(upper_si) == 0:
-                upper_si = np.abs(si_z)
-            z_surface = float(np.mean(upper_si)) / 10.0
+        # Build flexible atom selection based on clay_ref parameter
+        ref_base = clay_ref.strip()
+        
+        # Common forcefield variants for typical clay atoms
+        ref_variants = {
+            'Si':  ['Si', 'SI', 'si', 'Sio', 'SIO', 'sio', 'Sit', 'SIT', 'sit'],
+            'Ob':  ['Ob', 'OB', 'ob', 'Obt', 'OBT', 'obt'],
+            'Mgo': ['Mgo', 'MGO', 'mgo', 'Mg', 'MG', 'mg'],
+            'Al':  ['Al', 'AL', 'al', 'Alo', 'ALO', 'alo', 'Alt', 'ALT', 'alt'],
+        }
+        
+        # Use predefined variants if available, otherwise generate basic variants
+        if ref_base in ref_variants:
+            variants = ref_variants[ref_base]
+        else:
+            variants = [ref_base, ref_base.upper(), ref_base.lower(), ref_base.title()]
+            variants = list(set(variants))
+        
+        # Build selection string
+        name_selection = " or ".join([f"name {v}" for v in variants])
+        full_selection = f"({clay_selection}) and ({name_selection})"
+        
+        ref_sel = u.select_atoms(full_selection)
+        
+        if len(ref_sel) > 0:
+            ref_z     = ref_sel.positions[:, 2] - Lz_ang / 2.0
+            upper_ref = ref_z[ref_z > 0]
+            if len(upper_ref) == 0:
+                upper_ref = np.abs(ref_z)
+            z_surface = float(np.mean(upper_ref)) / 10.0
         else:
             clay  = u.select_atoms(clay_selection)
             z_c   = clay.positions[:, 2] - Lz_ang / 2.0
@@ -909,29 +978,33 @@ class ClayPMF2D:
         self.bin_centers_abs = self.r_centers
 
         # --- Allocate arrays ------------------------------------------
-        R      = 2 * self.n_windows
+        _use1 = self.pull_selection in ('both', 'pull1', 'cip1')
+        _use2 = self.pull_selection in ('both', 'pull2', 'cip2')
+        R      = self.n_windows * (2 if (_use1 and _use2) else 1)
         hists  = np.zeros((R, self.n_r_bins, self.n_theta_bins), dtype=float)
         bias   = np.zeros((R, self.n_r_bins), dtype=float)
         nsn    = np.zeros(R, dtype=float)
 
+        pseudo_idx = 0
         for i, ((z1, z2), (c1, c2), (th1, th2)) in enumerate(
             zip(self.z_data, self.window_centers, self.theta_data)
         ):
-            idx1, idx2 = 2 * i, 2 * i + 1
             r1, r2   = np.abs(z1), np.abs(z2)
             rc1, rc2 = abs(c1), abs(c2)
+            k_i = self.k_values[i] if self.k_values is not None else self.k
 
-            h1, _, _ = np.histogram2d(r1, th1, bins=[self.r_bins, self.theta_bins])
-            h2, _, _ = np.histogram2d(r2, th2, bins=[self.r_bins, self.theta_bins])
-            hists[idx1] = h1.astype(float)
-            hists[idx2] = h2.astype(float)
-
-            # Harmonic bias Vᵢ(r) = ½k(r − r₀ᵢ)²  [kJ/mol]
-            bias[idx1] = 0.5 * self.k * (self.r_centers - rc1) ** 2
-            bias[idx2] = 0.5 * self.k * (self.r_centers - rc2) ** 2
-
-            nsn[idx1] = len(z1)
-            nsn[idx2] = len(z2)
+            if _use1:
+                h1, _, _ = np.histogram2d(r1, th1, bins=[self.r_bins, self.theta_bins])
+                hists[pseudo_idx] = h1.astype(float)
+                bias[pseudo_idx]  = 0.5 * k_i * (self.r_centers - rc1) ** 2
+                nsn[pseudo_idx]   = len(z1)
+                pseudo_idx += 1
+            if _use2:
+                h2, _, _ = np.histogram2d(r2, th2, bins=[self.r_bins, self.theta_bins])
+                hists[pseudo_idx] = h2.astype(float)
+                bias[pseudo_idx]  = 0.5 * k_i * (self.r_centers - rc2) ** 2
+                nsn[pseudo_idx]   = len(z2)
+                pseudo_idx += 1
 
         self.histograms_2d = hists
         self.biases_2d     = bias
@@ -1004,7 +1077,7 @@ class ClayPMF2D:
         if self.histograms_2d is None:
             self._build_histograms_2d()
 
-        R = 2 * self.n_windows
+        R = self.histograms_2d.shape[0]  # n_windows or 2*n_windows depending on pull_selection
 
         # --- Step 1: marginal r-histograms & 1D WHAM for {fᵢ} ---
         H_1d_per_win = np.sum(self.histograms_2d, axis=2)  # (R, n_r_bins)
@@ -1018,8 +1091,7 @@ class ClayPMF2D:
             f = np.asarray(fix_f, dtype=float).copy()
             if f.shape != (R,):
                 raise ValueError(
-                    f"fix_f has shape {f.shape}; expected ({R},) = "
-                    f"(2 × {self.n_windows} pseudo-windows)."
+                    f"fix_f has shape {f.shape}; expected ({R},) pseudo-windows."
                 )
             f -= f.mean()
             self._fix_f = f.copy()   # store for bootstrap

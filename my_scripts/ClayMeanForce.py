@@ -98,7 +98,7 @@ from scipy.interpolate import RBFInterpolator
 try:
     from sklearn.gaussian_process import GaussianProcessRegressor
     from sklearn.gaussian_process.kernels import (
-        RBF, Matern, WhiteKernel, ConstantKernel as C,
+        RBF, Matern, ConstantKernel as C,
     )
     _sklearn_available = True
 except ImportError:
@@ -196,6 +196,8 @@ class ClayMeanForce:
         interface_boundary=None,
         rbf_smoothing=0.1,
         gpr_n_restarts=5,
+        pull_selection='both',
+        skip_first_windows=None,
     ):
         self._pmf3d = pmf3d
 
@@ -208,6 +210,19 @@ class ClayMeanForce:
         else:
             self.k = self.T = self.kT = self.equil_skip_ps = None
             self.umbrella_dir = os.path.abspath(umbrella_dir) if umbrella_dir else None
+
+        _valid = {'both', 'pull1', 'pull2', 'cip1', 'cip2'}
+        pull_selection = str(pull_selection).lower()
+        if pull_selection == 'cip1': pull_selection = 'pull1'
+        if pull_selection == 'cip2': pull_selection = 'pull2'
+        if pull_selection not in _valid:
+            raise ValueError(f"pull_selection must be one of {_valid}")
+        self.pull_selection = pull_selection
+        # skip_first_windows: None → inherit from pmf3d if available
+        if skip_first_windows is None:
+            self.skip_first_windows = getattr(pmf3d, 'skip_first_windows', 0)
+        else:
+            self.skip_first_windows = max(0, int(skip_first_windows))
 
         self.pullf_prefix        = pullf_prefix
         self.n_blocks            = int(n_blocks)
@@ -376,6 +391,11 @@ class ClayMeanForce:
         std_list  = []
         nf_list   = []
 
+        # pullf file number = skip_first_windows + 1 + i (accounts for skipped windows)
+        _pullf_start = 1 + self.skip_first_windows
+        _use_pull1 = self.pull_selection in ('both', 'pull1')
+        _use_pull2 = self.pull_selection in ('both', 'pull2')
+
         for i in range(n_loaded):
             c1, c2 = pmf3d.window_centers[i]   # nominal references [nm]
             z1, z2 = z_source[i]                # production z-arrays [nm]
@@ -383,7 +403,7 @@ class ClayMeanForce:
 
             if have_pullf:
                 fpath = os.path.join(
-                    self.umbrella_dir, f'{self.pullf_prefix}{i+1}.xvg'
+                    self.umbrella_dir, f'{self.pullf_prefix}{_pullf_start + i}.xvg'
                 )
                 if not os.path.isfile(fpath):
                     warnings.warn(
@@ -417,10 +437,12 @@ class ClayMeanForce:
                 r_eval_1 = float(np.mean(z1))
                 r_eval_2 = float(np.mean(z2))
 
-            for r0_val, r_eval_val, stats in [
-                (c1, r_eval_1, stats1),
-                (c2, r_eval_2, stats2),
-            ]:
+            candidates = []
+            if _use_pull1:
+                candidates.append((c1, r_eval_1, stats1))
+            if _use_pull2:
+                candidates.append((c2, r_eval_2, stats2))
+            for r0_val, r_eval_val, stats in candidates:
                 if np.isnan(stats['mean']):
                     continue
                 r0_list.append(r0_val)
@@ -569,8 +591,7 @@ class ClayMeanForce:
             Long length-scale component.  Smooth RBF represents the slow
             variation of the mean force through the bulk plateau.
 
-        WhiteKernel   — learns any residual homoscedastic noise not already
-            accounted for by the per-point SEM (passed via ``alpha``).
+        WhiteKernel   — removed; noise is fully modelled by per-point alpha=SEM²
 
         Both length scales and amplitudes are optimised by maximising the
         log-marginal-likelihood (sklearn default) from multiple random
@@ -624,35 +645,28 @@ class ClayMeanForce:
             length_scale=1.0,
             length_scale_bounds=(0.3, 5.0),
         )
-        # Residual noise kernel: absorbs homoscedastic noise not captured
-        # by the per-point SEM (alpha).  Together they give heteroscedastic
-        # + homoscedastic noise — a more honest noise model.
-        kernel = kernel_short + kernel_long + WhiteKernel(
-            noise_level=0.1,
-            noise_level_bounds=(1e-4, 10.0),
-        )
+        # No WhiteKernel: per-point SEM² passed via alpha is sufficient.
+        # Adding WhiteKernel on top double-counts the noise variance.
+        kernel = kernel_short + kernel_long
 
-        # ── Manual normalisation ─────────────────────────────────────────
-        # sklearn's normalize_y=True divides y by y_std internally but does
-        # NOT touch alpha — so alpha ends up in original units while the GP
-        # works in normalised units.  The noise variance is then wrong by a
-        # factor of y_std².  We normalise manually so that alpha, the kernel
-        # amplitudes, and the y values are all in the same dimensionless space.
+        # Manual normalisation: sklearn's normalize_y=True rescales y but NOT
+        # alpha, so per-point noise variances would be in the wrong units.
+        # Normalising manually keeps alpha, kernel amplitudes, and y consistent.
         force_std = max(float(np.std(mf)), 1e-6)
-        mf_norm   = mf  / force_std
+        mf_norm   = mf / force_std
+        median_err = float(np.nanmedian(err[err > 0])) if np.any(err > 0) else float(force_std * 0.01)
         err_norm  = np.where(
             np.isnan(err) | (err <= 0),
-            0.1,                   # fallback: 10 % of unit variance
+            median_err / force_std,   # fallback to median SEM (normalised)
             err / force_std,
         )
-        # alpha = per-point variance in normalised units (dimensionless)
         alpha = err_norm ** 2
 
         gpr = GaussianProcessRegressor(
             kernel=kernel,
             alpha=alpha,
-            n_restarts_optimizer=5,
-            normalize_y=False,     # we normalised manually — no double-scaling
+            n_restarts_optimizer=self.gpr_n_restarts,
+            normalize_y=False,     # manual normalisation above — no double-scaling
         )
         gpr.fit(r[:, None], mf_norm)
         self._gpr_kernel_params = str(gpr.kernel_)
@@ -715,11 +729,17 @@ class ClayMeanForce:
         # low-r or high-r tail.  For a single-surface system (r ≥ 0) the
         # bulk is the high-r tail.
         if r_min < -0.1 and r_max > 0.1:
-            # Symmetric: use the central frac of the total span around r=0
+            # Symmetric: bulk is central region around r=0
             r_bulk_thresh = frac * r_span / 2.0
             bulk_mask = np.abs(r) <= r_bulk_thresh
+        elif r_min >= -0.1 and r_max > 0.1:
+            # PULL2 (positive-only range): r=0 = bulk, large r = surface
+            # → bulk is the LOW-r tail (first frac of range)
+            r_bulk_thresh = r_min + frac * r_span
+            bulk_mask = r <= r_bulk_thresh
         else:
-            # Single-surface: high-r tail is the bulk
+            # PULL1 (negative-only range): r≈0 = bulk, large |r| = surface
+            # → bulk is the HIGH-r tail (least negative = closest to 0)
             r_bulk_thresh = r_max - frac * r_span
             bulk_mask = r >= r_bulk_thresh
 
@@ -860,20 +880,28 @@ class ClayMeanForce:
         r  = self.r_eval
         mf = self.mean_force
 
-        # Threshold separating repulsive-wall forces from bulk/well forces
-        mf_thresh = float(np.percentile(np.abs(mf), float(percentile)))
+        # Use 2×std of the BULK force as the repulsive-wall threshold.
+        # Bulk = central 50% of r range (lowest |r| values, away from surfaces).
+        # This separates the steep wall forces (>> 2σ) from well/bulk forces.
+        r_span   = r.max() - r.min()
+        bulk_cut = r.min() + 0.5 * r_span   # mid-point: anything below is "more bulk-like"
+        bulk_mf  = mf[np.abs(r) <= np.percentile(np.abs(r), 50)]
+        if len(bulk_mf) > 1:
+            mf_thresh = 2.0 * float(np.std(bulk_mf))
+        else:
+            # Fallback to percentile method if no bulk data available
+            mf_thresh = float(np.percentile(np.abs(mf), float(percentile)))
+        mf_thresh = max(mf_thresh, 1e-3)  # always positive
 
         # --- Positive surface ---
-        # clay pushes molecule toward centre → MF > 0
         r_pos = None
         pos_wall = (r > 1e-9) & (mf > mf_thresh)
         if pos_wall.sum() > 0:
-            r_pos = float(np.min(r[pos_wall]))   # innermost (closest to bulk) repulsive point
+            r_pos = float(np.min(r[pos_wall]))   # innermost repulsive point
         elif np.any(r > 1e-9):
             r_pos = float(np.percentile(r[r > 1e-9], 90))
 
         # --- Negative surface ---
-        # clay pushes molecule toward centre → MF < 0
         r_neg = None
         neg_wall = (r < -1e-9) & (mf < -mf_thresh)
         if neg_wall.sum() > 0:

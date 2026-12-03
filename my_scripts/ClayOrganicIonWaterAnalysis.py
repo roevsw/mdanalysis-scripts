@@ -19,6 +19,7 @@ import networkx as nx
 
 import MDAnalysis as mda
 from MDAnalysis.analysis import distances
+from MDAnalysis.lib.distances import distance_array as mda_distance_array
 from MDAnalysis.analysis.rdf import InterRDF
 from MDAnalysis.analysis.base import AnalysisBase
 from MDAnalysis.analysis.density import DensityAnalysis
@@ -311,7 +312,7 @@ def _calculate_competitive_adsorption_worker(top_file, traj_file, frame_range,
                     continue
                 
                 ion_positions = ion_atoms.positions
-                distances_matrix = cdist(ion_positions, target_positions)
+                distances_matrix = mda_distance_array(ion_positions, target_positions, box=ts.dimensions)
                 min_distances = np.min(distances_matrix, axis=1)
                 
                 for label, (min_dist, max_dist) in distance_ranges.items():
@@ -324,7 +325,7 @@ def _calculate_competitive_adsorption_worker(top_file, traj_file, frame_range,
                     continue
                 
                 org_positions = org_atoms.positions
-                distances_matrix = cdist(org_positions, target_positions)
+                distances_matrix = mda_distance_array(org_positions, target_positions, box=ts.dimensions)
                 min_distances = np.min(distances_matrix, axis=1)
                 
                 if store_per_atom_organics:
@@ -1746,7 +1747,7 @@ class ClayOrganicIonWaterAnalysis:
                         ion_positions = ion_atoms.positions
                         
                         # Calculate minimum distance from each ion to any atom in THIS target
-                        distances_matrix = cdist(ion_positions, target_positions)
+                        distances_matrix = mda_distance_array(ion_positions, target_positions, box=ts.dimensions)
                         min_distances = np.min(distances_matrix, axis=1)  # Min distance per ion
                         
                         # Count ions in each distance range for this target
@@ -1762,7 +1763,7 @@ class ClayOrganicIonWaterAnalysis:
                         org_positions = org_atoms.positions
                         
                         # Calculate minimum distance from each organic atom to any atom in THIS target
-                        distances_matrix = cdist(org_positions, target_positions)
+                        distances_matrix = mda_distance_array(org_positions, target_positions, box=ts.dimensions)
                         min_distances = np.min(distances_matrix, axis=1)  # Min distance per atom
                         
                         if store_per_atom_organics:
@@ -2560,11 +2561,13 @@ class ClayOrganicIonWaterAnalysis:
                                                  force_rerun=False,
                                                  center_box=True,
                                                  clay_surface_charge=None,
+                                                 n_clay_layers=1,
                                                  save_charge_profiles_csv=False,
                                                  include_clay_charge_density=False,
                                                  include_organic_charge_density=False,
                                                  summary_report=False,
-                                                 analysis_z_range=None):
+                                                 analysis_z_range=None,
+                                                 debye_fit_method='default'):
         """
         Comprehensive electrical double layer (EDL) analysis near clay surface.
         
@@ -3401,6 +3404,8 @@ class ClayOrganicIonWaterAnalysis:
         potential, electric_field = self._solve_poisson_1d_edl(
             poisson_charge_density, z_bin_width, dielectric_constant, temperature
         )
+        # Store for charge_decay Debye fit method
+        self._last_charge_density = charge_density
         
         print(f"  Potential range: {np.min(potential):.3f} to {np.max(potential):.3f} kT/e")
         print(f"  Electric field range: {np.min(electric_field):.3f} to {np.max(electric_field):.3f} kT/e/Å")
@@ -3415,7 +3420,17 @@ class ClayOrganicIonWaterAnalysis:
         # Method 1: From clay atom charges (preferred)
         if clay_surface_charge is None:
             try:
-                # Get ALL clay atoms (entire layer, including wrapped portions)
+                # For montmorillonite (and any symmetric 2:1 clay) wrapped across the
+                # periodic boundary, the entire clay layer contributes equally to both
+                # the top and bottom face.  Splitting atoms by z > 0 / z < 0 is an
+                # arbitrary geometric cut that gives wildly different partial charges
+                # for the two halves (e.g. +47 e vs -91 e) — these are artefacts of
+                # which atoms happen to sit above/below the box midplane, not physical.
+                #
+                # Correct approach:
+                #   σ = Q_total_layer / (n_faces × A_face)
+                # For a single clay layer with PBC (one layer, two exposed faces):
+                #   σ = Q_total / (2 × xy_area)
                 self.u.trajectory[0]
                 clay_resname = clay_surface_sel.resnames[0]
                 
@@ -3425,10 +3440,14 @@ class ClayOrganicIonWaterAnalysis:
                 print(f"  Total clay atoms: {len(clay_full_sel)} atoms (all types)")
                 print(f"  Atom types: {np.unique(clay_full_sel.names)}")
                 
-                # Sum charges from all clay atoms
-                total_clay_charge = np.sum(clay_full_sel.charges)
-                print(f"  Source: All clay atoms (resname {clay_resname})")
-                print(f"  Total charge: {total_clay_charge:.4f} e")
+                total_layer_charge = np.sum(clay_full_sel.charges)
+                # Each face sees half the total layer charge per layer.
+                # n_clay_layers accounts for multi-layer simulation boxes.
+                n_faces_total = 2 * n_clay_layers
+                total_clay_charge = total_layer_charge / n_faces_total
+                print(f"  Source: All clay atoms (resname {clay_resname}), {n_clay_layers} layer(s), {n_faces_total} faces")
+                print(f"  Total layer charge: {total_layer_charge:.4f} e")
+                print(f"  Per-face charge (layer / {n_faces_total}): {total_clay_charge:.4f} e")
             except Exception as e:
                 print(f"  ⚠️  Warning: Could not calculate clay surface charge ({e})")
                 print(f"     Assuming neutral clay (σ=0). Specify clay_surface_charge parameter.")
@@ -3438,11 +3457,13 @@ class ClayOrganicIonWaterAnalysis:
             print(f"  Source: User-specified")
             print(f"  Total charge: {total_clay_charge:.4f} e")
         
-        # Surface charge density
+        # Surface charge density: per-face charge / face area
         surface_charge_density = total_clay_charge / xy_area
         
+        _uc_area = 46.72  # Å² per montmorillonite unit cell
         print(f"  Surface charge density:")
         print(f"    σ_surface = {surface_charge_density:.6f} e/Å²")
+        print(f"    σ_surface = {surface_charge_density * _uc_area:.4f} e/unit cell  (a_uc = {_uc_area} Å²)")
         print(f"    σ_surface = {surface_charge_density * 1.602e-19 / (1e-10)**2:.6f} C/m²")
         
         # Initialize results dictionary
@@ -3514,7 +3535,7 @@ class ClayOrganicIonWaterAnalysis:
             debye_results = self._calculate_debye_length(
                 z_centers, potential, ion_densities, surface_position,
                 temperature, dielectric_constant, charge_dict, bulk_reference_distance,
-                ohp_distance
+                ohp_distance, fit_method=debye_fit_method
             )
             results['debye_length'] = debye_results
         
@@ -3588,7 +3609,10 @@ class ClayOrganicIonWaterAnalysis:
         # === PRINT SUMMARY REPORT ===
         if summary_report:
             self._print_edl_summary_report(results)
-        
+
+        # === SCIENTIFIC HIGHLIGHTS (always shown) ===
+        self._print_scientific_highlights(results)
+
         print(f"\n" + "="*80)
         print("ELECTRICAL DOUBLE LAYER ANALYSIS COMPLETE")
         print("="*80)
@@ -4250,7 +4274,10 @@ class ClayOrganicIonWaterAnalysis:
             # Method 1: From clay atom charges (preferred)
             if clay_surface_charge is None:
                 try:
-                    # Get ALL clay atoms (entire layer, including wrapped portions)
+                    # Sum ALL clay atom charges (entire layer, including wrapped portions).
+                    # For a symmetric clay (montmorillonite, smectite) with PBC, the layer
+                    # charge is shared equally between the two exposed faces:
+                    #   σ = Q_total_layer / (2 × A_face)
                     self.u.trajectory[0]
                     clay_resname = clay_surface_sel.resnames[0]
                     
@@ -4260,10 +4287,12 @@ class ClayOrganicIonWaterAnalysis:
                     print(f"  Total clay atoms: {len(clay_full_sel)} atoms (all types)")
                     print(f"  Atom types: {np.unique(clay_full_sel.names)}")
                     
-                    # Sum charges from all clay atoms
-                    total_clay_charge = np.sum(clay_full_sel.charges)
-                    print(f"  Source: All clay atoms (resname {clay_resname})")
-                    print(f"  Total charge: {total_clay_charge:.4f} e")
+                    total_layer_charge = np.sum(clay_full_sel.charges)
+                    # Each face sees half the total layer charge
+                    total_clay_charge = total_layer_charge / 2.0
+                    print(f"  Source: All clay atoms (resname {clay_resname}), shared equally between 2 faces")
+                    print(f"  Total layer charge: {total_layer_charge:.4f} e")
+                    print(f"  Per-face charge (layer / 2): {total_clay_charge:.4f} e")
                 except Exception as e:
                     print(f"  ⚠️  Warning: Could not calculate clay surface charge ({e})")
                     print(f"     Assuming neutral clay (σ=0). Specify clay_surface_charge parameter.")
@@ -4273,11 +4302,13 @@ class ClayOrganicIonWaterAnalysis:
                 print(f"  Source: User-specified")
                 print(f"  Total charge: {total_clay_charge:.4f} e")
             
-            # Surface charge density
+            # Surface charge density: per-face charge / face area
             surface_charge_density = total_clay_charge / xy_area
             
+            _uc_area = 46.72  # Å² per montmorillonite unit cell
             print(f"  Surface charge density:")
             print(f"    σ_surface = {surface_charge_density:.6f} e/Å²")
+            print(f"    σ_surface = {surface_charge_density * _uc_area:.4f} e/unit cell  (a_uc = {_uc_area} Å²)")
             print(f"    σ_surface = {surface_charge_density * 1.602e-19 / (1e-10)**2:.6f} C/m²")
             
             # Initialize results dictionary
@@ -4414,7 +4445,9 @@ class ClayOrganicIonWaterAnalysis:
 
     def analyze_edl_both_surfaces(self, clay_surface_top, clay_surface_bottom,
                                   top_peak_positions=None, bottom_peak_positions=None,
-                                  print_comparison=True, **edl_params):
+                                  print_comparison=True,
+                                  debye_fit_method='default',
+                                  **edl_params):
         """
         Analyze EDL for both top and bottom clay surfaces and compare results.
         
@@ -4435,6 +4468,16 @@ class ClayOrganicIonWaterAnalysis:
             If None, uses automatic peak detection
         print_comparison : bool, default=True
             If True, prints side-by-side comparison of key metrics
+        debye_fit_method : str, default='default'
+            How to fit the Debye length.  Passed to
+            analyze_electrical_double_layer_complete as ``debye_fit_method``.
+            Options (see _calculate_debye_length for full docs):
+            'default'          – full-diffuse-layer exponential fit (original)
+            'theoretical_only' – no fitting; report λ_D,theory only
+                                 **RECOMMENDED** for I ≥ 0.34 M (Bourg & Sposito 2011 §3.4)
+            'fit_far'          – exponential fit beyond 12 Å
+            'gouy_chapman'     – non-linear Gouy-Chapman fit
+            'charge_decay'     – log-linear fit of |ρ(z)|
         **edl_params : dict
             Additional parameters passed to analyze_electrical_double_layer_complete()
             Common parameters: z_bin_width, temperature, dielectric_constant, step, njobs, etc.
@@ -4451,6 +4494,7 @@ class ClayOrganicIonWaterAnalysis:
         ...     clay_surface_bottom=clay_surface_bottom,
         ...     top_peak_positions={'Na': [21.9, 19.7], 'Cl': [15.1]},
         ...     bottom_peak_positions={'Na': [-23.7, -22.1], 'Cl': [-15.3]},
+        ...     debye_fit_method='theoretical_only',
         ...     center_box=True,
         ...     z_bin_width=0.2,
         ...     njobs=5
@@ -4462,7 +4506,16 @@ class ClayOrganicIonWaterAnalysis:
         print("\n" + "="*80)
         print("DUAL SURFACE EDL ANALYSIS")
         print("="*80)
-        
+
+        # inject debye_fit_method so both surface calls pick it up
+        edl_params['debye_fit_method'] = debye_fit_method
+
+        if debye_fit_method == 'theoretical_only':
+            print("  ℹ️  debye_fit_method='theoretical_only' — λ_D,theory only (no fit).")
+            print("      Recommended for I ≥ 0.34 M (Bourg & Sposito 2011, §3.4).")
+        elif debye_fit_method != 'default':
+            print(f"  ℹ️  debye_fit_method='{debye_fit_method}'")
+
         # Set manual peaks for bottom surface if provided
         if bottom_peak_positions is not None:
             print("\n🔻 Setting manual peaks for BOTTOM surface...")
@@ -4553,7 +4606,2150 @@ class ClayOrganicIonWaterAnalysis:
             print(f"{'Charge density symmetry (%)':<35} {symmetry:>20.1f}")
         
         print("="*80)
-    
+
+    # -------------------------------------------------------------------------
+
+    def _print_scientific_highlights(self, results):
+        """
+        Print a concise scientific-highlights box at the end of each EDL analysis.
+
+        Two key findings are reported unconditionally (when data are available):
+
+        [1]  ORGANIC ADSORPTION MODE
+             Determines whether the organic molecule (CIP or any organic) is
+             sitting in the inner-sphere, outer-sphere, or diffuse-layer position
+             relative to the IHP/OHP identified by Stern-layer analysis.
+             Inner-sphere adsorption (d_peak ≤ IHP) is the key result for the
+             paper: the organic directly displaces cations at the clay surface.
+
+        [2]  DEBYE LENGTH RELIABILITY
+             At I ≥ 0.34 M (Bourg & Sposito 2011 §3.4) Ca²⁺ causes charge
+             inversion, making ψ(z) non-monotonic.  Fitting a single exponential
+             always gives an inflated λ_D in that regime.  The screening function
+             Γ(d) [compute_gibbs_excess / validate_against_bourg2011] is the
+             correct primary diagnostic for these concentrated systems.
+        """
+        highlights = []
+
+        # ------------------------------------------------------------------ #
+        # 1.  Organic adsorption mode                                         #
+        # ------------------------------------------------------------------ #
+        org_density = results.get('organic_number_density', None)
+        stern       = results.get('stern_layer', None)
+        z_centers   = results.get('z_centers', None)
+        z_surf      = results.get('surface_position', None)
+
+        if (org_density is not None and z_centers is not None
+                and z_surf is not None and np.max(org_density) > 0):
+
+            peak_idx = np.argmax(org_density)
+            z_peak   = z_centers[peak_idx]
+            d_peak   = abs(z_peak - z_surf)
+
+            org_names = '+'.join(self.organics.keys()) if self.organics else 'organic'
+
+            # Classify relative to IHP / OHP (if Stern layer was identified)
+            if stern is not None:
+                ihp_z = stern.get('ihp_position', None)
+                ohp_z = stern.get('ohp_position', None)
+                d_ihp = abs(ihp_z - z_surf) if ihp_z is not None else None
+                d_ohp = abs(ohp_z - z_surf) if ohp_z is not None else None
+            else:
+                d_ihp = d_ohp = None
+
+            if d_ihp is not None:
+                if d_peak <= d_ihp:
+                    mode = 'INNER-SPHERE'
+                    interp = (f"Peak ({d_peak:.2f} Å) is AT or INSIDE the IHP ({d_ihp:.2f} Å). "
+                              f"Direct surface coordination — no intervening water layer. "
+                              f"The organic competes with Ca²⁺/Na⁺ for inner-sphere sites.")
+                elif d_ohp is not None and d_peak <= d_ohp:
+                    mode = 'OUTER-SPHERE'
+                    interp = (f"Peak ({d_peak:.2f} Å) is between IHP ({d_ihp:.2f} Å) "
+                              f"and OHP ({d_ohp:.2f} Å). "
+                              f"One water shell separates organic from clay surface.")
+                else:
+                    ohp_str = f" {d_ohp:.2f} Å" if d_ohp is not None else ""
+                    mode = 'DIFFUSE LAYER'
+                    interp = (f"Peak ({d_peak:.2f} Å) is beyond OHP ({ohp_str} Å). "
+                              f"Weakly associated, not directly adsorbed.")
+            else:
+                mode = 'UNKNOWN (no IHP data)'
+                interp = f"Peak at {d_peak:.2f} Å from surface (Stern layer not available)."
+
+            body = [
+                f"  Organic molecule:  {org_names}",
+                f"  Peak z-position:   {z_peak:+.2f} Å  ({d_peak:.2f} Å from surface at {z_surf:+.2f} Å)",
+            ]
+            if d_ihp is not None:
+                body.append(f"  IHP distance:      {d_ihp:.2f} Å from surface")
+            if d_ohp is not None:
+                body.append(f"  OHP distance:      {d_ohp:.2f} Å from surface")
+            body += [
+                f"  Adsorption mode:   {mode}",
+                f"  Interpretation:    {interp}",
+            ]
+            highlights.append({'title': f'ORGANIC ADSORPTION: {org_names}', 'status': mode, 'body': body})
+
+        # ------------------------------------------------------------------ #
+        # 2.  Debye length reliability                                        #
+        # ------------------------------------------------------------------ #
+        dl = results.get('debye_length', None)
+        if dl is not None:
+            lam_th  = dl.get('lambda_D_theoretical', None)
+            lam_fit = dl.get('lambda_D_fitted', None)
+            I_M     = dl.get('ionic_strength_M', None)
+
+            body = []
+            if lam_th is not None and lam_th != np.inf:
+                body.append(f"  λ_D (theory):  {lam_th:.2f} Å")
+            if lam_fit is not None:
+                body.append(f"  λ_D (fitted):  {lam_fit:.2f} Å")
+                if lam_th is not None and lam_th != np.inf and lam_fit > 0:
+                    body.append(f"  theory/fitted: {lam_th/lam_fit:.2f}")
+            if I_M is not None:
+                body.append(f"  Ionic strength: {I_M:.4f} M")
+
+            reliable = True
+            if I_M is not None and I_M >= 0.34:
+                reliable = False
+                body += [
+                    "",
+                    f"  ⚠  I = {I_M:.3f} M ≥ 0.34 M  →  CHARGE INVERSION REGIME",
+                    f"     (Bourg & Sposito 2011, Section 3.4 + Fig. 8)",
+                    f"",
+                    f"     At this ionic strength Ca²⁺ over-compensates the clay charge.",
+                    f"     ψ(z) is NON-MONOTONIC: it crosses zero before reaching the",
+                    f"     midplane, so fitting a single exponential has no meaning.",
+                    f"     The fitted λ_D simply reflects the width of the inversion",
+                    f"     feature, NOT the electrostatic screening length.",
+                    f"",
+                    f"     ✔  Recommended diagnostic:  Γ(d) screening function",
+                    f"        → call  validate_against_bourg2011(edl_combined, {I_M:.2f})",
+                    f"           and  plot_screening_function(bourg_result, units='per_uc')",
+                    f"",
+                    f"     Why Bourg & Sposito do NOT report a fitted λ_D:",
+                    f"       Table 2  →  peak positions only",
+                    f"       Table 3  →  Gibbs excess Γ (e/unit cell)",
+                    f"       Fig. 8   →  Γ(d) profile showing overcompensation",
+                ]
+            elif lam_fit is not None and lam_th is not None and lam_th != np.inf:
+                ratio = lam_th / lam_fit
+                if ratio < 0.5 or ratio > 2.0:
+                    reliable = False
+                    body += [
+                        "",
+                        f"  ⚠  theory/fitted = {ratio:.2f}  (outside 0.5–2.0 expected range)",
+                        f"     Large discrepancy may indicate charge inversion or ion correlations.",
+                        f"     Consider using Γ(d) as primary diagnostic.",
+                    ]
+                else:
+                    body.append(f"  ✔  Fit appears reliable (I < 0.34 M, ratio within bounds).")
+
+            status = 'RELIABLE' if reliable else 'NOT RELIABLE — use Γ(d) instead'
+            highlights.append({'title': 'DEBYE LENGTH RELIABILITY', 'status': status, 'body': body})
+
+        # ------------------------------------------------------------------ #
+        # Print                                                                #
+        # ------------------------------------------------------------------ #
+        if not highlights:
+            return
+
+        w = 80
+        print(f"\n{'★'*w}")
+        print("  SCIENTIFIC HIGHLIGHTS".center(w))
+        print(f"{'★'*w}")
+        for i, h in enumerate(highlights, 1):
+            print(f"\n  [{i}]  {h['title']}")
+            print(f"       Status: {h['status']}")
+            print(f"       {'─'*65}")
+            for line in h['body']:
+                print(f"       {line}")
+        print(f"{'★'*w}\n")
+
+    def combine_edl_surfaces(self, edl_top, edl_bottom):
+        """
+        Fold the top and bottom EDL results onto a shared distance-from-surface axis
+        and return a combined profile with doubled statistics.
+
+        The two surfaces face the same solution region (a pore).  Rather than
+        working in absolute z-coordinates we convert each surface to a
+        distance axis  d >= 0  where d=0 is the clay surface itself:
+
+            bottom surface (z_surf < 0):  d = z - z_surf   (positive toward bulk)
+            top    surface (z_surf > 0):  d = z_surf - z   (positive toward bulk)
+
+        Both density profiles are then interpolated onto the same uniform d-grid
+        and averaged bin-by-bin.  This is the correct way to double statistics
+        without introducing sign or offset errors.
+
+        Adsorption counts (inner-sphere, outer-sphere, diffuse) are summed across
+        both surfaces, and fractions are recomputed from those combined counts so
+        they reflect the whole clay layer, not just one face.
+
+        The Debye length reported is the arithmetic mean of the two fitted values
+        (they should be nearly identical for a symmetric pore); the theoretical
+        value is the same for both since it depends only on bulk concentration.
+
+        The surface charge density reported is the mean of the two per-face values
+        (which are now computed correctly by the earlier fix).
+
+        Parameters
+        ----------
+        edl_top : dict
+            Result dict from analyze_electrical_double_layer_complete for top surface.
+        edl_bottom : dict
+            Result dict from analyze_electrical_double_layer_complete for bottom surface.
+
+        Returns
+        -------
+        dict with keys:
+            'd_centers'         : 1-D array, distance from surface (Å), uniform spacing
+            'ion_densities'     : dict ion_name -> 1-D density array (ions/Å³)
+            'charge_density'    : 1-D total mobile charge density (e/Å³)
+            'electrostatic_potential' : 1-D potential (kT/e), folded & averaged
+            'surface_charge_density'  : mean σ of top and bottom faces (e/Å²)
+            'stern_layer'       : dict, IHP/OHP distances from surface (Å)
+            'debye_length'      : dict, theoretical and mean fitted λ_D
+            'adsorption_modes'  : dict ion -> combined counts and recomputed fractions
+            'n_surfaces'        : 2  (number of surfaces combined)
+        """
+        import numpy as np
+
+        # ------------------------------------------------------------------ #
+        # 1. Build distance axes from absolute z arrays                       #
+        # ------------------------------------------------------------------ #
+        z_top    = edl_top['z_centers']
+        z_bot    = edl_bottom['z_centers']
+        zs_top   = edl_top['surface_position']   # positive value
+        zs_bot   = edl_bottom['surface_position']  # negative value
+
+        # Distance from surface, increasing toward bulk
+        # Top surface: ions are BELOW surface → d = z_surf - z  (d>0 for z < z_surf)
+        # Bottom surface: ions are ABOVE surface → d = z - z_surf (d>0 for z > z_surf)
+        d_top = zs_top - z_top    # positive in the solution region below top surface
+        d_bot = z_bot - zs_bot    # positive in the solution region above bottom surface
+
+        # ------------------------------------------------------------------ #
+        # 2. Choose a common d-grid covering [0, d_max] at the same bin width #
+        # ------------------------------------------------------------------ #
+        z_bin_width = edl_top['metadata']['z_bin_width']
+
+        # Only keep bins where d >= 0 (i.e. solution side)
+        # and trim to the shorter of the two to avoid extrapolation
+        d_max_top = np.max(d_top[d_top >= 0])
+        d_max_bot = np.max(d_bot[d_bot >= 0])
+        d_max = min(d_max_top, d_max_bot)
+
+        d_grid = np.arange(0, d_max + z_bin_width / 2, z_bin_width)
+
+        def interp_to_grid(d_raw, values):
+            """Interpolate values(d_raw) onto d_grid; NaN outside range → 0."""
+            # Sort by d ascending before interpolating
+            order = np.argsort(d_raw)
+            d_s = d_raw[order]
+            v_s = values[order]
+            # Only keep d >= 0
+            mask = d_s >= 0
+            d_s = d_s[mask]
+            v_s = v_s[mask]
+            return np.interp(d_grid, d_s, v_s, left=0.0, right=0.0)
+
+        # ------------------------------------------------------------------ #
+        # 3. Fold and average ion density profiles                            #
+        # ------------------------------------------------------------------ #
+        ion_names = set(edl_top['ion_densities'].keys()) & set(edl_bottom['ion_densities'].keys())
+        combined_ion_densities = {}
+        for ion in sorted(ion_names):
+            rho_top = interp_to_grid(d_top, edl_top['ion_densities'][ion])
+            rho_bot = interp_to_grid(d_bot, edl_bottom['ion_densities'][ion])
+            combined_ion_densities[ion] = (rho_top + rho_bot) / 2.0
+
+        # ------------------------------------------------------------------ #
+        # 4. Fold and average total mobile charge density                     #
+        # ------------------------------------------------------------------ #
+        cd_top = interp_to_grid(d_top, edl_top['charge_density'])
+        cd_bot = interp_to_grid(d_bot, edl_bottom['charge_density'])
+        combined_charge_density = (cd_top + cd_bot) / 2.0
+
+        # ------------------------------------------------------------------ #
+        # 5. Fold and average electrostatic potential                         #
+        # ------------------------------------------------------------------ #
+        pot_top = interp_to_grid(d_top, edl_top['electrostatic_potential'])
+        pot_bot = interp_to_grid(d_bot, edl_bottom['electrostatic_potential'])
+        combined_potential = (pot_top + pot_bot) / 2.0
+
+        # ------------------------------------------------------------------ #
+        # 6. Surface charge density — mean of the two per-face values        #
+        # ------------------------------------------------------------------ #
+        sigma_top = edl_top['surface_charge_density']
+        sigma_bot = edl_bottom['surface_charge_density']
+        sigma_combined = (sigma_top + sigma_bot) / 2.0
+
+        print(f"\nSurface charge density:")
+        print(f"  Top face:    {sigma_top:.6f} e/Å²  ({sigma_top * 1.602e-19 / 1e-20:.4f} C/m²)")
+        print(f"  Bottom face: {sigma_bot:.6f} e/Å²  ({sigma_bot * 1.602e-19 / 1e-20:.4f} C/m²)")
+        print(f"  Mean:        {sigma_combined:.6f} e/Å²  ({sigma_combined * 1.602e-19 / 1e-20:.4f} C/m²)")
+
+        # ------------------------------------------------------------------ #
+        # 7. Stern layer — express IHP/OHP as distances from surface          #
+        # ------------------------------------------------------------------ #
+        combined_stern = {}
+        for label, edl, z_surf in [('top', edl_top, zs_top), ('bottom', edl_bottom, zs_bot)]:
+            sl = edl.get('stern_layer', {})
+            if sl.get('ihp_position') is not None:
+                combined_stern[label] = {
+                    'ihp_distance': abs(sl['ihp_position'] - z_surf),
+                    'ohp_distance': abs(sl['ohp_position'] - z_surf),
+                    'stern_thickness': sl['stern_thickness'],
+                    'dominant_cation': sl.get('dominant_cation'),
+                }
+
+        mean_ihp = np.mean([v['ihp_distance'] for v in combined_stern.values()])
+        mean_ohp = np.mean([v['ohp_distance'] for v in combined_stern.values()])
+        mean_stern_thickness = np.mean([v['stern_thickness'] for v in combined_stern.values()])
+
+        combined_stern['mean'] = {
+            'ihp_distance': mean_ihp,
+            'ohp_distance': mean_ohp,
+            'stern_thickness': mean_stern_thickness,
+        }
+
+        # ------------------------------------------------------------------ #
+        # 8. Debye length — theoretical is identical; average the fitted      #
+        # ------------------------------------------------------------------ #
+        dl_top = edl_top.get('debye_length', {})
+        dl_bot = edl_bottom.get('debye_length', {})
+
+        lambda_theory = dl_top.get('lambda_D_theoretical')  # same for both
+
+        fitted_values = [v for v in [
+            dl_top.get('lambda_D_fitted'),
+            dl_bot.get('lambda_D_fitted'),
+        ] if v is not None]
+        lambda_fitted_mean = float(np.mean(fitted_values)) if fitted_values else None
+
+        combined_debye = {
+            'lambda_D_theoretical': lambda_theory,
+            'lambda_D_fitted_mean': lambda_fitted_mean,
+            'lambda_D_fitted_top': dl_top.get('lambda_D_fitted'),
+            'lambda_D_fitted_bottom': dl_bot.get('lambda_D_fitted'),
+            'ionic_strength': dl_top.get('ionic_strength'),
+            'bulk_concentrations': dl_top.get('bulk_concentrations'),
+        }
+
+        # ------------------------------------------------------------------ #
+        # 9. Adsorption modes — sum raw counts, recompute fractions           #
+        # ------------------------------------------------------------------ #
+        # Fractions must NOT be averaged directly: the correct combined       #
+        # fraction is (count_top + count_bot) / (total_top + total_bot).     #
+        # Averaging fractions would give wrong results if the two surfaces    #
+        # have different total ion counts.                                    #
+        # ------------------------------------------------------------------ #
+        am_top = edl_top.get('adsorption_modes', {})
+        am_bot = edl_bottom.get('adsorption_modes', {})
+        all_ions = set(am_top.keys()) | set(am_bot.keys())
+        combined_adsorption = {}
+
+        for ion in sorted(all_ions):
+            t = am_top.get(ion, {})
+            b = am_bot.get(ion, {})
+
+            n_inner   = t.get('inner_sphere_count', 0.0)  + b.get('inner_sphere_count', 0.0)
+            n_outer   = t.get('outer_sphere_count', 0.0)  + b.get('outer_sphere_count', 0.0)
+            n_diffuse = t.get('diffuse_layer_count', 0.0) + b.get('diffuse_layer_count', 0.0)
+            n_total   = n_inner + n_outer + n_diffuse
+
+            if n_total > 0:
+                f_inner   = n_inner   / n_total
+                f_outer   = n_outer   / n_total
+                f_diffuse = n_diffuse / n_total
+            else:
+                f_inner = f_outer = f_diffuse = 0.0
+
+            combined_adsorption[ion] = {
+                'inner_sphere_count':   n_inner,
+                'outer_sphere_count':   n_outer,
+                'diffuse_layer_count':  n_diffuse,
+                'total_count':          n_total,
+                'fraction_inner_sphere':  f_inner,
+                'fraction_outer_sphere':  f_outer,
+                'fraction_diffuse_layer': f_diffuse,
+            }
+
+        # ------------------------------------------------------------------ #
+        # 10. Print summary                                                   #
+        # ------------------------------------------------------------------ #
+        print("\n" + "="*80)
+        print("COMBINED EDL (BOTH SURFACES FOLDED)".center(80))
+        print("="*80)
+        print(f"\nStern layer (mean distances from surface):")
+        print(f"  IHP: {mean_ihp:.2f} Å,  OHP: {mean_ohp:.2f} Å,  thickness: {mean_stern_thickness:.2f} Å")
+        if lambda_theory is not None:
+            print(f"\nDebye length:")
+            print(f"  Theoretical:   {lambda_theory:.2f} Å")
+            if lambda_fitted_mean is not None:
+                print(f"  Fitted (mean): {lambda_fitted_mean:.2f} Å  (top={dl_top.get('lambda_D_fitted'):.2f}, bottom={dl_bot.get('lambda_D_fitted'):.2f})")
+        print(f"\nIon adsorption (combined both surfaces):")
+        print(f"{'Ion':<8} {'Inner (%)':>12} {'Outer (%)':>12} {'Diffuse (%)':>12} {'Total ions':>12}")
+        print("-"*56)
+        for ion, v in combined_adsorption.items():
+            print(f"{ion:<8} {v['fraction_inner_sphere']*100:>11.1f}% "
+                  f"{v['fraction_outer_sphere']*100:>11.1f}% "
+                  f"{v['fraction_diffuse_layer']*100:>11.1f}% "
+                  f"{v['total_count']:>11.2f}")
+        print("="*80)
+
+        return {
+            'd_centers': d_grid,
+            'ion_densities': combined_ion_densities,
+            'charge_density': combined_charge_density,
+            'electrostatic_potential': combined_potential,
+            'surface_charge_density': sigma_combined,
+            'surface_charge_density_top': sigma_top,
+            'surface_charge_density_bottom': sigma_bot,
+            'stern_layer': combined_stern,
+            'debye_length': combined_debye,
+            'adsorption_modes': combined_adsorption,
+            'n_surfaces': 2,
+        }
+
+    # =========================================================================
+    # Bourg & Sposito (2011) inspired analysis methods
+    # =========================================================================
+
+    def compute_gibbs_excess(self, edl_result, unit_cell_area_A2=46.72,
+                              bulk_start_A=None, bulk_end_A=None):
+        """
+        Compute Gibbs surface excess (Γ_i) for each ion in mol per unit cell,
+        and convert ion densities from ions/Å³ to mol/dm³ (= mol/L = M).
+
+        The Gibbs excess is defined as:
+            Γ_i = ∫₀^∞ [ρ_i(d) - ρ_i^bulk] dd   (ions/Å²)
+        divided by the unit-cell area to give ions/unit-cell.
+
+        Bourg & Sposito (2011) Table 3 benchmark values (mol/unit-cell):
+            0.34 M:  Na=+0.110, Ca=+0.140, Cl=-0.049
+            0.67 M:  Na=+0.061, Ca=+0.143, Cl=-0.101
+            1.25 M:  Na=+0.085, Ca=+0.110, Cl=-0.138
+            1.83 M:  Na=+0.006, Ca=+0.125, Cl=-0.183
+        Structural clay charge: -0.444 e/unit-cell per surface.
+
+        Parameters
+        ----------
+        edl_result : dict
+            Output from combine_edl_surfaces() or analyze_electrical_double_layer_complete().
+            Must contain 'd_centers' (or 'z_centers') and 'ion_densities'.
+        unit_cell_area_A2 : float, default=46.72
+            Area of one clay unit cell in Å². MMT: a=5.18 Å, b=9.02 Å → 46.72 Å².
+        bulk_start_A : float or None
+            Start of bulk averaging region (Å from surface). If None, uses last 25% of profile.
+        bulk_end_A : float or None
+            End of bulk averaging region (Å from surface). If None, uses last 25% of profile.
+
+        Returns
+        -------
+        dict with keys:
+            'ion_densities_mol_per_L'   : dict ion -> array in mol/dm³
+            'bulk_concentrations_mol_L' : dict ion -> scalar bulk concentration (M)
+            'gibbs_excess_ions_per_A2'  : dict ion -> Γ in ions/Å²
+            'gibbs_excess_mol_per_uc'   : dict ion -> Γ in mol/unit-cell (compare with Bourg Table 3)
+        """
+        import numpy as np
+
+        # Avogadro's number
+        N_A = 6.02214076e23
+
+        # Conversion factor: ions/Å³ → mol/dm³ (mol/L)
+        # 1 Å³ = 1e-30 m³ = 1e-27 L
+        # ρ [ions/Å³] × (1/N_A) [mol/ion] / 1e-27 [L/Å³] = ρ × 1e27/N_A mol/L
+        IONSPERAA3_TO_MOL_L = 1e27 / N_A  # ≈ 1660.54 mol·L⁻¹ / (ions·Å⁻³)
+
+        # Determine distance axis: combine_edl_surfaces uses 'd_centers';
+        # analyze_electrical_double_layer_complete uses 'z_centers' (absolute).
+        if 'd_centers' in edl_result:
+            d = np.asarray(edl_result['d_centers'])
+        else:
+            # Absolute z-coordinates: convert to distance from surface
+            z = np.asarray(edl_result['z_centers'])
+            z_surf = edl_result['surface_position']
+            d = np.abs(z - z_surf)
+            # Sort by distance
+            order = np.argsort(d)
+            d = d[order]
+
+        dd = np.gradient(d)  # bin widths (Å)
+
+        # Determine bulk region
+        if bulk_start_A is None:
+            bulk_start_A = d[-1] * 0.75
+        if bulk_end_A is None:
+            bulk_end_A = d[-1]
+
+        bulk_mask = (d >= bulk_start_A) & (d <= bulk_end_A)
+        if bulk_mask.sum() < 3:
+            bulk_mask = d >= (d[-1] * 0.6)
+
+        results = {
+            'ion_densities_mol_per_L': {},
+            'bulk_concentrations_mol_L': {},
+            'gibbs_excess_ions_per_A2': {},
+            'gibbs_excess_mol_per_uc': {},
+        }
+
+        ion_densities = edl_result['ion_densities']
+
+        for ion, rho_raw in ion_densities.items():
+            rho = np.asarray(rho_raw)
+
+            # If we had to sort for z_centers, apply same ordering
+            if 'd_centers' not in edl_result:
+                rho = rho[order]
+
+            # Convert to mol/L
+            rho_mol_L = rho * IONSPERAA3_TO_MOL_L
+            results['ion_densities_mol_per_L'][ion] = rho_mol_L
+
+            # Bulk concentration (average over bulk region)
+            rho_bulk = np.mean(rho[bulk_mask])
+            rho_bulk_mol_L = rho_bulk * IONSPERAA3_TO_MOL_L
+            results['bulk_concentrations_mol_L'][ion] = float(rho_bulk_mol_L)
+
+            # Gibbs excess (ions/Å²)
+            gamma_ions_per_A2 = np.sum((rho - rho_bulk) * dd)
+            results['gibbs_excess_ions_per_A2'][ion] = float(gamma_ions_per_A2)
+
+            # Convert to mol/unit-cell
+            gamma_mol_per_uc = gamma_ions_per_A2 * unit_cell_area_A2 / N_A
+            # Convert from mol (absolute) to mol/unit-cell via N_A cancellation:
+            # γ [ions/Å²] × UC_area [Å²/uc] = ions/uc → divide by N_A → mol/uc
+            # Actually: γ [ions/Å²] × UC_area [Å²/uc] gives ions/uc directly.
+            # For comparison with Bourg Table 3 which uses ions/uc (not mol/uc):
+            gamma_ions_per_uc = gamma_ions_per_A2 * unit_cell_area_A2
+            results['gibbs_excess_mol_per_uc'][ion] = float(gamma_ions_per_uc)
+
+        return results
+
+    # -------------------------------------------------------------------------
+
+    _BOURG2011_TABLE3 = {
+        # concentration (mol/dm³): {ion: (excess_ions_per_uc, error_ions_per_uc)}
+        # Structural charge: -0.444 e/unit-cell per surface
+        # Negative excess = co-ion exclusion
+        0.34: {'Na': (0.110, 0.035), 'Ca': (0.140, 0.026), 'Cl': (-0.049, 0.022)},
+        0.67: {'Na': (0.061, 0.026), 'Ca': (0.143, 0.019), 'Cl': (-0.101, 0.012)},
+        1.25: {'Na': (0.085, 0.091), 'Ca': (0.110, 0.045), 'Cl': (-0.138, 0.022)},
+        1.83: {'Na': (0.006, 0.078), 'Ca': (0.125, 0.031), 'Cl': (-0.183, 0.011)},
+    }
+
+    def validate_against_bourg2011(self, edl_result, concentration_mol_L,
+                                    unit_cell_area_A2=46.72,
+                                    bulk_start_A=None, bulk_end_A=None):
+        """
+        Compute Gibbs excess, compare with Bourg & Sposito (2011) Table 3,
+        detect charge inversion via the screening function Γ(d), and compute
+        co-ion exclusion fraction.
+
+        Parameters
+        ----------
+        edl_result : dict
+            Output from combine_edl_surfaces() — must have 'd_centers',
+            'ion_densities', 'charge_density', 'surface_charge_density'.
+        concentration_mol_L : float
+            Nominal bulk concentration (mol/L). Used to find the nearest
+            Bourg benchmark entry.
+        unit_cell_area_A2 : float, default=46.72
+            Area of one MMT unit cell (Å²).
+        bulk_start_A, bulk_end_A : float or None
+            Bulk region limits passed to compute_gibbs_excess().
+
+        Returns
+        -------
+        dict with keys:
+            'gibbs_excess'          : output of compute_gibbs_excess()
+            'screening_function'    : Γ(d) array and charge inversion info
+            'co_ion_exclusion'      : dict with exclusion fraction and percentage
+            'bourg_comparison'      : per-ion comparison with Table 3
+            'pb_validity'           : Poisson-Boltzmann validity assessment
+        """
+        import numpy as np
+
+        results = {}
+
+        # ------------------------------------------------------------------
+        # 1. Gibbs excess
+        # ------------------------------------------------------------------
+        gibbs = self.compute_gibbs_excess(
+            edl_result,
+            unit_cell_area_A2=unit_cell_area_A2,
+            bulk_start_A=bulk_start_A,
+            bulk_end_A=bulk_end_A,
+        )
+        results['gibbs_excess'] = gibbs
+
+        # ------------------------------------------------------------------
+        # 2. Screening function Γ(d) = σ_surf + ∫₀^d ρ_q(d') dd'
+        #    Positive values → charge overcompensation (inversion)
+        # ------------------------------------------------------------------
+        d = np.asarray(edl_result['d_centers'])
+        rho_q = np.asarray(edl_result['charge_density'])   # e/Å³
+        sigma_surf = float(edl_result['surface_charge_density'])  # e/Å² (negative for MMT)
+
+        dd = np.gradient(d)
+        gamma = sigma_surf + np.cumsum(rho_q * dd)
+
+        inversion_d = None
+        sign_changes = np.where(np.diff(np.sign(gamma)))[0]
+        for idx in sign_changes:
+            if gamma[idx + 1] > 0:
+                g1, g2 = gamma[idx], gamma[idx + 1]
+                d1, d2 = d[idx], d[idx + 1]
+                inversion_d = d1 - g1 * (d2 - d1) / (g2 - g1) if (g2 - g1) != 0 else d1
+                break
+
+        overcompensation_factor = float(np.max(gamma) / abs(sigma_surf)) if sigma_surf != 0 else 0.0
+
+        results['screening_function'] = {
+            'd_centers': d,
+            'gamma': gamma,
+            'surface_charge_density': sigma_surf,
+            'inversion_distance_A': inversion_d,
+            'max_gamma': float(np.max(gamma)),
+            'overcompensation_factor': overcompensation_factor,
+            'charge_inversion_detected': inversion_d is not None,
+        }
+
+        # ------------------------------------------------------------------
+        # 3. Co-ion exclusion fraction
+        #    The fraction of structural charge balanced by anion exclusion
+        #    Bourg 2011: at 1.83 M, 42% balanced by Cl⁻ exclusion
+        # ------------------------------------------------------------------
+        anion_ions = [ion for ion, val in gibbs['gibbs_excess_mol_per_uc'].items()
+                      if val < 0]
+        cation_ions = [ion for ion, val in gibbs['gibbs_excess_mol_per_uc'].items()
+                       if val > 0]
+
+        total_anion_exclusion = sum(
+            abs(gibbs['gibbs_excess_mol_per_uc'][ion]) for ion in anion_ions
+        )
+        total_cation_adsorption = sum(
+            gibbs['gibbs_excess_mol_per_uc'][ion] for ion in cation_ions
+        )
+        structural_charge_per_uc = abs(sigma_surf * unit_cell_area_A2)  # e/uc (positive)
+
+        anion_excl_fraction = total_anion_exclusion / structural_charge_per_uc if structural_charge_per_uc > 0 else 0.0
+
+        results['co_ion_exclusion'] = {
+            'anion_exclusion_ions_per_uc': total_anion_exclusion,
+            'cation_adsorption_ions_per_uc': total_cation_adsorption,
+            'structural_charge_e_per_uc': structural_charge_per_uc,
+            'anion_exclusion_fraction': anion_excl_fraction,
+            'anion_exclusion_percentage': anion_excl_fraction * 100.0,
+            'anions_excluded': anion_ions,
+        }
+
+        # ------------------------------------------------------------------
+        # 4. Compare with Bourg & Sposito (2011) Table 3
+        # ------------------------------------------------------------------
+        # Find nearest concentration in the benchmark table
+        available_concs = sorted(self._BOURG2011_TABLE3.keys())
+        nearest_conc = min(available_concs, key=lambda c: abs(c - concentration_mol_L))
+        bench = self._BOURG2011_TABLE3[nearest_conc]
+
+        comparison = {}
+        for ion, (bench_val, bench_err) in bench.items():
+            calc_val = gibbs['gibbs_excess_mol_per_uc'].get(ion)
+            if calc_val is not None:
+                deviation = ((calc_val - bench_val) / bench_val * 100) if bench_val != 0 else float('inf')
+                within_err = abs(calc_val - bench_val) <= bench_err
+                comparison[ion] = {
+                    'calculated_ions_per_uc': calc_val,
+                    'bourg_ions_per_uc': bench_val,
+                    'bourg_error': bench_err,
+                    'deviation_%': deviation,
+                    'within_bourg_error': within_err,
+                }
+
+        results['bourg_comparison'] = {
+            'matched_concentration_M': nearest_conc,
+            'requested_concentration_M': concentration_mol_L,
+            'per_ion': comparison,
+        }
+
+        # ------------------------------------------------------------------
+        # 5. PB validity — compare fitted vs theoretical Debye length
+        # ------------------------------------------------------------------
+        dl = edl_result.get('debye_length', {})
+        lambda_theory = dl.get('lambda_D_theoretical')
+        lambda_fitted = dl.get('lambda_D_fitted_mean') or dl.get('lambda_D_fitted')
+
+        if lambda_theory and lambda_fitted:
+            dev = abs(lambda_fitted - lambda_theory) / lambda_theory
+            results['pb_validity'] = {
+                'lambda_D_theoretical_A': lambda_theory,
+                'lambda_D_fitted_A': lambda_fitted,
+                'deviation_fraction': dev,
+                'pb_likely_valid': dev <= 0.20,
+                'warning': (
+                    f"⚠️  PB deviation = {dev*100:.1f}% (>20%). "
+                    "Charge inversion or ion pairing effects likely."
+                    if dev > 0.20 else None
+                ),
+            }
+        else:
+            results['pb_validity'] = {'pb_likely_valid': None, 'warning': 'No Debye length available'}
+
+        # ------------------------------------------------------------------
+        # 6. Print summary
+        # ------------------------------------------------------------------
+        print("\n" + "="*80)
+        print("BOURG & SPOSITO (2011) VALIDATION".center(80))
+        print("="*80)
+
+        print(f"\nConcentration: {concentration_mol_L:.3f} M  "
+              f"(matched to Bourg benchmark at {nearest_conc:.2f} M)")
+
+        print(f"\n── Bulk concentrations (mol/dm³) ──────────────────────────")
+        for ion, conc in gibbs['bulk_concentrations_mol_L'].items():
+            print(f"   {ion:<6}: {conc:.4f} M")
+
+        print(f"\n── Gibbs surface excess vs Bourg Table 3 ─────────────────")
+        print(f"   {'Ion':<6} {'Calc (ions/uc)':>16} {'Bourg (ions/uc)':>17} "
+              f"{'Error':>9} {'Dev%':>8} {'OK?':>6}")
+        print("   " + "-"*62)
+        for ion, cmp in comparison.items():
+            ok = "✓" if cmp['within_bourg_error'] else "✗"
+            print(f"   {ion:<6} {cmp['calculated_ions_per_uc']:>16.3f} "
+                  f"{cmp['bourg_ions_per_uc']:>17.3f} "
+                  f"±{cmp['bourg_error']:>7.3f} "
+                  f"{cmp['deviation_%']:>7.1f}% {ok:>6}")
+
+        print(f"\n── Co-ion exclusion ───────────────────────────────────────")
+        print(f"   Structural charge:    {structural_charge_per_uc:.3f} e/uc")
+        print(f"   Anion exclusion:      {total_anion_exclusion:.3f} ions/uc  "
+              f"({anion_excl_fraction*100:.1f}% of structural charge)")
+        print(f"   [Bourg 1.83 M:  42% balanced by Cl⁻ exclusion]")
+
+        print(f"\n── Charge inversion (Γ(d) screening function) ────────────")
+        if inversion_d is not None:
+            print(f"   ⚠️  CHARGE INVERSION DETECTED at d = {inversion_d:.2f} Å from surface")
+            print(f"   Overcompensation factor: {overcompensation_factor:.2f}×σ_surf")
+        else:
+            print(f"   No charge inversion detected (Γ(d) stays negative)")
+        print(f"   Γ_max = {float(np.max(gamma)):.6f} e/Å²")
+
+        pb = results['pb_validity']
+        print(f"\n── Poisson-Boltzmann validity ─────────────────────────────")
+        if pb.get('lambda_D_theoretical_A'):
+            print(f"   λ_D theoretical: {pb['lambda_D_theoretical_A']:.2f} Å")
+            print(f"   λ_D fitted:      {pb['lambda_D_fitted_A']:.2f} Å")
+            print(f"   Deviation:       {pb['deviation_fraction']*100:.1f}%  "
+                  f"{'✓ PB likely valid' if pb['pb_likely_valid'] else '✗ PB may be invalid'}")
+            if pb.get('warning'):
+                print(f"   {pb['warning']}")
+        else:
+            print(f"   {pb.get('warning', 'N/A')}")
+
+        print("="*80)
+
+        return results
+
+    # -------------------------------------------------------------------------
+    # Cache I/O helpers for combined EDL results
+    # (the per-surface .npz cache is handled by analyze_electrical_double_layer_complete;
+    #  these helpers cover combine_edl_surfaces() and validate_against_bourg2011() output)
+    # -------------------------------------------------------------------------
+
+    @staticmethod
+    def load_edl_surface_cache(npz_path):
+        """
+        Load a single-surface EDL cache file (.npz) saved by
+        analyze_electrical_double_layer_complete() into a plain dict
+        that can be passed directly to combine_edl_surfaces().
+
+        Parameters
+        ----------
+        npz_path : str
+            Path to the .npz file (inside a .edl_cache/ directory).
+
+        Returns
+        -------
+        dict  Same structure as the live result dict from analyze_electrical_double_layer_complete().
+        """
+        import numpy as np
+        data = np.load(npz_path, allow_pickle=True)
+        result = {}
+        for k in data.files:
+            v = data[k]
+            result[k] = v.item() if v.ndim == 0 else v
+        # Nested dicts are stored as 0-d object arrays by np.savez
+        for k in ('ion_densities', 'stern_layer', 'debye_length',
+                  'adsorption_modes', 'gouy_chapman_comparison', 'metadata'):
+            if k in result and isinstance(result[k], np.ndarray):
+                result[k] = result[k].item()
+        return result
+
+    @staticmethod
+    def save_combined_edl(combined_edl, path):
+        """
+        Pickle a combine_edl_surfaces() result dict so it can be reloaded
+        without re-running the trajectory or combine step.
+
+        Parameters
+        ----------
+        combined_edl : dict
+            Output of combine_edl_surfaces().
+        path : str
+            Destination file path (e.g. 'NaCl_05M_combined_edl.pkl').
+        """
+        import pickle, os
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, 'wb') as f:
+            pickle.dump(combined_edl, f, protocol=pickle.HIGHEST_PROTOCOL)
+        print(f"💾 Combined EDL saved: {path}")
+
+    @staticmethod
+    def load_combined_edl(path):
+        """
+        Load a combined EDL dict previously saved by save_combined_edl().
+
+        Parameters
+        ----------
+        path : str
+
+        Returns
+        -------
+        dict  Output of combine_edl_surfaces(), ready for validate_against_bourg2011()
+              or plot_screening_function().
+        """
+        import pickle
+        with open(path, 'rb') as f:
+            return pickle.load(f)
+
+    def plot_screening_function(self, bourg_results,
+                                # --- figure layout ---
+                                figsize=(7, 4),
+                                # --- units ---
+                                units='per_A2',          # 'per_A2' or 'per_uc'
+                                unit_cell_area_A2=46.72, # Å² per unit cell (montmorillonite default)
+                                # --- line styles ---
+                                gamma_color='b', gamma_lw=2, gamma_linestyle='-',
+                                zero_color='k', zero_lw=1, zero_linestyle='--', zero_alpha=0.5,
+                                inversion_color='r', inversion_lw=1.5, inversion_linestyle='--',
+                                # --- axis labels ---
+                                xlabel='Distance from surface (Å)',
+                                ylabel=None,             # auto-set from units if None
+                                xlabel_fontsize=13, ylabel_fontsize=13,
+                                # --- title ---
+                                title='Screening function — charge inversion check\n(Bourg & Sposito 2011)',
+                                title_fontsize=13,
+                                # --- legend / grid ---
+                                legend_fontsize=11,
+                                grid_alpha=0.3,
+                                # --- x/y limits (None = auto) ---
+                                xlim=None,
+                                ylim=None,
+                                # --- bulk concentration printout ---
+                                print_bulk_concentrations=True,
+                                # --- save ---
+                                save_plot=False,
+                                filename='screening_function.png',
+                                dpi=150,
+                                # --- return ---
+                                return_fig=False):
+        """
+        Plot the Γ(d) electrostatic screening function from validate_against_bourg2011()
+        and optionally print bulk ion concentrations in mol/dm³.
+
+        Γ(d) = σ_surf + ∫₀ᵈ ρ_q(d') dd'
+        - Negative → normal EDL (surface charge not yet screened)
+        - Crosses zero → charge inversion point
+        - Positive → overscreening (relevant for divalent/mixed electrolytes)
+
+        Parameters
+        ----------
+        bourg_results : dict
+            Output of validate_against_bourg2011(). Must contain
+            'screening_function' and (if print_bulk_concentrations=True)
+            'gibbs_excess' → 'bulk_concentrations_mol_L'.
+        figsize : tuple, default (7, 4)
+        gamma_color, gamma_lw, gamma_linestyle : Γ(d) line style.
+        zero_color, zero_lw, zero_linestyle, zero_alpha : horizontal zero line.
+        inversion_color, inversion_lw, inversion_linestyle : vertical inversion line.
+        xlabel, ylabel : axis label text.
+        xlabel_fontsize, ylabel_fontsize, title_fontsize, legend_fontsize : font sizes.
+        title : plot title string.
+        grid_alpha : transparency of the background grid.
+        xlim, ylim : (lo, hi) tuples or None for auto.
+        print_bulk_concentrations : bool
+            Print bulk ion concentrations below the plot.
+        save_plot : bool
+        filename : str
+        dpi : int
+        return_fig : bool
+            If True, return (fig, ax) instead of calling plt.show().
+        """
+        import matplotlib.pyplot as plt
+
+        scr    = bourg_results['screening_function']
+        d      = scr['d_centers']
+        g      = scr['gamma']
+        inv    = scr.get('inversion_distance_A')
+        sigma  = scr.get('surface_charge_density')
+
+        # --- unit conversion ---
+        if units == 'per_uc':
+            scale  = unit_cell_area_A2        # e/Å² → e/unit-cell
+            _ylabel = 'Γ(d)  (e/unit cell)'
+            _sigma_label = lambda s: f'σ_surf = {s * unit_cell_area_A2:.4f} e/uc'
+            _inv_label   = lambda inv_d: f'Inversion at {inv_d:.2f} Å'
+        else:                                  # default: per_A2
+            scale  = 1.0
+            _ylabel = 'Γ(d)  (e/Å²)'
+            _sigma_label = lambda s: f'σ_surf = {s:.5f} e/Å²'
+            _inv_label   = lambda inv_d: f'Inversion at {inv_d:.2f} Å'
+
+        if ylabel is None:
+            ylabel = _ylabel
+
+        g_plot     = g * scale
+        sigma_plot = sigma * scale if sigma is not None else None
+
+        fig, ax = plt.subplots(figsize=figsize)
+
+        ax.plot(d, g_plot, color=gamma_color, linewidth=gamma_lw,
+                linestyle=gamma_linestyle, label='Γ(d)')
+        ax.axhline(0, color=zero_color, linestyle=zero_linestyle,
+                   linewidth=zero_lw, alpha=zero_alpha)
+
+        if inv is not None:
+            ax.axvline(inv, color=inversion_color, linestyle=inversion_linestyle,
+                       linewidth=inversion_lw,
+                       label=_inv_label(inv))
+
+        if sigma_plot is not None:
+            ax.axhline(sigma_plot, color='gray', linestyle=':', linewidth=1.0, alpha=0.6,
+                       label=_sigma_label(sigma))
+
+        ax.set_xlabel(xlabel, fontsize=xlabel_fontsize)
+        ax.set_ylabel(ylabel, fontsize=ylabel_fontsize)
+        ax.set_title(title, fontsize=title_fontsize)
+        ax.legend(fontsize=legend_fontsize)
+        ax.grid(True, alpha=grid_alpha)
+
+        if xlim is not None:
+            ax.set_xlim(*xlim)
+        if ylim is not None:
+            ax.set_ylim(*ylim)
+
+        plt.tight_layout()
+
+        if save_plot:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✅ Saved: {filename}")
+
+        if return_fig:
+            return fig, ax
+
+        plt.show()
+
+        if print_bulk_concentrations:
+            bulk = bourg_results.get('gibbs_excess', {}).get('bulk_concentrations_mol_L', {})
+            if bulk:
+                print("\nBulk ion concentrations (mol/dm³):")
+                for ion, c in bulk.items():
+                    print(f"  {ion}: {c:.4f} M")
+
+    def compute_solvation_density_map(self,
+                                      ref_ion_sel,
+                                      probe_sel,
+                                      edl_surface,
+                                      adsorption_state,
+                                      # --- binning ---
+                                      d_range=(0.0, 12.0),
+                                      r_range=(0.0, 8.0),
+                                      d_bin=0.1,
+                                      r_bin=0.1,
+                                      # --- bulk normalization region ---
+                                      bulk_d_min=15.0,
+                                      bulk_d_max=25.0,
+                                      # --- opposite surface guard (two-surface systems) ---
+                                      # Pass the z-coordinate of the OTHER clay surface so bulk
+                                      # probes that are actually near it are excluded.
+                                      z_surface_opposite=None,
+                                      # --- trajectory ---
+                                      step=1,
+                                      center_box=True,
+                                      # --- raw position collection (for Bourg scatter style) ---
+                                      collect_raw_positions=False,
+                                      max_raw_positions=500_000,
+                                      max_r_collect=5.0,   # only collect raw positions within this lateral distance
+                                      # --- caching ---
+                                      save_cache=True,
+                                      cache_file=None,
+                                      force_rerun=False):
+        """
+        Compute a 2D solvation density map around a reference ion at a specific
+        adsorption state, following the methodology of Bourg & Sposito (2011)
+        Figs. 5 and 6.
+
+        For each trajectory frame, reference ions whose absolute distance from
+        the clay surface falls within the target adsorption-state window are
+        identified.  For each such ion, the probe-atom density is accumulated
+        as a function of:
+
+            d_probe  = |z_probe - z_surface|  [distance of probe from clay surface]
+            r_lateral = sqrt(Δx² + Δy²)       [lateral distance from probe to ion, PBC-wrapped]
+
+        The 2D histogram is normalised by the cylindrical bin volume
+        (2π · r_center · dr · d_bin) and divided by the bulk probe density
+        (computed from the slab region d ∈ [bulk_d_min, bulk_d_max]) to give
+        a dimensionless density ratio ρ / ρ_bulk.
+
+        Parameters
+        ----------
+        ref_ion_sel : MDAnalysis AtomGroup
+            Atoms to use as the reference (e.g. Na or K selection).
+        probe_sel : MDAnalysis AtomGroup
+            Atoms whose density to map (e.g. water O, Cl⁻).
+        edl_surface : dict
+            Single-surface result dict from analyze_electrical_double_layer_complete
+            (edl_top or edl_bottom — NOT the combined result).  Must contain
+            'surface_position' and 'stern_layer' with 'ihp_position', 'ohp_position'.
+        adsorption_state : str
+            One of 'issc', 'ossc', 'diffuse', 'bulk'.
+            Selects reference ions whose distance from the surface falls in:
+              issc    : (0,        ihp_distance)
+              ossc    : (ihp_dist, ohp_dist)
+              diffuse : (ohp_dist, ohp_dist + 7 Å)
+              bulk    : (bulk_d_min, bulk_d_max)
+        d_range : tuple (d_min, d_max), default (0, 12)
+            Z-axis range for the map in Å (absolute distance of probe from surface).
+        r_range : tuple (r_min, r_max), default (0, 8)
+            Lateral axis range in Å.
+        d_bin : float, default 0.1
+            Bin width along d-axis (Å).
+        r_bin : float, default 0.1
+            Bin width along r-axis (Å).
+        bulk_d_min, bulk_d_max : float
+            Distance range used to compute the bulk probe density for normalisation.
+        step : int, default 1
+            Frame stride.
+        center_box : bool, default True
+            Whether the box was centred at z=0 (consistent with EDL analysis).
+        save_cache : bool, default True
+            Save the result dict as a .npz file so subsequent calls with the
+            same parameters load instantly instead of re-running the trajectory.
+        cache_file : str or None
+            Path of the cache file.  If None, a name is auto-generated from a
+            hash of all parameters and stored next to the trajectory file.
+        force_rerun : bool, default False
+            If True, ignore any existing cache and always recompute.
+
+        Returns
+        -------
+        dict with keys:
+            'd_edges', 'r_edges'   : bin edges
+            'd_centers', 'r_centers' : bin centres
+            'density_ratio'        : 2D array (n_d, n_r), ρ/ρ_bulk
+            'bulk_density'         : probe bulk number density (ions/Å³)
+            'n_ref_ion_frames'     : total (frame, ion) pairs accumulated
+            'adsorption_state'     : label string
+        """
+        import numpy as np
+        import hashlib, os
+        from tqdm import tqdm
+
+        # ------------------------------------------------------------------ #
+        # 0. Cache: try to load a previously saved result                     #
+        # ------------------------------------------------------------------ #
+        _cache_params = dict(
+            ref_ion_sel=ref_ion_sel.n_atoms,
+            probe_sel=probe_sel.n_atoms,
+            z_surface=edl_surface['surface_position'],
+            adsorption_state=adsorption_state,
+            d_range=d_range, r_range=r_range, d_bin=d_bin, r_bin=r_bin,
+            bulk_d_min=bulk_d_min, bulk_d_max=bulk_d_max,
+            step=step, center_box=center_box,
+            collect_raw_positions=collect_raw_positions,
+            max_r_collect=max_r_collect,
+            traj=str(getattr(self, 'traj', '')),
+        )
+        _cache_hash = hashlib.md5(str(sorted(_cache_params.items())).encode()).hexdigest()[:12]
+        _cache_dir = os.path.join(os.path.dirname(getattr(self, 'traj', '.') or '.'),
+                                  '.solv_cache')
+        if cache_file is None:
+            cache_file = os.path.join(_cache_dir,
+                                      f"solv_{adsorption_state}_{_cache_hash}.npz")
+
+        if not force_rerun and os.path.exists(cache_file):
+            try:
+                cached = np.load(cache_file, allow_pickle=True)
+                result = {k: cached[k] for k in cached.files}
+                # np.load wraps scalars / strings in 0-d arrays; unwrap them
+                for k in ('adsorption_state', 'n_ref_ion_frames', 'bulk_frames',
+                          'n_bulk_probes_raw', 'z_surface', 'ihp_distance',
+                          'ohp_distance', 'bulk_density', 'slab_volume', 'mean_ion_d'):
+                    if k in result and result[k].ndim == 0:
+                        result[k] = result[k].item()
+                # raw_d / raw_r were saved as object arrays when None
+                for k in ('raw_d', 'raw_r'):
+                    if k in result and result[k].dtype == object:
+                        result[k] = None
+                print(f"  ✅ Loaded cache: {os.path.basename(cache_file)}")
+                return result
+            except Exception as e:
+                print(f"  ⚠️  Cache load failed ({e}), recomputing …")
+
+        # ------------------------------------------------------------------ #
+        # 1. Extract surface geometry and state boundaries                    #
+        # ------------------------------------------------------------------ #
+        z_surface = edl_surface['surface_position']
+        # True for top surface (z_surface > 0), ions below; else bottom (ions above)
+        is_top = z_surface > 0
+
+        sl = edl_surface.get('stern_layer', {})
+        ihp_pos = sl.get('ihp_position')
+        ohp_pos = sl.get('ohp_position')
+
+        if ihp_pos is None or ohp_pos is None:
+            raise ValueError("edl_surface['stern_layer'] must contain ihp_position and ohp_position.")
+
+        ihp_d = abs(ihp_pos - z_surface)   # e.g. 2.88 Å
+        ohp_d = abs(ohp_pos - z_surface)   # e.g. 4.88 Å
+
+        state = adsorption_state.lower()
+        if state == 'issc':
+            d_lo, d_hi = 0.0,     ihp_d
+        elif state == 'ossc':
+            d_lo, d_hi = ihp_d,   ohp_d
+        elif state == 'diffuse':
+            d_lo, d_hi = ohp_d,   ohp_d + 7.0
+        elif state == 'bulk':
+            d_lo, d_hi = bulk_d_min, bulk_d_max
+        else:
+            raise ValueError(f"Unknown adsorption_state '{adsorption_state}'. "
+                             "Choose from: issc, ossc, diffuse, bulk.")
+
+        print(f"  Surface z = {z_surface:.2f} Å  ({'top' if is_top else 'bottom'})")
+        print(f"  IHP dist = {ihp_d:.2f} Å,  OHP dist = {ohp_d:.2f} Å")
+        print(f"  State '{state}' window: d ∈ [{d_lo:.2f}, {d_hi:.2f}] Å from surface")
+
+        # ------------------------------------------------------------------ #
+        # 2. Set up 2D histogram bins                                         #
+        # ------------------------------------------------------------------ #
+        d_edges = np.arange(d_range[0], d_range[1] + d_bin / 2, d_bin)
+        r_edges = np.arange(r_range[0], r_range[1] + r_bin / 2, r_bin)
+        n_d = len(d_edges) - 1
+        n_r = len(r_edges) - 1
+
+        # Accumulator: [d_bins, r_bins]
+        hist2d    = np.zeros((n_d, n_r), dtype=np.float64)
+        n_ref_ion_frames = 0
+
+        # Bulk density accumulated in the same pass (avoids a second trajectory read)
+        n_bulk_probes = 0.0
+        bulk_frames   = 0
+
+        # Optional raw position accumulators (for Bourg scatter plot style)
+        raw_d_list = [] if collect_raw_positions else None
+        raw_r_list = [] if collect_raw_positions else None
+        _raw_count  = 0
+        _ion_d_sum  = 0.0  # for computing mean ion d_surface
+
+        # ------------------------------------------------------------------ #
+        # 3. Box centering offset (must match EDL analysis)                   #
+        # ------------------------------------------------------------------ #
+        ts0 = self.u.trajectory[0]
+        box_x = ts0.dimensions[0]
+        box_y = ts0.dimensions[1]
+        box_z = ts0.dimensions[2]
+        z_offset = box_z / 2.0 if center_box else 0.0
+
+        # Safety check: r_range[1] must be ≤ half the smallest lateral dimension.
+        # If it exceeds this, the minimum-image PBC wrapping is insufficient and
+        # the same probe atom can be counted multiple times (artificial peaks at r > L/2).
+        _r_max = r_range[1]
+        _half_xy = min(box_x, box_y) / 2.0
+        if _r_max > _half_xy:
+            import warnings
+            warnings.warn(
+                f"r_range[1] = {_r_max:.2f} Å exceeds half the box lateral dimension "
+                f"({_half_xy:.2f} Å). Lateral PBC minimum-image is only valid for "
+                f"r < L_xy/2. Reduce r_range[1] to ≤ {_half_xy:.1f} Å to avoid "
+                f"double-counting artefacts.",
+                UserWarning, stacklevel=2
+            )
+
+        # ------------------------------------------------------------------ #
+        # 4. Main loop over trajectory                                        #
+        # ------------------------------------------------------------------ #
+        n_frames = len(self.u.trajectory[::step])
+
+        for ts in tqdm(self.u.trajectory[::step], desc=f"Density map ({state})", total=n_frames):
+            bx = ts.dimensions[0]
+            by = ts.dimensions[1]
+
+            # Get positions, apply z centering
+            ref_pos   = ref_ion_sel.positions.copy()
+            probe_pos = probe_sel.positions.copy()
+            ref_pos[:, 2]   -= z_offset
+            probe_pos[:, 2] -= z_offset
+
+            # Absolute distance of each ref ion from the surface
+            ref_d_surface = np.abs(ref_pos[:, 2] - z_surface)
+
+            # Absolute distance of all probe atoms from the surface
+            # (computed unconditionally so bulk accumulation covers every frame)
+            probe_d_surface = np.abs(probe_pos[:, 2] - z_surface)
+
+            # Bulk probe count — every frame contributes, regardless of whether
+            # any ref ions are in the adsorption-state window this frame.
+            # This avoids biasing ρ_bulk toward frames correlated with surface ions.
+            _bulk_dist_mask = (probe_d_surface >= bulk_d_min) & (probe_d_surface < bulk_d_max)
+            # Guard: if the opposite surface position is known, exclude probes
+            # that are actually close to that surface (they are not "bulk").
+            if z_surface_opposite is not None:
+                probe_d_opposite = np.abs(probe_pos[:, 2] - z_surface_opposite)
+                _bulk_dist_mask &= (probe_d_opposite >= bulk_d_min)
+            n_bulk_probes += np.sum(_bulk_dist_mask)
+            bulk_frames += 1
+
+            # Select ref ions in the target adsorption-state window
+            state_mask = (ref_d_surface >= d_lo) & (ref_d_surface < d_hi)
+            selected_ref = ref_pos[state_mask]
+
+            if len(selected_ref) == 0:
+                continue
+
+            # Accumulate mean ion distance from surface
+            _ion_d_sum += ref_d_surface[state_mask].sum()
+
+            # For each selected ref ion, accumulate probe density
+            for ion_pos in selected_ref:
+                # --- lateral distance with minimum image convention ---
+                dx = probe_pos[:, 0] - ion_pos[0]
+                dy = probe_pos[:, 1] - ion_pos[1]
+                dx -= bx * np.round(dx / bx)
+                dy -= by * np.round(dy / by)
+                r_lat = np.sqrt(dx**2 + dy**2)
+
+                # 2D histogram: (d_probe_surface, r_lateral)
+                in_d = (probe_d_surface >= d_range[0]) & (probe_d_surface < d_range[1])
+                in_r = r_lat < r_range[1]
+                mask = in_d & in_r
+
+                if np.any(mask):
+                    h, _, _ = np.histogram2d(
+                        probe_d_surface[mask], r_lat[mask],
+                        bins=[d_edges, r_edges]
+                    )
+                    hist2d += h
+
+                    # Optionally collect raw (d, r) positions for scatter rendering
+                    # Only keep positions within max_r_collect to bias toward near-ion structure
+                    if collect_raw_positions and (max_raw_positions is None or _raw_count < max_raw_positions):
+                        collect_mask = mask & (r_lat < max_r_collect)
+                        if np.any(collect_mask):
+                            raw_d_list.append(probe_d_surface[collect_mask])
+                            raw_r_list.append(r_lat[collect_mask])
+                            _raw_count += int(np.sum(collect_mask))
+
+                n_ref_ion_frames += 1
+
+        if n_ref_ion_frames == 0:
+            print(f"  ⚠️  No reference ions found in state '{state}'. "
+                  "Check adsorption state boundaries vs your data.")
+            return None
+
+        print(f"  Accumulated {n_ref_ion_frames} (frame × ion) pairs.")
+
+        # ------------------------------------------------------------------ #
+        # 5. Normalise by cylindrical bin volume and ref-ion-frame count      #
+        # ------------------------------------------------------------------ #
+        # Bin volumes: 2π · r_center · dr · dz  (cylindrical shell)
+        # Special case r=0 bin: use area of disk πr_max² · dz / n_r  → or just
+        # use r_center = r_bin/2 which naturally gives the correct area.
+        r_centers = 0.5 * (r_edges[:-1] + r_edges[1:])
+        d_centers = 0.5 * (d_edges[:-1] + d_edges[1:])
+
+        # For r=0 centre the bin area is π * (r_bin/2)² * 2 = π r_bin² / 2 ... 
+        # But we use the general formula 2π*r_c*dr consistently; for the very 
+        # first bin r_c = r_bin/2 and 2π*(r_bin/2)*dr = π*r_bin*dr which is 
+        # approximately correct for a thin annulus at small r.
+        bin_volumes = 2.0 * np.pi * r_centers[np.newaxis, :] * r_bin * d_bin
+        # Guard against exact r=0
+        bin_volumes = np.where(bin_volumes > 0, bin_volumes, 1.0)
+
+        # Density: probes per Å³ per (frame×ion)
+        density_3d = hist2d / (bin_volumes * n_ref_ion_frames)
+
+        # ------------------------------------------------------------------ #
+        # 6. Bulk probe density from bulk region (accumulated in the main loop)#
+        # ------------------------------------------------------------------ #
+        # bulk_frames and n_bulk_probes were filled during the single trajectory
+        # pass above — no second loop needed.
+        slab_volume = box_x * box_y * (bulk_d_max - bulk_d_min)
+        bulk_density = (n_bulk_probes / bulk_frames) / slab_volume
+        mean_ion_d = _ion_d_sum / n_ref_ion_frames
+        print(f"  Mean ion d_surface: {mean_ion_d:.2f} Å  (used for ion marker in plot)")
+        print(f"  Bulk probe density: {bulk_density:.6f} molecules/Å³  "
+              f"({bulk_density * 1e27 / 6.02214076e23:.4f} mol/dm³)")
+
+        # ------------------------------------------------------------------ #
+        # 7. Density ratio                                                    #
+        # ------------------------------------------------------------------ #
+        density_ratio = density_3d / bulk_density
+
+        # Consolidate raw positions
+        if collect_raw_positions and raw_d_list:
+            raw_d = np.concatenate(raw_d_list) if max_raw_positions is None else np.concatenate(raw_d_list)[:max_raw_positions]
+            raw_r = np.concatenate(raw_r_list) if max_raw_positions is None else np.concatenate(raw_r_list)[:max_raw_positions]
+        else:
+            raw_d = None
+            raw_r = None
+
+        return_dict = {
+            'd_edges':            d_edges,
+            'r_edges':            r_edges,
+            'd_centers':          d_centers,
+            'r_centers':          r_centers,
+            'density_ratio':      density_ratio,
+            'density_abs':        density_3d,
+            'hist2d_raw':         hist2d,          # raw counts (for combining surfaces)
+            'n_ref_ion_frames':   n_ref_ion_frames,
+            'bulk_density':       bulk_density,
+            'n_bulk_probes_raw':  n_bulk_probes,   # raw bulk counts (for combining)
+            'bulk_frames':        bulk_frames,
+            'slab_volume':        slab_volume,
+            'bin_volumes':        bin_volumes,
+            'adsorption_state':   state,
+            'ihp_distance':       ihp_d,
+            'ohp_distance':       ohp_d,
+            'mean_ion_d':         mean_ion_d,
+            'z_surface':          z_surface,
+            'raw_d':              raw_d,           # scatter positions (None if not collected)
+            'raw_r':              raw_r,
+        }
+
+        # ------------------------------------------------------------------ #
+        # 8. Save cache                                                       #
+        # ------------------------------------------------------------------ #
+        if save_cache:
+            try:
+                import os
+                os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+                save_dict = {k: v for k, v in return_dict.items()
+                             if v is not None}
+                # raw_d / raw_r may be None; store placeholder so npz round-trips cleanly
+                if return_dict.get('raw_d') is None:
+                    save_dict['raw_d'] = np.array(None, dtype=object)
+                if return_dict.get('raw_r') is None:
+                    save_dict['raw_r'] = np.array(None, dtype=object)
+                np.savez(cache_file, **save_dict)
+                print(f"  💾 Cache saved: {os.path.basename(cache_file)}")
+            except Exception as e:
+                print(f"  ⚠️  Cache save failed: {e}")
+
+        return return_dict
+
+    def combine_solvation_maps(self, m_top, m_bot):
+        """
+        Combine two solvation density maps from the top and bottom clay surfaces
+        into a single map with doubled statistics.
+
+        Works by summing the raw histogram counts and raw bulk probe counts from
+        both surfaces, then recomputing density_abs, bulk_density, and
+        density_ratio from scratch — identical to how combine_edl_surfaces()
+        handles 1D profiles.
+
+        Parameters
+        ----------
+        m_top : dict
+            Result from compute_solvation_density_map(..., edl_surface=edl_top).
+        m_bot : dict
+            Result from compute_solvation_density_map(..., edl_surface=edl_bottom).
+            Must have the same d_bin, r_bin, d_range, r_range as m_top.
+
+        Returns
+        -------
+        dict  Same structure as a single compute_solvation_density_map() result,
+              with doubled statistics and 'z_surface' = None.
+        """
+        import numpy as np
+
+        if m_top['adsorption_state'] != m_bot['adsorption_state']:
+            raise ValueError("Top and bottom maps have different adsorption states.")
+
+        # If grids differ, clip both to the common (smaller) range
+        d_edges = m_top['d_edges']
+        r_edges = m_top['r_edges']
+
+        def _clip(m, de, re):
+            """Return hist2d_raw clipped to de x re grid."""
+            d_mask = (m['d_centers'] >= de[0]) & (m['d_centers'] <= de[-1])
+            r_mask = (m['r_centers'] >= re[0]) & (m['r_centers'] <= re[-1])
+            h = m['hist2d_raw'][np.ix_(d_mask, r_mask)]
+            return h
+
+        if not (len(m_top['d_edges']) == len(m_bot['d_edges']) and
+                len(m_top['r_edges']) == len(m_bot['r_edges']) and
+                np.allclose(m_top['d_edges'], m_bot['d_edges']) and
+                np.allclose(m_top['r_edges'], m_bot['r_edges'])):
+            # Use the intersection of both grids
+            d_min = max(m_top['d_edges'][0],  m_bot['d_edges'][0])
+            d_max = min(m_top['d_edges'][-1], m_bot['d_edges'][-1])
+            r_min = max(m_top['r_edges'][0],  m_bot['r_edges'][0])
+            r_max = min(m_top['r_edges'][-1], m_bot['r_edges'][-1])
+            # Rebuild edges from top map's spacing (same d_bin/r_bin assumed)
+            d_step = m_top['d_edges'][1] - m_top['d_edges'][0]
+            r_step = m_top['r_edges'][1] - m_top['r_edges'][0]
+            d_edges = np.arange(d_min, d_max + d_step / 2, d_step)
+            r_edges = np.arange(r_min, r_max + r_step / 2, r_step)
+            hist_top = _clip(m_top, d_edges, r_edges)
+            hist_bot = _clip(m_bot, d_edges, r_edges)
+            print(f"  ⚠️  Grid mismatch — clipped to common range: "
+                  f"d=[{d_edges[0]:.1f},{d_edges[-1]:.1f}] "
+                  f"r=[{r_edges[0]:.1f},{r_edges[-1]:.1f}]")
+        else:
+            hist_top = m_top['hist2d_raw']
+            hist_bot = m_bot['hist2d_raw']
+
+        d_centers = 0.5 * (d_edges[:-1] + d_edges[1:])
+        r_centers = 0.5 * (r_edges[:-1] + r_edges[1:])
+
+        # Recompute bin_volumes from the (possibly clipped) r_centers
+        r_bin = r_edges[1] - r_edges[0]
+        d_bin = d_edges[1] - d_edges[0]
+        bin_volumes = 2.0 * np.pi * r_centers[np.newaxis, :] * r_bin * d_bin
+        bin_volumes = np.where(bin_volumes > 0, bin_volumes, 1.0)
+
+        # Sum raw histogram counts and ref-ion-frame counts
+        hist2d_combined = hist_top + hist_bot
+        n_ref_combined  = m_top['n_ref_ion_frames'] + m_bot['n_ref_ion_frames']
+
+        # Recompute density_abs: probes / Å³ / (frame × ion)
+        density_3d  = hist2d_combined / (bin_volumes * n_ref_combined)
+
+        # Bulk density: pool raw bulk counts from both surfaces then normalise
+        n_bulk_combined = m_top['n_bulk_probes_raw'] + m_bot['n_bulk_probes_raw']
+        slab_vol_avg   = 0.5 * (m_top['slab_volume'] + m_bot['slab_volume'])
+        bulk_frames    = m_bot['bulk_frames']
+        bulk_density   = (n_bulk_combined / bulk_frames) / (2.0 * slab_vol_avg)
+
+        density_ratio = density_3d / bulk_density
+
+        # IHP/OHP: average of both surfaces (they should be very close)
+        ihp_d = 0.5 * (m_top['ihp_distance'] + m_bot['ihp_distance'])
+        ohp_d = 0.5 * (m_top['ohp_distance'] + m_bot['ohp_distance'])
+
+        # Helper: concatenate two optional arrays (either may be None)
+        def _combine_arrays(a, b):
+            if a is None and b is None:
+                return None
+            if a is None:
+                return b
+            if b is None:
+                return a
+            return np.concatenate([a, b])
+
+        print(f"  Combined: {m_top['n_ref_ion_frames']} (top) + "
+              f"{m_bot['n_ref_ion_frames']} (bottom) = {n_ref_combined} pairs")
+        # Weighted mean ion d_surface (fall back to IHP/OHP midpoint for old dicts)
+        if 'mean_ion_d' in m_top and 'mean_ion_d' in m_bot:
+            mean_ion_d = (
+                m_top['mean_ion_d'] * m_top['n_ref_ion_frames'] +
+                m_bot['mean_ion_d'] * m_bot['n_ref_ion_frames']
+            ) / n_ref_combined
+        else:
+            mean_ion_d = 0.5 * (ihp_d + ohp_d)
+
+        print(f"  Combined bulk density: {bulk_density:.6f} molecules/Å³  "
+              f"({bulk_density * 1e27 / 6.02214076e23:.4f} mol/dm³)")
+        print(f"  Combined mean ion d_surface: {mean_ion_d:.2f} Å")
+
+        return {
+            'd_edges':            d_edges,
+            'r_edges':            r_edges,
+            'd_centers':          d_centers,
+            'r_centers':          r_centers,
+            'density_ratio':      density_ratio,
+            'density_abs':        density_3d,
+            'hist2d_raw':         hist2d_combined,
+            'n_ref_ion_frames':   n_ref_combined,
+            'bulk_density':       bulk_density,
+            'n_bulk_probes_raw':  n_bulk_combined,
+            'bulk_frames':        bulk_frames,
+            'slab_volume':        slab_vol_avg,
+            'bin_volumes':        bin_volumes,
+            'adsorption_state':   m_bot['adsorption_state'],
+            'ihp_distance':       ihp_d,
+            'ohp_distance':       ohp_d,
+            'mean_ion_d':         mean_ion_d,
+            'z_surface':          None,  # combined: no single surface z
+            'raw_d':              _combine_arrays(m_top.get('raw_d'), m_bot.get('raw_d')),
+            'raw_r':              _combine_arrays(m_top.get('raw_r'), m_bot.get('raw_r')),
+        }
+
+    def plot_bourg_density_map(self, m,
+                               # --- ion annotation ---
+                               ion_label='K',            # used in axis label and title
+                               state_label=None,         # e.g. 'OSSC'; defaults to m['adsorption_state']
+                               # --- 3-color thresholds (ρ/ρ_bulk) ---
+                               low_thresh=1.0,           # boundary between white and red
+                               high_thresh=3.0,          # boundary between red and black
+                               colors=('white', 'red', 'black'),  # colors for <low, low–high, >high
+                               # --- minimum raw counts to show (sparse cells → NaN / white) ---
+                               min_count=5,
+                               # --- ion ball ---
+                               show_ion_ball=True,
+                               ion_ball_color='#2255ee',
+                               ion_ball_radius=0.85,
+                               # --- IHP / OHP lines ---
+                               show_stern_lines=True,
+                               ihp_color='gray', ihp_linestyle='--', ihp_lw=0.8,
+                               ohp_color='gray', ohp_linestyle=':', ohp_lw=0.8,
+                               # --- axis limits ---
+                               xlim=(0.5, 14.0),
+                               ylim=(0.0, 8.0),
+                               # --- font sizes ---
+                               xlabel_fontsize=12, ylabel_fontsize=12,
+                               title_fontsize=12, tick_fontsize=10,
+                               cbar_fontsize=10,
+                               # --- colorbar ---
+                               show_colorbar=True,
+                               cbar_labels=('<1× bulk', '1–3× bulk', '>3× bulk'),
+                               # --- scatter mode (authentic Bourg style: raw atom positions as dots) ---
+                               plot_mode='imshow',       # 'imshow' | 'scatter' | 'auto'
+                                                         #   auto → scatter if raw_d available AND scatter_mode=True
+                               scatter_mode=False,       # legacy alias; ignored when plot_mode != 'auto'
+                               scatter_dot_size=0.3,     # marker size in pts² (try 0.1–1.0)
+                               scatter_color='black',    # dot color ('black' closest to paper Fig. 5)
+                               scatter_alpha=0.4,        # dot opacity
+                               scatter_max_points=300_000,  # subsample to this many points (avoids solid-blob crowding)
+                               add_jitter=True,          # add tiny spatial jitter to break lattice-spacing artefacts
+                               jitter_amount=0.02,       # jitter σ in Å (0.02 is sub-bin, physically negligible)
+                               scatter_contours=False,   # overlay ρ/ρ_bulk contours on scatter
+                               scatter_contour_levels=(1.0, 3.0),  # contour thresholds
+                               # --- anti-pixelation: pre-smooth ratio before applying 3-color norm ---
+                               smooth_sigma=0.2,   # Gaussian sigma in bins (try 0.5–1.5); 0 = off
+                               # --- anti-pixelation: add grain noise before display (imshow mode only) ---
+                               noise_sigma=0.0,   # scale of noise added to ratio (try 0.15–0.4)
+                               noise_mode='laplacian',  # 'laplacian' | 'gaussian' | 'uniform'
+                               # --- figure layout ---
+                               figsize=(11, 4.2),
+                               # --- save ---
+                               save_plot=True,
+                               filename=None,
+                               dpi=300,
+                               # --- return ---
+                               return_fig=False):
+        """
+        Plot a single combined solvation-density map in Bourg & Sposito (2011)
+        Fig. 5 style: 3-color ListedColormap (white / red / black), blue ion
+        ball at mean_ion_d, gray IHP/OHP lines.
+
+        Parameters
+        ----------
+        m : dict
+            Output of combine_solvation_maps() or compute_solvation_density_map().
+        ion_label : str
+            Ion symbol used in the y-axis label and title (e.g. 'K', 'Na', 'Ca').
+        state_label : str or None
+            Adsorption-state label for the title.  Defaults to m['adsorption_state'].upper().
+        low_thresh, high_thresh : float
+            ρ/ρ_bulk boundaries for the 3 color bands.
+        colors : 3-tuple of str
+            Colors for the three bands: below low_thresh, between thresholds, above high_thresh.
+        min_count : int
+            Bins with fewer raw counts are masked (displayed as white/NaN).
+        show_ion_ball : bool
+            Draw a filled circle at (mean_ion_d, 0) to mark the average ion position.
+        ion_ball_color, ion_ball_radius : appearance of the ion marker.
+        show_stern_lines : bool
+            Draw vertical lines at IHP and OHP distances.
+        ihp_color, ihp_linestyle, ihp_lw : IHP line style.
+        ohp_color, ohp_linestyle, ohp_lw : OHP line style.
+        xlim : (float, float)
+            x-axis limits in Å.
+        ylim : (float, float)
+            y-axis limits in Å.
+        xlabel_fontsize, ylabel_fontsize, title_fontsize, tick_fontsize, cbar_fontsize : int
+            Font sizes for the respective elements.
+        cbar_labels : 3-tuple of str
+            Tick labels for the three color bands.
+        figsize : (float, float)
+            Figure size in inches.
+        save_plot : bool
+            Save the figure to disk if True.
+        filename : str or None
+            Output filename.  Defaults to '<ion_label>_water_<state>_bourg.png'.
+        dpi : int
+            Resolution for saved figure.
+        return_fig : bool
+            If True, return (fig, ax) instead of calling plt.show().
+        """
+        import numpy as np
+        import matplotlib.pyplot as plt
+        import matplotlib.colors as mcolors
+
+        state = state_label if state_label is not None else m['adsorption_state'].upper()
+
+        bourg_cmap = mcolors.ListedColormap(list(colors))
+        bourg_cmap.set_bad('white')
+        bourg_norm = mcolors.BoundaryNorm(
+            boundaries=[0, low_thresh, high_thresh, 1e6], ncolors=3)
+
+        ratio = m['density_ratio'].copy().T          # shape (n_r, n_d)
+        raw   = m['hist2d_raw'].T
+        ratio[raw < min_count] = np.nan              # mask sparse cells
+
+        # Pre-smooth to remove staircase edges on the 3-color boundaries.
+        # Uses NaN-aware Gaussian: smooth numerator and denominator separately
+        # so masked cells don't bleed into valid data.
+        if smooth_sigma > 0:
+            from scipy.ndimage import gaussian_filter
+            valid = np.isfinite(ratio).astype(float)
+            ratio_filled = np.where(np.isfinite(ratio), ratio, 0.0)
+            ratio_sm  = gaussian_filter(ratio_filled, sigma=smooth_sigma)
+            weight_sm = gaussian_filter(valid,        sigma=smooth_sigma)
+            ratio = np.where(weight_sm > 0.1, ratio_sm / weight_sm, np.nan)
+
+        # Optional grain noise (preserves hard 3-color boundaries while
+        # breaking up pixelated block appearance — NOT a smooth blur)
+        if noise_sigma > 0:
+            rng = np.random.default_rng(42)
+            if noise_mode == 'laplacian':
+                noise = rng.laplace(0, noise_sigma, size=ratio.shape)
+            elif noise_mode == 'uniform':
+                noise = rng.uniform(-noise_sigma, noise_sigma, size=ratio.shape)
+            else:  # 'gaussian'
+                noise = rng.normal(0, noise_sigma, size=ratio.shape)
+            ratio = ratio + noise   # NaN cells stay NaN (nan+x = nan)
+
+        ion_d = m['mean_ion_d']
+
+        if filename is None:
+            filename = f"{ion_label}_water_{state}_bourg.png"
+
+        fig, ax = plt.subplots(figsize=figsize, constrained_layout=True)
+        ax.set_facecolor('white')
+
+        # Resolve plot_mode: 'auto' picks scatter only if scatter_mode=True AND raw_d is populated
+        _has_raw = m.get('raw_d') is not None and len(m.get('raw_d', [])) > 0
+        if plot_mode == 'auto':
+            _use_scatter = scatter_mode and _has_raw
+        elif plot_mode == 'scatter':
+            _use_scatter = True
+        else:  # 'imshow'
+            _use_scatter = False
+
+        if _use_scatter:
+            # ---- Authentic Bourg approach: scatter raw atom positions ----
+            raw_d = m.get('raw_d')
+            raw_r = m.get('raw_r')
+            if raw_d is None or len(raw_d) == 0:
+                raise ValueError(
+                    "scatter / auto mode requires compute_solvation_density_map(..., "
+                    "collect_raw_positions=True).  raw_d is empty or None.")
+            # Subsample to avoid solid-blob overcrowding
+            n_pts = len(raw_d)
+            rng = np.random.default_rng(42)
+            if scatter_max_points and n_pts > scatter_max_points:
+                idx = rng.choice(n_pts, scatter_max_points, replace=False)
+                plot_d = raw_d[idx].copy()
+                plot_r = raw_r[idx].copy()
+                print(f"  Scatter: subsampled {scatter_max_points:,} / {n_pts:,} points")
+            else:
+                plot_d = raw_d.copy()
+                plot_r = raw_r.copy()
+            # Jitter: breaks up lattice-spacing clusters from repeated frame positions.
+            # 0.02 Å is well below any bin width so it does not misrepresent positions.
+            if add_jitter and jitter_amount > 0:
+                plot_d += rng.normal(0, jitter_amount, size=len(plot_d))
+                plot_r += rng.normal(0, jitter_amount, size=len(plot_r))
+                plot_r = np.abs(plot_r)   # r must stay non-negative after jitter
+            ax.scatter(plot_d, plot_r, s=scatter_dot_size, c=scatter_color,
+                       alpha=scatter_alpha, linewidths=0, rasterized=True)
+            im = None  # no imshow to attach colorbar to
+            if scatter_contours and scatter_contour_levels:
+                # Draw ρ/ρ_bulk contour lines from the histogram on top
+                _r = m['density_ratio'].T   # (n_r, n_d)
+                _r_masked = np.where(m['hist2d_raw'].T >= min_count, _r, np.nan)
+                ax.contour(
+                    m['d_centers'], m['r_centers'], _r_masked,
+                    levels=list(scatter_contour_levels),
+                    colors='black', linewidths=0.8)
+        else:
+            # ---- Histogram imshow path ----
+            im = ax.imshow(
+                ratio,
+                origin='lower',
+                aspect='auto',
+                extent=[m['d_centers'][0], m['d_centers'][-1],
+                        m['r_centers'][0], m['r_centers'][-1]],
+                cmap=bourg_cmap,
+                norm=bourg_norm,
+                interpolation='nearest',
+            )
+
+        if show_ion_ball:
+            ax.add_patch(plt.Circle(
+                (ion_d, 0), radius=ion_ball_radius,
+                color=ion_ball_color, zorder=5, clip_on=True))
+
+        if show_stern_lines:
+            ax.axvline(m['ihp_distance'], color=ihp_color,
+                       linestyle=ihp_linestyle, linewidth=ihp_lw, label='IHP')
+            ax.axvline(m['ohp_distance'], color=ohp_color,
+                       linestyle=ohp_linestyle, linewidth=ohp_lw, label='OHP')
+
+        ax.set_xlim(*xlim)
+        ax.set_ylim(*ylim)
+        ax.set_xlabel('z* distance from clay surface (Å)', fontsize=xlabel_fontsize)
+        ax.set_ylabel(
+            rf'$\Delta_{{xy}}$ from {ion_label}$^+$ (Å)', fontsize=ylabel_fontsize)
+        ax.set_title(
+            rf'{ion_label}$^+$ {state} — water O density (Bourg Fig. 5 style)',
+            fontsize=title_fontsize, fontweight='bold')
+        ax.tick_params(labelsize=tick_fontsize)
+
+        if show_colorbar and im is not None:
+            cbar = fig.colorbar(im, ax=ax,
+                                ticks=[low_thresh * 0.5,
+                                       0.5 * (low_thresh + high_thresh),
+                                       high_thresh + 0.5],
+                                shrink=0.8)
+            cbar.ax.set_yticklabels(list(cbar_labels), fontsize=cbar_fontsize)
+
+        if save_plot:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✅ Saved: {filename}  "
+                  f"(ion_d={ion_d:.2f} Å, IHP={m['ihp_distance']:.2f} Å, "
+                  f"OHP={m['ohp_distance']:.2f} Å)")
+
+        if return_fig:
+            return fig, ax
+
+        plt.show()
+
+    def plot_solvation_density_map(self, maps,
+                                   # --- layout ---
+                                   panel_labels=None,
+                                   figsize=None,
+                                   # --- 3-color mode (overrides cmap/vmin/vmax when set) ---
+                                   colors=None,            # e.g. ('white','#4a90d9','#003580'); None = use cmap
+                                   low_thresh=1.0,         # ρ/ρ_bulk boundary: white → mid color
+                                   high_thresh=3.0,        # ρ/ρ_bulk boundary: mid → dark color
+                                   min_count=0,            # mask bins with fewer raw counts (0 = off)
+                                   cbar_labels=None,       # e.g. ('<1× bulk','1–3× bulk','>3× bulk')
+                                   # --- continuous color scale (used when colors=None) ---
+                                   vmin=0.0, vmax=5.0,
+                                   cmap='hot_r',
+                                   # --- Bourg scatter-style rendering ---
+                                   scatter_style=False,     # True = scatter plot like Bourg Fig. 5
+                                   scatter_color='red',     # dot color
+                                   scatter_size=0.3,        # marker size (pts²)
+                                   scatter_alpha=1.0,       # dot opacity
+                                   # --- contour thresholds ---
+                                   show_contours=True,
+                                   contour_levels=(0.5, 1.0, 3.0),
+                                   contour_colors=('gray', 'black', 'black'),
+                                   contour_linewidths=(0.6, 1.0, 1.2),
+                                   # --- colormap style (used when scatter_style=False) ---
+                                   smooth_sigma=0.0,
+                                   interpolation='bilinear',
+                                   # --- clip d-axis to hide noisy bulk tail ---
+                                   d_max_plot=None,
+                                   # --- axis labels ---
+                                   xlabel_fontsize=12, ylabel_fontsize=12,
+                                   title_fontsize=11, tick_fontsize=10,
+                                   cbar_fontsize=10,
+                                   # --- IHP/OHP lines ---
+                                   show_stern_lines=True,
+                                   # --- save ---
+                                   save_plot=True,
+                                   filename='solvation_density_map.png',
+                                   dpi=200,
+                                   return_fig=False):
+        """
+        Plot 2D solvation density maps from compute_solvation_density_map().
+
+        Reproduces the style of Bourg & Sposito (2011) Figs. 5 and 6:
+        - X-axis: absolute distance of probe from clay surface (Å)
+        - Y-axis: lateral distance from reference ion (Å)
+        - Color: ρ/ρ_bulk
+
+        Parameters
+        ----------
+        maps : dict or list of dict
+            Single result dict from compute_solvation_density_map(), or a list
+            of such dicts for a multi-panel figure (one panel per adsorption state).
+        panel_labels : list of str, optional
+            Labels for each panel (e.g. ['bulk', 'diffuse', 'OSSC', 'ISSC']).
+        figsize : tuple, optional
+            Figure size.  If None, auto-sized based on number of panels.
+        scatter_style : bool, default False
+            If True, reproduce Bourg & Sposito (2011) Fig. 5 style: scatter raw
+            water O positions as tiny dots on a white background, with black
+            contour lines at contour_levels.  Requires compute_solvation_density_map
+            was called with collect_raw_positions=True.
+        scatter_color, scatter_size, scatter_alpha : dot appearance.
+        contour_levels : tuple
+            ρ/ρ_bulk thresholds for contour lines.  In scatter_style the
+            contours are drawn in black to match Bourg.
+        vmin, vmax : float
+            Color scale limits for ρ/ρ_bulk (used when scatter_style=False).
+        cmap : str, default 'hot_r'
+            Matplotlib colormap (used when scatter_style=False).
+        smooth_sigma : float, default 0.0
+            Optional Gaussian pre-smoothing (in bins) before display.
+        interpolation : str, default 'bilinear'
+            imshow interpolation method (used when scatter_style=False).
+        d_max_plot : float or None
+            Clip the x-axis to this distance to hide the noisy bulk tail.
+        show_stern_lines : bool, default True
+            Draw vertical dashed lines at IHP and OHP distances on each panel.
+        save_plot, filename, dpi : as usual.
+        return_fig : bool, default False
+        """
+        import numpy as np
+        import matplotlib.pyplot as plt
+        import matplotlib.colors as mcolors
+        from matplotlib.colors import Normalize
+
+        if isinstance(maps, dict):
+            maps = [maps]
+
+        n_panels = len(maps)
+        if figsize is None:
+            figsize = (4.5 * n_panels, 4.5)
+
+        if panel_labels is None:
+            panel_labels = [m['adsorption_state'].upper() for m in maps]
+
+        fig, axes = plt.subplots(1, n_panels, figsize=figsize,
+                                 sharey=True, constrained_layout=True)
+        if n_panels == 1:
+            axes = [axes]
+
+        # Choose between 3-color discrete mode and continuous colormap mode
+        use_3color = colors is not None
+        if use_3color:
+            _cmap = mcolors.ListedColormap(list(colors))
+            _cmap.set_bad('white')
+            norm = mcolors.BoundaryNorm(
+                boundaries=[0, low_thresh, high_thresh, 1e6], ncolors=3)
+        else:
+            _cmap = cmap
+            norm = Normalize(vmin=vmin, vmax=vmax)
+        im_last = None
+
+        for ax, m, label in zip(axes, maps, panel_labels):
+            d = m['d_centers']
+            r = m['r_centers']
+            Z = m['density_ratio'].T   # shape (n_r, n_d)
+
+            # Optional Gaussian pre-smoothing
+            if smooth_sigma > 0:
+                from scipy.ndimage import gaussian_filter
+                Z = gaussian_filter(Z, sigma=smooth_sigma)
+
+            # Clip to d_max_plot if requested
+            d_edges = m['d_edges']
+            r_edges = m['r_edges']
+            d_lo_plot = d_edges[0]
+            d_hi_plot = d_max_plot if d_max_plot is not None else d_edges[-1]
+            if d_max_plot is not None:
+                d_mask = d <= d_hi_plot
+                d_plot = d[d_mask]
+                Z_plot = Z[:, d_mask]
+                d_ext = d_edges[d_edges <= d_hi_plot + (d_edges[1] - d_edges[0])]
+            else:
+                d_plot = d
+                Z_plot = Z
+                d_ext = d_edges
+
+            # Apply min_count mask in 3-color mode
+            if use_3color and min_count > 0 and 'hist2d_raw' in m:
+                raw_counts = m['hist2d_raw'].T
+                if raw_counts.shape == Z_plot.shape:
+                    Z_plot = Z_plot.copy()
+                    Z_plot[raw_counts[:, :Z_plot.shape[1]] < min_count] = np.nan
+
+            # Use imshow for smooth bilinear interpolation (colormap style)
+            if scatter_style:
+                # ---- Bourg scatter style: raw positions as tiny red dots ----
+                ax.set_facecolor('white')
+                raw_d = m.get('raw_d')
+                raw_r = m.get('raw_r')
+                if raw_d is None or len(raw_d) == 0:
+                    # Fall back to a fake scatter using the histogram:
+                    # re-expand bins to approximate individual positions
+                    print(f"  ⚠️  No raw positions in map '{label}'. "
+                          "Re-run compute_solvation_density_map with "
+                          "collect_raw_positions=True for Bourg scatter style.")
+                    # Render dense imshow as fallback
+                    im = ax.imshow(Z_plot, origin='lower', aspect='auto',
+                                   extent=[d_lo_plot, d_hi_plot, r_edges[0], r_edges[-1]],
+                                   cmap=_cmap, norm=norm, interpolation='nearest')
+                    im_last = im
+                else:
+                    # Clip scatter points to d_max_plot if set
+                    if d_max_plot is not None:
+                        pmask = raw_d <= d_hi_plot
+                        rd, rr = raw_d[pmask], raw_r[pmask]
+                    else:
+                        rd, rr = raw_d, raw_r
+                    ax.scatter(rd, rr,
+                               s=scatter_size, c=scatter_color,
+                               alpha=scatter_alpha, linewidths=0, rasterized=True)
+                    im_last = None  # no colorbar for scatter
+            else:
+                _interp = 'nearest' if use_3color else interpolation
+                im = ax.imshow(
+                    Z_plot,
+                    origin='lower',
+                    aspect='auto',
+                    extent=[d_lo_plot, d_hi_plot, r_edges[0], r_edges[-1]],
+                    cmap=_cmap,
+                    norm=norm,
+                    interpolation=_interp,
+                )
+                im_last = im
+
+            # Contour lines at user-specified thresholds
+            if show_contours and len(contour_levels) > 0:
+                D, R = np.meshgrid(d_plot, r)
+                lws = contour_linewidths if len(contour_linewidths) == len(contour_levels) \
+                      else [0.8] * len(contour_levels)
+                for level, color, lw in zip(contour_levels, contour_colors, lws):
+                    try:
+                        ax.contour(D, R, Z_plot, levels=[level],
+                                   colors=[color], linewidths=lw)
+                    except Exception:
+                        pass
+
+            # IHP / OHP vertical lines
+            if show_stern_lines:
+                line_color = 'black' if scatter_style else 'cyan'
+                line_color2 = 'black' if scatter_style else 'lime'
+                ax.axvline(m['ihp_distance'], color=line_color, linestyle='--',
+                           linewidth=0.9, alpha=0.8, label=f"IHP {m['ihp_distance']:.1f} Å")
+                ax.axvline(m['ohp_distance'], color=line_color2, linestyle=':',
+                           linewidth=0.9, alpha=0.8, label=f"OHP {m['ohp_distance']:.1f} Å")
+
+            ax.set_xlim(d_lo_plot, d_hi_plot)
+            ax.set_ylim(r_edges[0], r_edges[-1])
+            ax.set_xlabel('Distance from surface (Å)', fontsize=xlabel_fontsize)
+            ax.tick_params(labelsize=tick_fontsize)
+            ax.set_title(label, fontsize=title_fontsize, fontweight='bold')
+
+        axes[0].set_ylabel(r'$\Delta_{xy}$ lateral distance from ion (Å)',
+                           fontsize=ylabel_fontsize)
+
+        # Shared colorbar (only for colormap style)
+        if not scatter_style and im_last is not None:
+            cbar = fig.colorbar(im_last, ax=axes, shrink=0.8, pad=0.02)
+            if use_3color and cbar_labels is not None:
+                # Place ticks at the midpoint of each color band
+                _mids = [low_thresh / 2,
+                         (low_thresh + high_thresh) / 2,
+                         high_thresh + (high_thresh - low_thresh) / 2]
+                cbar.set_ticks(_mids)
+                cbar.set_ticklabels(list(cbar_labels))
+            else:
+                cbar.set_label(r'$\rho\,/\,\rho_\mathrm{bulk}$', fontsize=cbar_fontsize)
+            cbar.ax.tick_params(labelsize=cbar_fontsize)
+
+        if save_plot:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✅ Plot saved: {filename}")
+
+        if return_fig:
+            return fig, axes
+
+        plt.show()
+
+    def plot_combined_edl(self, combined,
+                          # --- unit control ---
+                          y_units='mol/dm3',
+                          # --- ions to include ---
+                          ions=None,
+                          # --- axis limits ---
+                          xlim=None, ylim=None,
+                          # --- figure layout ---
+                          figsize=(8, 5),
+                          # --- font sizes ---
+                          xlabel_fontsize=12, ylabel_fontsize=12,
+                          title_fontsize=13, legend_fontsize=10, tick_fontsize=10,
+                          # --- font weights ---
+                          xlabel_fontweight='normal', ylabel_fontweight='normal',
+                          title_fontweight='bold', tick_fontweight='normal',
+                          # --- legend ---
+                          show_legend=True,
+                          legend_loc='upper right',
+                          legend_framealpha=0.7,
+                          # --- title ---
+                          show_title=True,
+                          title=None,
+                          # --- IHP / OHP markers ---
+                          show_stern_planes=True,
+                          stern_linestyle='--',
+                          stern_linewidth=0.8,
+                          stern_alpha=0.6,
+                          # --- ion colours (override defaults) ---
+                          ion_colors=None,
+                          # --- line style ---
+                          linewidth=1.8,
+                          # --- save ---
+                          save_plot=True,
+                          filename='combined_edl_density.png',
+                          dpi=200,
+                          # --- return figure ---
+                          return_fig=False):
+        """
+        Plot folded ion density profiles from combine_edl_surfaces().
+
+        Parameters
+        ----------
+        combined : dict
+            Output of combine_edl_surfaces().
+        y_units : str
+            Y-axis unit.  One of:
+              'mol/dm3'   – molar concentration (mol dm⁻³ = M)  [Bourg-style]
+              'ions/A3'   – raw number density (ions Å⁻³)
+              'ions/nm3'  – number density in nm⁻³
+        ions : list of str, optional
+            Which ions to plot.  If None, plots all ions in combined['ion_densities'].
+        xlim : tuple (xmin, xmax), optional
+            X-axis limits in Å.
+        ylim : tuple (ymin, ymax), optional
+            Y-axis limits (in chosen y_units).
+        figsize : tuple, default (8, 5)
+        xlabel_fontsize : int, default 12
+        ylabel_fontsize : int, default 12
+        title_fontsize  : int, default 13
+        legend_fontsize : int, default 10
+        tick_fontsize   : int, default 10
+        show_legend : bool, default True
+        legend_loc : str, default 'upper right'
+        legend_framealpha : float, default 0.7
+        show_title : bool, default True
+        title : str, optional
+            Custom title.  If None and show_title=True, a default title is used.
+        show_stern_planes : bool, default True
+            Draw vertical dashed lines at mean IHP and OHP distances.
+        stern_linestyle : str, default '--'
+        stern_linewidth : float, default 0.8
+        stern_alpha : float, default 0.6
+        ion_colors : dict, optional
+            Map ion name → matplotlib colour string.  Unspecified ions use defaults.
+        linewidth : float, default 1.8
+        save_plot : bool, default True
+        filename : str, default 'combined_edl_density.png'
+        dpi : int, default 200
+        return_fig : bool, default False
+            If True, returns (fig, ax) so the caller can further customise.
+
+        Returns
+        -------
+        None, or (fig, ax) if return_fig=True.
+        """
+        import numpy as np
+        import matplotlib.pyplot as plt
+
+        NA = 6.02214076e23  # mol⁻¹
+
+        # Unit conversion factor and y-label
+        _units = y_units.lower().replace(' ', '')
+        if _units in ('mol/dm3', 'moldm3', 'm', 'molar'):
+            # 1 ion/Å³ × (1 Å³/1e-30 m³) / NA / (1e3 dm³/m³)
+            # = 1e-30 / NA / 1e-3  = 1e-27 / NA
+            # So:  c [mol/dm³] = ρ [ions/Å³] * 1e-27 * NA  ... wait:
+            # ρ ions/Å³  →  ρ * 1e30 ions/m³  →  ρ * 1e30 / NA mol/m³
+            #             →  ρ * 1e30 / NA / 1e3 mol/dm³
+            #             = ρ * 1e27 / NA
+            conv = 1e27 / NA       # ≈ 1660.54
+            ylabel = r'$c$ (mol dm$^{-3}$)'
+        elif _units in ('ions/nm3', 'ionsnm3', 'nm-3'):
+            conv = 1e3             # 1 Å⁻³ = 1000 nm⁻³
+            ylabel = r'$\rho$ (ions nm$^{-3}$)'
+        else:  # default: ions/Å³
+            conv = 1.0
+            ylabel = r'$\rho$ (ions Å$^{-3}$)'
+
+        # Default ion colour palette
+        _default_colors = {
+            'Na': 'darkblue',  'NA': 'darkblue',
+            'K':  'purple',    'K' : 'purple',
+            'Ca': 'orange',    'CA': 'orange',
+            'Mg': 'green',     'MG': 'green',
+            'Cl': 'red',       'CL': 'red',
+        }
+        if ion_colors is not None:
+            _default_colors.update(ion_colors)
+
+        d = combined['d_centers']
+        ions_to_plot = ions if ions is not None else sorted(combined['ion_densities'].keys())
+
+        fig, ax = plt.subplots(figsize=figsize)
+
+        for ion in ions_to_plot:
+            if ion not in combined['ion_densities']:
+                print(f"  ⚠️  Ion '{ion}' not found in combined data — skipping.")
+                continue
+            rho = combined['ion_densities'][ion] * conv
+            color = _default_colors.get(ion, None)
+            ax.plot(d, rho, label=ion, linewidth=linewidth,
+                    color=color if color else None)
+
+        # IHP / OHP vertical lines
+        if show_stern_planes and 'stern_layer' in combined:
+            sl = combined['stern_layer'].get('mean', {})
+            ihp_d = sl.get('ihp_distance')
+            ohp_d = sl.get('ohp_distance')
+            if ihp_d is not None:
+                ax.axvline(ihp_d, color='grey', linestyle=stern_linestyle,
+                           linewidth=stern_linewidth, alpha=stern_alpha,
+                           label=f'IHP ({ihp_d:.1f} Å)')
+            if ohp_d is not None:
+                ax.axvline(ohp_d, color='black', linestyle=stern_linestyle,
+                           linewidth=stern_linewidth, alpha=stern_alpha,
+                           label=f'OHP ({ohp_d:.1f} Å)')
+
+        ax.set_xlabel('Distance from surface (Å)', fontsize=xlabel_fontsize,
+                     fontweight=xlabel_fontweight)
+        ax.set_ylabel(ylabel, fontsize=ylabel_fontsize,
+                     fontweight=ylabel_fontweight)
+        ax.tick_params(labelsize=tick_fontsize)
+        for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+            lbl.set_fontweight(tick_fontweight)
+
+        if xlim is not None:
+            ax.set_xlim(xlim)
+        if ylim is not None:
+            ax.set_ylim(ylim)
+
+        if show_title:
+            _title = title if title is not None else 'Ion density profiles (both surfaces combined)'
+            ax.set_title(_title, fontsize=title_fontsize, fontweight=title_fontweight)
+
+        if show_legend:
+            ax.legend(fontsize=legend_fontsize, loc=legend_loc,
+                      framealpha=legend_framealpha)
+
+        plt.tight_layout()
+
+        if save_plot:
+            fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✅ Plot saved: {filename}")
+
+        if return_fig:
+            return fig, ax
+
+        plt.show()
+
     def _print_edl_summary_report(self, results):
         """Print formatted summary table of EDL analysis results"""
         
@@ -4657,50 +6853,84 @@ class ClayOrganicIonWaterAnalysis:
         return 0.0
     
     def _solve_poisson_1d_edl(self, charge_density_per_angstrom3, dz, epsilon_r, T):
-        """Solve 1D Poisson equation for EDL"""
-        from scipy.sparse import diags
+        """Solve 1D Poisson equation for EDL — full-box geometry.
+
+        The z-array spans the complete simulation box from inside the bottom
+        clay layer to inside the top clay layer, with the water/ion region in
+        between.  The physically correct boundary conditions for this geometry
+        are:
+
+          i=0   (inside bottom clay): Neumann  dφ/dz = 0
+                  Electric field is zero deep inside the clay.
+          i=n-1 (inside top clay):   Neumann  dφ/dz = 0
+                  Same reason.
+          i=mid (midplane, z≈0):     Dirichlet φ = 0
+                  The midplane between two symmetric surfaces is the natural
+                  bulk reference (φ_bulk ≡ 0).
+
+        Neumann at both ends makes the system singular (underdetermined by an
+        additive constant).  The Dirichlet constraint at the midpoint removes
+        the singularity and pins the reference without distorting the profile.
+
+        The previous implementation used periodic BC which is only correct for
+        truly periodic systems.  The one-sided Neumann+Dirichlet approach used
+        briefly after the first fix was wrong because it placed φ=0 inside one
+        of the clay layers rather than at the midplane.
+        """
+        from scipy.sparse import lil_matrix
         from scipy.sparse.linalg import spsolve
-        
+
         n = len(charge_density_per_angstrom3)
-        
-        # Convert units: e/Å³ → C/m³
-        e = 1.602e-19  # C
+
+        # --- Unit conversions ---
+        e          = 1.602e-19   # C
+        epsilon_0  = 8.854e-12   # F/m
+        k_B        = 1.381e-23   # J/K
+        dz_m       = dz * 1e-10  # Å → m
+
         charge_density_SI = charge_density_per_angstrom3 * e / (1e-10)**3
-        
-        # Convert dz from Å to m
-        dz_m = dz * 1e-10
-        
-        # Physical constants
-        epsilon_0 = 8.854e-12  # F/m
-        k_B = 1.381e-23  # J/K
-        
-        # RHS: -ρ(z)/(ε₀ε_r)
         rhs = -charge_density_SI / (epsilon_0 * epsilon_r)
-        
-        # Finite difference matrix: d²φ/dz² ≈ (φ[i+1] - 2φ[i] + φ[i-1])/dz²
-        main_diag = -2.0 * np.ones(n) / (dz_m**2)
-        off_diag = 1.0 * np.ones(n-1) / (dz_m**2)
-        
-        A = diags([off_diag, main_diag, off_diag], [-1, 0, 1], shape=(n, n), format='csr')
-        
-        # Periodic boundary conditions
-        A[0, -1] = 1.0 / (dz_m**2)
-        A[-1, 0] = 1.0 / (dz_m**2)
-        
-        # Enforce charge neutrality for periodic BC
-        if abs(np.sum(rhs) * dz_m) > 1e-10:
-            rhs -= np.mean(rhs)
-        
-        # Solve
+
+        # --- Build FD matrix ---
+        inv_dz2 = 1.0 / dz_m**2
+        A = lil_matrix((n, n), dtype=np.float64)
+
+        # Interior rows: standard second-order central difference
+        for i in range(1, n - 1):
+            A[i, i - 1] =  inv_dz2
+            A[i, i]     = -2.0 * inv_dz2
+            A[i, i + 1] =  inv_dz2
+
+        # Row 0 — Neumann dφ/dz = 0 at left edge (inside bottom clay):
+        #   one-sided first-order: (φ[1] - φ[0]) / dz = 0
+        A[0, 0] = -1.0 / dz_m
+        A[0, 1] =  1.0 / dz_m
+        rhs[0]  =  0.0
+
+        # Row n-1 — Neumann dφ/dz = 0 at right edge (inside top clay):
+        #   one-sided first-order: (φ[n-1] - φ[n-2]) / dz = 0
+        A[n - 1, n - 2] = -1.0 / dz_m
+        A[n - 1, n - 1] =  1.0 / dz_m
+        rhs[n - 1]      =  0.0
+
+        # Midplane row — Dirichlet φ = 0 (removes the additive-constant null space
+        # that Neumann-Neumann leaves and pins the physical bulk reference):
+        mid = n // 2
+        A[mid, :]   = 0.0
+        A[mid, mid] = 1.0
+        rhs[mid]    = 0.0
+
+        A = A.tocsr()
+
+        # --- Solve ---
         potential_SI = spsolve(A, rhs)
-        potential_SI = potential_SI - np.mean(potential_SI)
-        
-        # Convert to kT/e units
+
+        # Convert to kT/e units (dimensionless reduced potential)
         potential_kTe = potential_SI * e / (k_B * T)
-        
-        # Calculate electric field: E = -dψ/dz
+
+        # Electric field: E = -dφ/dz  (kT/(e·Å))
         electric_field_kTe = -np.gradient(potential_kTe, dz)
-        
+
         return potential_kTe, electric_field_kTe
     
     def _identify_stern_layer(self, z_centers, ion_densities, surface_position, charge_dict, use_manual_peaks=False):
@@ -4754,12 +6984,15 @@ class ClayOrganicIonWaterAnalysis:
             if best_peaks is not None:
                 peak_positions, peak_densities = best_peaks
                 
-                # Sort peaks by DENSITY (highest first), not by distance
-                sorted_indices = np.argsort(peak_densities)[::-1]  # Descending order
+                # Sort peaks by DISTANCE FROM SURFACE (closest first = IHP, next = OHP)
+                # Do NOT sort by density: for some ions (e.g. K+), the outer-sphere peak
+                # has higher density than the inner-sphere peak, which would swap IHP/OHP.
+                distances = np.abs(np.array(peak_positions) - surface_position)
+                sorted_indices = np.argsort(distances)  # Ascending: closest to surface first
                 sorted_positions = np.array(peak_positions)[sorted_indices]
                 sorted_densities = np.array(peak_densities)[sorted_indices]
                 
-                # IHP = highest peak, OHP = 2nd highest peak
+                # IHP = closest peak to surface (inner sphere), OHP = next closest (outer sphere)
                 ihp_position = sorted_positions[0]
                 ihp_density = sorted_densities[0]
                 ohp_position = sorted_positions[1]
@@ -4767,10 +7000,10 @@ class ClayOrganicIonWaterAnalysis:
                 
                 stern_thickness = abs(ihp_position - ohp_position)
                 
-                print(f"  Stern layer from MANUAL peaks (selected by peak height):")
+                print(f"  Stern layer from MANUAL peaks (selected by distance from surface):")
                 print(f"    Dominant cation: {dominant_cation}")
-                print(f"    Inner Helmholtz Plane (IHP): {ihp_position:.2f} Å (highest peak, density={ihp_density:.4f})")
-                print(f"    Outer Helmholtz Plane (OHP): {ohp_position:.2f} Å (2nd highest peak, density={ohp_density:.4f})")
+                print(f"    Inner Helmholtz Plane (IHP): {ihp_position:.2f} Å (closest to surface, density={ihp_density:.4f})")
+                print(f"    Outer Helmholtz Plane (OHP): {ohp_position:.2f} Å (next closest, density={ohp_density:.4f})")
                 print(f"    Stern layer thickness: {stern_thickness:.2f} Å")
                 
                 return {
@@ -4893,14 +7126,23 @@ class ClayOrganicIonWaterAnalysis:
     
     def _calculate_debye_length(self, z_centers, potential, ion_densities,
                                 surface_position, T, epsilon_r, charge_dict,
-                                bulk_reference_distance, diffuse_layer_start=5.0):
-        """Calculate Debye length from theory and fit
+                                bulk_reference_distance, diffuse_layer_start=5.0,
+                                fit_method='default'):
+        """Calculate Debye length from theory and (optionally) fit.
         
         Parameters
         ----------
         diffuse_layer_start : float
             Distance from surface where diffuse layer begins (typically OHP position).
             Default is 5.0 Å if Stern layer not identified.
+        fit_method : str, default='default'
+            How to fit λ_D from the MD potential:
+            'default'           – exponential fit over full diffuse layer (original behaviour)
+            'theoretical_only'  – skip fitting; return only theoretical λ_D (recommended for
+                                  I ≥ 0.34 M where charge inversion makes fits meaningless)
+            'fit_far'           – exponential fit restricted to d > 12 Å (beyond inversion)
+            'gouy_chapman'      – non-linear Gouy-Chapman fit (good for ψ₀ > 25 mV)
+            'charge_decay'      – log-linear fit of |ρ(z)| decay (least sensitive to ψ ref)
         """
         
         # Physical constants
@@ -4971,6 +7213,10 @@ class ClayOrganicIonWaterAnalysis:
                     'charge': charge
                 }
         
+        # Ionic strength in mol/L — used for charge-inversion regime check
+        # I_SI is in ions/m³ (half-sum c_i z_i²); 1 mol/L = N_A * 1000 ions/m³
+        ionic_strength_M = ionic_strength_SI / (N_A * 1000)
+
         # Debye length: λ_D = sqrt(ε₀ ε_r k_B T / (e² Σ c_i z_i²))
         if ionic_strength_SI > 0:
             lambda_D_theory = np.sqrt(epsilon_0 * epsilon_r * k_B * T / (e**2 * 2 * ionic_strength_SI))
@@ -4980,29 +7226,85 @@ class ClayOrganicIonWaterAnalysis:
         
         print(f"  Theoretical Debye length:")
         print(f"    λ_D = {lambda_D_theory_angstrom:.2f} Å")
+        print(f"    Ionic strength: {ionic_strength_M:.4f} M")
+        if ionic_strength_M >= 0.34:
+            print(f"    ⚠  I ≥ 0.34 M — charge inversion regime (Bourg & Sposito 2011 §3.4)")
+            print(f"       Exponential λ_D fit will not be physically meaningful.")
+            print(f"       See SCIENTIFIC HIGHLIGHTS at end of output for details.")
         print(f"  Bulk ion concentrations:")
         for ion_name, data in bulk_concentrations.items():
             # Only print ions with measurable concentration (> 0.0001 M)
             if data['concentration_M'] > 0.0001:
                 print(f"    {ion_name}: {data['concentration_M']:.4f} M (z={data['charge']:+.0f})")
-        
+
+        # ---- alternative fit methods (Solutions A / B / C / D) ----
+        _base = {
+            'lambda_D_theoretical': lambda_D_theory_angstrom,
+            'ionic_strength': 2 * ionic_strength_SI,
+            'ionic_strength_M': ionic_strength_M,
+            'bulk_concentrations': bulk_concentrations,
+        }
+
+        if fit_method == 'theoretical_only':
+            print(f"  fit_method='theoretical_only': skipping exponential fit.")
+            return {**_base, 'lambda_D_fitted': None, 'fit_successful': False,
+                    'note': 'Theoretical only (Bourg & Sposito 2011 §3.4)'}
+
+        if fit_method == 'fit_far':
+            res = self._debye_fit_far(z_centers, potential, surface_position,
+                                      lambda_D_theory_angstrom)
+            if res:
+                return {**_base, 'lambda_D_fitted': res[0], 'r_squared': res[1],
+                        'fit_successful': True, 'fit_method': 'fit_far'}
+            return {**_base, 'lambda_D_fitted': None, 'fit_successful': False}
+
+        if fit_method == 'gouy_chapman':
+            res = self._debye_gouy_chapman(z_centers, potential, surface_position,
+                                           lambda_D_theory_angstrom, T)
+            if res:
+                return {**_base, 'lambda_D_fitted': res[0], 'r_squared': res[1],
+                        'psi0_fitted_mV': res[2], 'fit_successful': True,
+                        'fit_method': 'gouy_chapman'}
+            return {**_base, 'lambda_D_fitted': None, 'fit_successful': False}
+
+        if fit_method == 'charge_decay':
+            charge_density = results['charge_density'] if hasattr(self, '_last_charge_density') else None
+            # fall back gracefully if charge density not passed
+            try:
+                _cd = self._last_charge_density
+            except AttributeError:
+                print("  ⚠️  charge_decay: charge density not available, falling back to default fit")
+                fit_method = 'default'
+            else:
+                res = self._debye_charge_decay(z_centers, _cd, surface_position,
+                                               lambda_D_theory_angstrom)
+                if res:
+                    return {**_base, 'lambda_D_fitted': res[0], 'r_squared': res[1],
+                            'fit_successful': True, 'fit_method': 'charge_decay'}
+                return {**_base, 'lambda_D_fitted': None, 'fit_successful': False}
+
+        # ---- default: full-diffuse-layer exponential fit ----
         # 2. Fitted Debye length from potential decay
-        # Find diffuse layer region where exponential decay is strongest
-        # Start from OHP (end of Stern layer) and extend to where decay completes
-        # For λ_D ~ 3 Å, decay is complete within ~10-12 Å (3-4 × λ_D)
-        # Direction depends on surface position
+        # Fit over the full available diffuse layer — from the OHP out to
+        # 2 Å before the midplane (z=0).  The old 7 Å window covered only
+        # ~1.5 × λ_D, which is too short for a reliable exponential fit.
+        # The diffuse layer in this box is ~19 Å wide (OHP at ~7 Å from surface,
+        # midplane at ~26 Å from surface), so extending to the midplane gives
+        # ~4 × λ_D — enough to characterize the decay accurately.
         is_top_surface = surface_position > 0
-        
-        diffuse_end = diffuse_layer_start + 7.0  # 7 Å range for fitting
-        
+
+        _midplane_buffer = 2.0   # Å — avoid the midplane node (φ pinned to 0)
+
         if is_top_surface:
-            # Top surface: look inward (below surface)
-            fit_mask = (z_centers < surface_position - diffuse_layer_start) & \
-                      (z_centers > surface_position - diffuse_end)
+            # Top surface: diffuse layer runs from (surface − OHP) toward z=0
+            z_diff_near = surface_position - diffuse_layer_start   # OHP z-coord
+            z_diff_far  = _midplane_buffer                          # near midplane
+            fit_mask = (z_centers < z_diff_near) & (z_centers > z_diff_far)
         else:
-            # Bottom surface: look upward (above surface)
-            fit_mask = (z_centers > surface_position + diffuse_layer_start) & \
-                      (z_centers < surface_position + diffuse_end)
+            # Bottom surface: diffuse layer runs from (surface + OHP) toward z=0
+            z_diff_near = surface_position + diffuse_layer_start   # OHP z-coord
+            z_diff_far  = -_midplane_buffer                         # near midplane
+            fit_mask = (z_centers > z_diff_near) & (z_centers < z_diff_far)
         
         if np.sum(fit_mask) > 5:
             # Use absolute distance from surface for fitting
@@ -5049,6 +7351,7 @@ class ClayOrganicIonWaterAnalysis:
                         'lambda_D_theoretical': lambda_D_theory_angstrom,
                         'lambda_D_fitted': lambda_D_fitted,
                         'ionic_strength': 2 * ionic_strength_SI,
+                        'ionic_strength_M': ionic_strength_M,
                         'bulk_concentrations': bulk_concentrations,
                         'fit_successful': fit_successful
                     }
@@ -5061,6 +7364,7 @@ class ClayOrganicIonWaterAnalysis:
                 'lambda_D_theoretical': lambda_D_theory_angstrom,
                 'lambda_D_fitted': lambda_D_fitted,
                 'ionic_strength': 2 * ionic_strength_SI,
+                'ionic_strength_M': ionic_strength_M,
                 'bulk_concentrations': bulk_concentrations,
                 'fit_successful': fit_successful
             }
@@ -5069,10 +7373,152 @@ class ClayOrganicIonWaterAnalysis:
             return {
                 'lambda_D_theoretical': lambda_D_theory_angstrom,
                 'lambda_D_fitted': None,
+                'ionic_strength_M': ionic_strength_M if 'ionic_strength_M' in dir() else None,
                 'bulk_concentrations': bulk_concentrations,
                 'fit_successful': False
             }
-    
+
+    # -- alternative fitting helpers (Solutions B / C / D from Bourg guide) --
+
+    def _debye_fit_far(self, z_centers, potential, surface_position,
+                       lambda_D_theory_angstrom):
+        """Fit λ_D using only the region d > 12 Å from surface.
+
+        Solution B (Bourg & Sposito 2011 guide): charge inversion from Fig. 8
+        typically resolves within ~12 Å; fitting beyond that gives a cleaner
+        exponential.  Still unreliable at I ≥ 0.34 M but better than fitting
+        from the OHP.
+        """
+        from scipy.optimize import curve_fit
+
+        FIT_START = 12.0   # Å — beyond typical charge-inversion distance
+        FIT_END   = 25.0   # Å — before the opposite-surface contribution
+
+        is_top = surface_position > 0
+        d_all  = surface_position - z_centers if is_top else z_centers - surface_position
+        mask   = (d_all >= FIT_START) & (d_all <= FIT_END)
+
+        if np.sum(mask) < 10:
+            print(f"  ⚠️  fit_far: only {np.sum(mask)} points in [{FIT_START},{FIT_END}] Å — skipping")
+            return None
+
+        d_fit   = d_all[mask]
+        psi_fit = np.abs(potential[mask])
+
+        if not np.all(np.diff(psi_fit) <= 0):
+            print(f"  ⚠️  fit_far: |ψ| not monotonic beyond {FIT_START} Å — charge inversion persists")
+
+        def _exp(d, psi0, lam): return psi0 * np.exp(-d / lam)
+        try:
+            p0     = [psi_fit[0], lambda_D_theory_angstrom if np.isfinite(lambda_D_theory_angstrom) else 10.0]
+            popt, _= curve_fit(_exp, d_fit, psi_fit, p0=p0, bounds=([0, 1.0], [np.inf, 50.0]), maxfev=10000)
+            lam_fit = popt[1]
+            psi_pred = _exp(d_fit, *popt)
+            ss_res = np.sum((psi_fit - psi_pred)**2)
+            ss_tot = np.sum((psi_fit - np.mean(psi_fit))**2)
+            r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
+            print(f"  fit_far  λ_D = {lam_fit:.2f} Å  (R²={r2:.3f}, region {FIT_START}–{FIT_END} Å)")
+            if r2 < 0.9:
+                print(f"  ⚠️  fit_far: R²={r2:.3f} < 0.9 — potential may still be non-exponential")
+            return lam_fit, r2
+        except Exception as exc:
+            print(f"  ⚠️  fit_far failed: {exc}")
+            return None
+
+    def _debye_gouy_chapman(self, z_centers, potential, surface_position,
+                             lambda_D_theory_angstrom, T=300.0):
+        """Fit λ_D using the non-linear Gouy-Chapman equation.
+
+        Solution C: for ψ₀ > 25 mV the linearised Poisson-Boltzmann breaks
+        down and the full GC form should be used.  For symmetric 1:1
+        electrolytes:
+
+            ψ(d) = (4kT/e) · atanh[ γ · exp(−κd) ]
+            γ    = tanh(eψ₀ / 4kT)
+            κ    = 1/λ_D
+        """
+        from scipy.optimize import curve_fit
+
+        kT_e  = 8.617e-5 * T   # kT in eV  (= kT/e in Volts)
+
+        def _gc(d, psi0_kTe, kappa):
+            """d in Å, psi0 in kT/e units, kappa in 1/Å; returns kT/e."""
+            gamma = np.tanh(psi0_kTe / 4.0)
+            # clip exp to avoid overflow before tanh rescues it
+            arg   = np.clip(-kappa * d, -50.0, 50.0)
+            return 4.0 * np.arctanh(np.clip(gamma * np.exp(arg), -0.9999, 0.9999))
+
+        is_top = surface_position > 0
+        d_all  = surface_position - z_centers if is_top else z_centers - surface_position
+        mask   = (d_all > 5.0) & (d_all < 25.0)
+
+        if np.sum(mask) < 10:
+            print(f"  ⚠️  gouy_chapman: insufficient points in fit window — skipping")
+            return None
+
+        d_fit   = d_all[mask]
+        psi_fit = potential[mask]   # already in kT/e from Poisson solver
+
+        kappa0 = 1.0 / lambda_D_theory_angstrom if np.isfinite(lambda_D_theory_angstrom) else 0.1
+        p0 = [np.max(np.abs(psi_fit)), kappa0]
+        try:
+            popt, _ = curve_fit(_gc, d_fit, psi_fit, p0=p0,
+                                bounds=([0, 0.01], [20.0, 2.0]), maxfev=10000)
+            psi0_fit, kappa_fit = popt
+            lam_fit = 1.0 / kappa_fit
+            psi_pred = _gc(d_fit, *popt)
+            ss_res = np.sum((psi_fit - psi_pred)**2)
+            ss_tot = np.sum((psi_fit - np.mean(psi_fit))**2)
+            r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
+            psi0_mV = psi0_fit * kT_e * 1000          # convert kT/e → mV
+            print(f"  gouy_chapman  λ_D = {lam_fit:.2f} Å  ψ₀ = {psi0_mV:.1f} mV  (R²={r2:.3f})")
+            if psi0_mV < 25:
+                print(f"  ℹ️  gouy_chapman: ψ₀ < 25 mV — linear PB may be adequate")
+            return lam_fit, r2, psi0_mV
+        except Exception as exc:
+            print(f"  ⚠️  gouy_chapman fit failed: {exc}")
+            return None
+
+    def _debye_charge_decay(self, z_centers, charge_density, surface_position,
+                             lambda_D_theory_angstrom):
+        """Fit λ_D from log-linear decay of |ρ(z)|.
+
+        Solution D: charge density decays to zero independently of the
+        potential reference, making it less sensitive to the Dirichlet
+        midplane condition.  Fits are restricted to d ∈ [12, 25] Å to
+        avoid the charge-inversion region.
+        """
+        from scipy import stats as _stats
+
+        FIT_START = 12.0
+        FIT_END   = 25.0
+
+        is_top = surface_position > 0
+        d_all  = surface_position - z_centers if is_top else z_centers - surface_position
+        mask   = (d_all >= FIT_START) & (d_all <= FIT_END)
+
+        if np.sum(mask) < 10:
+            print(f"  ⚠️  charge_decay: only {np.sum(mask)} points in [{FIT_START},{FIT_END}] Å — skipping")
+            return None
+
+        d_fit  = d_all[mask]
+        rho    = np.abs(charge_density[mask])
+        rho    = np.where(rho < 1e-10, 1e-10, rho)   # guard log(0)
+        slope, intercept, r, *_ = _stats.linregress(d_fit, np.log(rho))
+
+        if slope >= 0:
+            print(f"  ⚠️  charge_decay: slope={slope:.4f} ≥ 0 (charge density not decaying)")
+            return None
+
+        lam_fit = -1.0 / slope
+        r2 = r**2
+        print(f"  charge_decay  λ_D = {lam_fit:.2f} Å  (R²={r2:.3f}, region {FIT_START}–{FIT_END} Å)")
+        if r2 < 0.9:
+            print(f"  ⚠️  charge_decay: R²={r2:.3f} < 0.9 — decay may not be exponential")
+        if lam_fit > 2 * lambda_D_theory_angstrom or lam_fit < 0.5 * lambda_D_theory_angstrom:
+            print(f"  ⚠️  charge_decay: λ_D = {lam_fit:.2f} Å deviates > 2× from theory — charge inversion likely")
+        return lam_fit, r2
+
     def _classify_adsorption_modes(self, ion_densities, z_centers, surface_position,
                                    stern_layer, n_frames, box_x, box_y, z_bin_width):
         """Classify ions into inner-sphere, outer-sphere, and diffuse layer"""
@@ -5282,9 +7728,12 @@ class ClayOrganicIonWaterAnalysis:
             # Bulk concentration
             c_bulk = np.mean(density_MD[bulk_mask])
             
-            # Gouy-Chapman: c(z) = c_bulk * exp(-z * e * ψ(z) / (k_B * T))
-            # ψ in kT/e, so: c(z) = c_bulk * exp(-z * ψ(z))
-            c_GC = c_bulk * np.exp(-charge * potential_MD)
+            # Gouy-Chapman: c(z) = c_bulk * exp(-charge * ψ(z))
+            # ψ in kT/e. Clip the argument to [-50, 50] to prevent float64
+            # overflow (exp > 5e21) and underflow: at |arg|=50 the factor is
+            # already 5e21 / 2e-22, far outside any physical density range.
+            _gc_arg = np.clip(-charge * potential_MD, -50.0, 50.0)
+            c_GC = c_bulk * np.exp(_gc_arg)
             
             gc_ion_densities[ion_name] = c_GC
             
@@ -6597,6 +9046,8 @@ class ClayOrganicIonWaterAnalysis:
                     group_positions_raw = group_atoms.positions
                     group_positions = group_positions_raw.copy()
                     group_positions[:, 2] -= z_offset
+                    _box_x = ts.dimensions[0]
+                    _box_y = ts.dimensions[1]
                     
                     # Count atoms in each cavity
                     for cavity_idx, cavity_center in enumerate(ring_centers):
@@ -6604,10 +9055,12 @@ class ClayOrganicIonWaterAnalysis:
                         if len(group_positions) > 0:
                             group_com = np.mean(group_positions, axis=0)
                             
-                            # XY distance from cavity center
-                            xy_distance = np.linalg.norm(
-                                group_positions[:, :2] - cavity_center[:2], axis=1
-                            )
+                            # XY distance from cavity center (PBC minimum image)
+                            _dx = group_positions[:, 0] - cavity_center[0]
+                            _dy = group_positions[:, 1] - cavity_center[1]
+                            _dx -= _box_x * np.round(_dx / _box_x)
+                            _dy -= _box_y * np.round(_dy / _box_y)
+                            xy_distance = np.sqrt(_dx**2 + _dy**2)
                             
                             # Z distance - cylinder extends toward z=0
                             z_distance = group_positions[:, 2] - cavity_center[2]
@@ -6631,9 +9084,10 @@ class ClayOrganicIonWaterAnalysis:
                             if compute_orientation and n_atoms_in_cavity > 0:
                                 # Find minimum distance from any atom in this group to cavity center
                                 atoms_in_cavity = group_positions[in_cavity_mask]
-                                distances_to_cavity = np.linalg.norm(
-                                    atoms_in_cavity - cavity_center, axis=1
-                                )
+                                _delta = atoms_in_cavity - cavity_center
+                                _delta[:, 0] -= _box_x * np.round(_delta[:, 0] / _box_x)
+                                _delta[:, 1] -= _box_y * np.round(_delta[:, 1] / _box_y)
+                                distances_to_cavity = np.linalg.norm(_delta, axis=1)
                                 min_distance = np.min(distances_to_cavity)
                                 
                                 # Update if this is closer than previous groups
@@ -7383,11 +9837,11 @@ class ClayOrganicIonWaterAnalysis:
         # Get clay atoms
         try:
             # Mg atoms
-            mg_atoms = self.u.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
+            mg_atoms = self.u.select_atoms("resname MMT and (name Mgo or name MGO)")
             print(f"Found {len(mg_atoms)} Mg atoms")
             
             # Si atoms  
-            si_atoms = self.u.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
+            si_atoms = self.u.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
             print(f"Found {len(si_atoms)} Si atoms")
             
             if len(mg_atoms) == 0 and len(si_atoms) == 0:
@@ -7665,10 +10119,10 @@ class ClayOrganicIonWaterAnalysis:
                 self.u.trajectory[frame_idx]
                 
                 # Get Si atoms (always split between upper/lower in cleaved systems)
-                si_atoms = self.u.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
+                si_atoms = self.u.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
                 
                 # Get Mg atoms (variable distribution between frames)
-                mg_atoms = self.u.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
+                mg_atoms = self.u.select_atoms("resname MMT and (name Mgo or name MGO)")
                 
                 if len(si_atoms) > 0:
                     si_z = si_atoms.positions[:, 2].copy()
@@ -7696,8 +10150,8 @@ class ClayOrganicIonWaterAnalysis:
             if len(si_positions) == 0 and len(mg_positions) == 0:
                 print("❌ CLAY DETECTION FAILED: No Si or Mg atoms found")
                 print("   Checked atom selections:")
-                print("   - Si: 'resname MMT and (name Si or name SI or name Sio or name SIO)'")
-                print("   - Mg: 'resname MMT and (name Mgo or name MGO or name Mg or name MG)'")
+                print("   - Si: 'resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)'")
+                print("   - Mg: 'resname MMT and (name Mgo or name MGO)'")
                 return None
             
             print(f"✅ Found clay atoms:")

@@ -206,7 +206,10 @@ class MolecularAnalysisPlotter:
                           # Figure export control
                           save_fig=False, filename='rdf_comparison.png',
                           dpi=300, figsize=(10, 6), bbox_inches='tight',
-                          transparent_bg=False):
+                          transparent_bg=False,
+                          # Secondary axis control
+                          Use_Secondary=False, Secondary_RDF=None,
+                          secondary_ylabel='g(r)'):
         """
         Plot multiple RDFs on the same axes for comparison with extensive formatting control
         
@@ -354,6 +357,10 @@ class MolecularAnalysisPlotter:
         """
         
         fig, ax = plt.subplots(figsize=figsize)
+
+        # Secondary axis setup
+        secondary_set = set(Secondary_RDF) if (Use_Secondary and Secondary_RDF) else set()
+        ax2 = ax.twinx() if secondary_set else None
         
         # Generate colors if not provided
         if colors is None:
@@ -416,15 +423,18 @@ class MolecularAnalysisPlotter:
             # Get display label (use custom if provided)
             display_label = custom_labels.get(label, label) if custom_labels else label
             
+            # Route to primary or secondary axis
+            target_ax = ax2 if (ax2 is not None and label in secondary_set) else ax
+
             # Plot line
-            ax.plot(bins, rdf, label=display_label, color=color, linewidth=lw,
+            target_ax.plot(bins, rdf, label=display_label, color=color, linewidth=lw,
                    linestyle=ls, alpha=line_alpha,
                    marker=marker, markersize=markersize, 
                    markevery=max(1, len(bins)//20) if marker else None)
             
             # Fill under curve if requested
             if fill_under_curves:
-                ax.fill_between(bins, rdf, alpha=fill_alpha, color=color)
+                target_ax.fill_between(bins, rdf, alpha=fill_alpha, color=color)
         
         # Title
         if show_title:
@@ -440,10 +450,23 @@ class MolecularAnalysisPlotter:
         if show_minor_ticks:
             ax.minorticks_on()
             ax.tick_params(which='minor', direction=tick_direction)
+
+        # Secondary axis formatting
+        if ax2 is not None:
+            ax2.set_ylabel(secondary_ylabel, fontsize=label_fontsize, fontweight=label_fontweight)
+            ax2.tick_params(axis='y', labelsize=tick_fontsize, direction=tick_direction)
+            if show_minor_ticks:
+                ax2.minorticks_on()
         
-        # Legend
+        # Legend — combine handles from both axes
         if show_legend:
-            legend = ax.legend(loc=legend_loc, framealpha=legend_framealpha, 
+            handles1, labels1 = ax.get_legend_handles_labels()
+            if ax2 is not None:
+                handles2, labels2 = ax2.get_legend_handles_labels()
+                handles1 = handles1 + handles2
+                labels1  = labels1  + labels2
+            legend = ax.legend(handles1, labels1, loc=legend_loc,
+                              framealpha=legend_framealpha,
                               fontsize=legend_fontsize, ncol=legend_ncol)
             # Set legend text font weight
             for text in legend.get_texts():
@@ -469,8 +492,1709 @@ class MolecularAnalysisPlotter:
         
         return fig, ax
     
-    def plot_rdf_grid(self, rdf_dict, ncols=2, title='RDF Collection',
-                     xlim=None, ylim=None, save_fig=False, 
+    def display_peak_statistics(self, peak_stats, title='RDF Peak Statistics',
+                               sort_by='pair', ascending=True, 
+                               float_format='%.3f', show_index=False,
+                               peak_height_threshold=None, max_peaks=None,
+                               show_percentile=None, percentile_per_pair=False,
+                               percentile_metric='height_gr'):
+        """
+        Display peak statistics table in a formatted, readable way.
+        
+        Takes peak statistics from analyze_rdf_peaks() and displays them
+        as a nicely formatted pandas DataFrame table.
+        
+        Parameters
+        ----------
+        peak_stats : pandas.DataFrame or dict
+            Peak statistics from analyze_rdf_peaks(). If dict, converted to DataFrame.
+        title : str, default='RDF Peak Statistics'
+            Title to print above the table.
+        sort_by : str or list, default='pair'
+            Column(s) to sort by. Options: 'pair', 'peak_number', 'position_angstrom',
+            'height_gr', 'fwhm_angstrom', 'area', 'prominence'.
+        ascending : bool, default=True
+            Sort order (True = ascending, False = descending).
+        float_format : str, default='%.3f'
+            Format string for floating point numbers.
+        show_index : bool, default=False
+            Whether to show DataFrame index in output.
+        peak_height_threshold : float, optional
+            Minimum peak height (g(r)) to display. Filters out smaller peaks.
+        max_peaks : int, optional
+            Maximum number of peaks to display per pair. Shows top N peaks.
+        show_percentile : float, optional
+            Show only top X percentile of peaks. E.g., 90 shows top 10% of peaks.
+            Range: 0-100. Filters are applied in order: threshold → percentile → max_peaks.
+        percentile_per_pair : bool, default False
+            If True, apply percentile filter within each pair separately.
+            If False, apply percentile filter globally across all peaks.
+        percentile_metric : str, default 'height_gr'
+            Column to use for percentile calculation. Options: 'height_gr', 
+            'prominence', 'area', 'fwhm_angstrom'.
+            
+        Returns
+        -------
+        pandas.DataFrame
+            The formatted peak statistics table.
+            
+        Examples
+        --------
+        >>> peak_stats = analysis.analyze_rdf_peaks(rdf_ions)
+        >>> 
+        >>> # Show only top 10% of peaks globally
+        >>> plotter.display_peak_statistics(
+        ...     peak_stats,
+        ...     show_percentile=90
+        ... )
+        >>> 
+        >>> # Show top 20% within each pair, min 1.5 height
+        >>> plotter.display_peak_statistics(
+        ...     peak_stats,
+        ...     show_percentile=80,
+        ...     percentile_per_pair=True,
+        ...     peak_height_threshold=1.5
+        ... )
+        >>> 
+        >>> # Combined filters
+        >>> plotter.display_peak_statistics(
+        ...     peak_stats,
+        ...     sort_by=['pair', 'peak_number'],
+        ...     peak_height_threshold=1.5,
+        ...     show_percentile=90,
+        ...     max_peaks=3
+        ... )
+        """
+        import pandas as pd
+        
+        # Convert to DataFrame if needed
+        if isinstance(peak_stats, dict):
+            if 'peaks' in peak_stats:
+                df = pd.DataFrame(peak_stats['peaks'])
+            else:
+                df = pd.DataFrame(peak_stats)
+        else:
+            df = peak_stats.copy()
+        
+        # Apply height threshold filter
+        if peak_height_threshold is not None:
+            if 'height_gr' in df.columns:
+                df = df[df['height_gr'] >= peak_height_threshold]
+            else:
+                print(f"Warning: 'height_gr' column not found, skipping height threshold filter")
+        
+        # Apply percentile filter
+        if show_percentile is not None:
+            if percentile_metric not in df.columns:
+                print(f"Warning: '{percentile_metric}' column not found, skipping percentile filter")
+            elif len(df) > 0:
+                if percentile_per_pair and 'pair' in df.columns:
+                    # Per-pair percentile: keep top X% within each pair
+                    def filter_percentile(group):
+                        if len(group) == 0:
+                            return group
+                        threshold = group[percentile_metric].quantile(show_percentile / 100.0)
+                        return group[group[percentile_metric] >= threshold]
+                    df = df.groupby('pair', group_keys=False).apply(filter_percentile).reset_index(drop=True)
+                else:
+                    # Global percentile: keep top X% across all peaks
+                    threshold = df[percentile_metric].quantile(show_percentile / 100.0)
+                    df = df[df[percentile_metric] >= threshold]
+        
+        # Apply max_peaks filter per pair
+        if max_peaks is not None and 'pair' in df.columns:
+            # Sort by height within each pair to get top peaks
+            df = df.sort_values(['pair', 'height_gr'], ascending=[True, False])
+            df = df.groupby('pair').head(max_peaks).reset_index(drop=True)
+        
+        # Sort - check list first to avoid unhashable type error
+        if isinstance(sort_by, list):
+            df = df.sort_values(by=sort_by, ascending=ascending)
+        elif sort_by and sort_by in df.columns:
+            df = df.sort_values(by=sort_by, ascending=ascending)
+        
+        # Print title
+        print(f"\n{'=' * 80}")
+        print(f"{title:^80}")
+        print(f"{'=' * 80}\n")
+        
+        # Configure pandas display options
+        pd.set_option('display.max_columns', None)
+        pd.set_option('display.width', None)
+        pd.set_option('display.max_colwidth', 20)
+        
+        # Display table
+        print(df.to_string(index=show_index, float_format=float_format))
+        print(f"\n{'=' * 80}")
+        print(f"Total peaks: {len(df)}")
+        print(f"{'=' * 80}\n")
+        
+        return df
+    
+    def plot_rdf_with_peak_markers(self, rdf_results, peak_stats=None, pair_name=None,
+                                  title='RDF with Peak Annotations',
+                                  xlabel=r'Distance ($\AA$)', ylabel='g(r)',
+                                  xlim=None, ylim=None, 
+                                  mark_peaks=True, mark_fwhm=True, mark_area=False,
+                                  peak_color='red', fwhm_color='orange', area_color='lightblue',
+                                  linewidth=2.0, peak_marker='o', peak_markersize=8,
+                                  annotate_peaks=True, annotation_offset=(0.1, 0.1),
+                                  max_labeled_peaks=None, label_height_threshold=None,
+                                  show_percentile=None, percentile_per_pair=False,
+                                  percentile_metric='height_gr',
+                                  figsize=(10, 6), dpi=100,
+                                  save_fig=False, filename='rdf_with_peaks.png',
+                                  colors=None, alpha=0.8):
+        """
+        Plot RDF with peak positions, FWHM bars, and optional peak area shading.
+        
+        Visualizes peak analysis results overlaid on the RDF curve. Shows peak
+        maxima, full width at half maximum (FWHM), and optionally shades the
+        area under each peak.
+        
+        Supports plotting multiple RDFs on the same axes by passing lists or dicts.
+        
+        Parameters
+        ----------
+        rdf_results : Results object, dict, or list
+            Single RDF or multiple RDFs. Can be:
+            - Single Results object with .bins and .rdf attributes
+            - Single dict with 'bins' and 'rdf' keys
+            - List of Results objects or dicts (requires pair_name as list)
+            - Dict of {pair_name: rdf_result} for multiple RDFs
+        peak_stats : pandas.DataFrame or dict, optional
+            Peak statistics from analyze_rdf_peaks(). If None, no peaks marked.
+        pair_name : str or list of str, optional
+            For single RDF: str with pair name.
+            For multiple RDFs: list of pair names matching rdf_results list.
+            Not needed if rdf_results is a dict (keys are used as pair names).
+        title : str, default='RDF with Peak Annotations'
+            Plot title.
+        xlabel, ylabel : str
+            Axis labels.
+        xlim, ylim : tuple, optional
+            Axis limits as (min, max).
+        mark_peaks : bool, default=True
+            Whether to mark peak positions with markers.
+        mark_fwhm : bool, default=True
+            Whether to show FWHM as horizontal bars at half maximum.
+        mark_area : bool, default=False
+            Whether to shade area under peaks.
+        peak_color : str, default='red'
+            Color for peak markers.
+        fwhm_color : str, default='orange'
+            Color for FWHM bars.
+        area_color : str, default='lightblue'
+            Fill color for peak areas.
+        linewidth : float, default=2.0
+            Line width for RDF curve.
+        peak_marker : str, default='o'
+            Marker style for peaks.
+        peak_markersize : float, default=8
+            Size of peak markers.
+        annotate_peaks : bool, default=True
+            Whether to add text annotations for peak numbers.
+        annotation_offset : tuple, default=(0.1, 0.1)
+            (x, y) offset for peak annotations in data coordinates.
+        max_labeled_peaks : int, optional
+            Maximum number of peaks to show per RDF (markers, FWHM, labels, areas).
+            If None, shows all peaks. Peaks are selected by height (tallest first).
+            Example: max_labeled_peaks=3 shows only the 3 tallest peaks.
+        label_height_threshold : float, optional
+            Minimum peak height (g(r) value) required for showing peaks.
+            Peaks below this threshold won't be shown (no markers, FWHM, or labels).
+            Example: label_height_threshold=2.0 only shows peaks with g(r) >= 2.0
+        show_percentile : float, optional
+            Show only top X percentile of peaks. E.g., 90 shows top 10% of peaks.
+            Range: 0-100. Applied per RDF pair after threshold filtering.
+        percentile_per_pair : bool, default False
+            If True, apply percentile filter within each pair separately.
+            If False, apply percentile filter globally across all peaks.
+        percentile_metric : str, default 'height_gr'
+            Column to use for percentile calculation. Options: 'height_gr', 
+            'prominence', 'area', 'fwhm_angstrom'.
+        figsize : tuple, default=(10, 6)
+            Figure size (width, height) in inches.
+        dpi : int, default=100
+            Figure resolution.
+        save_fig : bool, default=False
+            Whether to save figure to file.
+        filename : str, default='rdf_with_peaks.png'
+            Output filename if save_fig=True.
+        colors : list of str, optional
+            Colors for multiple RDF curves. If None, uses default color cycle.
+        alpha : float, default=0.8
+            Transparency for RDF curves when plotting multiple.
+            
+        Returns
+        -------
+        fig, ax : matplotlib figure and axes
+            
+        Examples
+        --------
+        >>> # Single RDF
+        >>> rdf_na = analysis.molecular_rdf(['name O1'], ['name NA'])['O1-NA']
+        >>> peaks = analysis.analyze_rdf_peaks({'O1-NA': rdf_na})
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=rdf_na,
+        ...     peak_stats=peaks,
+        ...     pair_name='O1-NA',
+        ...     mark_fwhm=True
+        ... )
+        >>> 
+        >>> # Multiple RDFs as dict
+        >>> rdf_dict = {
+        ...     'O1-NA': rdf_CA['O1-NA'],
+        ...     'O3-NA': rdf_CA['O3-NA']
+        ... }
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=rdf_dict,
+        ...     peak_stats=peak_stats,
+        ...     mark_fwhm=True
+        ... )
+        >>> 
+        >>> # Multiple RDFs as list
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=[rdf_CA['O1-NA'], rdf_CA['O3-NA']],
+        ...     pair_name=['O1-NA', 'O3-NA'],
+        ...     peak_stats=peak_stats,
+        ...     mark_fwhm=True
+        ... )
+        >>> 
+        >>> # Limit peak labels to avoid clutter (only 3 tallest peaks per RDF)
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=rdf_dict,
+        ...     peak_stats=peak_stats,
+        ...     max_labeled_peaks=3,  # Only show 3 tallest peaks (markers+labels)
+        ...     mark_fwhm=True
+        ... )
+        >>> 
+        >>> # Only show peaks above intensity threshold
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=rdf_dict,
+        ...     peak_stats=peak_stats,
+        ...     label_height_threshold=2.0,  # Only show peaks with g(r) >= 2.0
+        ...     mark_fwhm=True
+        ... )
+        >>> 
+        >>> # Show only top 10% of peaks globally
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=rdf_dict,
+        ...     peak_stats=peak_stats,
+        ...     show_percentile=90,
+        ...     mark_fwhm=True
+        ... )
+        >>> 
+        >>> # Combined filters: absolute threshold + percentile + max peaks
+        >>> plotter.plot_rdf_with_peak_markers(
+        ...     rdf_results=rdf_dict,
+        ...     peak_stats=peak_stats,
+        ...     label_height_threshold=1.5,
+        ...     show_percentile=90,
+        ...     max_labeled_peaks=3,
+        ...     mark_fwhm=False
+        ... )
+        """
+        import pandas as pd
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Handle different input formats for rdf_results
+        # ═══════════════════════════════════════════════════════════════════
+        rdf_dict = {}
+        
+        # Case 1: Dictionary of RDFs
+        if isinstance(rdf_results, dict) and all(isinstance(k, str) for k in rdf_results.keys()):
+            if 'bins' in rdf_results and 'rdf' in rdf_results:
+                # Single RDF as dict with 'bins' and 'rdf' keys
+                if pair_name is None:
+                    pair_name = 'RDF'
+                rdf_dict = {pair_name: rdf_results}
+            else:
+                # Dict of multiple RDFs
+                rdf_dict = rdf_results
+        
+        # Case 2: List of RDFs
+        elif isinstance(rdf_results, list):
+            if pair_name is None:
+                pair_name = [f'RDF_{i+1}' for i in range(len(rdf_results))]
+            elif isinstance(pair_name, str):
+                # Single pair_name for multiple RDFs - add index
+                pair_name = [f'{pair_name}_{i+1}' for i in range(len(rdf_results))]
+            
+            if not isinstance(pair_name, list) or len(pair_name) != len(rdf_results):
+                raise ValueError(f"pair_name must be a list of same length as rdf_results. "
+                               f"Got {len(pair_name)} names for {len(rdf_results)} RDFs.")
+            
+            for pname, rdf_res in zip(pair_name, rdf_results):
+                rdf_dict[pname] = rdf_res
+        
+        # Case 3: Single RDF object
+        else:
+            if pair_name is None:
+                pair_name = 'RDF'
+            rdf_dict = {pair_name: rdf_results}
+        
+        # Create figure
+        fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
+        
+        # Set up colors for multiple RDFs
+        if colors is None:
+            from matplotlib import cm
+            from matplotlib.colors import to_rgba
+            if len(rdf_dict) <= 10:
+                colors = plt.cm.tab10.colors
+            else:
+                colors = plt.cm.tab20.colors
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Plot each RDF
+        # ═══════════════════════════════════════════════════════════════════
+        for idx, (pname, rdf_res) in enumerate(rdf_dict.items()):
+            # Extract RDF data
+            if hasattr(rdf_res, 'bins'):
+                bins = rdf_res.bins
+                rdf = rdf_res.rdf
+            else:
+                bins = rdf_res['bins']
+                rdf = rdf_res['rdf']
+            
+            # Select color
+            color = colors[idx % len(colors)]
+            line_alpha = alpha if len(rdf_dict) > 1 else 1.0
+            
+            # Plot RDF curve
+            ax.plot(bins, rdf, linewidth=linewidth, color=color, 
+                   label=pname, zorder=2, alpha=line_alpha)
+            
+            # ═══════════════════════════════════════════════════════════════
+            # Mark peaks for this RDF
+            # ═══════════════════════════════════════════════════════════════
+            if peak_stats is not None:
+                if isinstance(peak_stats, dict):
+                    if 'peaks' in peak_stats:
+                        peak_df = pd.DataFrame(peak_stats['peaks'])
+                    else:
+                        peak_df = pd.DataFrame(peak_stats)
+                else:
+                    peak_df = peak_stats.copy()
+                
+                # Filter for this specific pair
+                if 'pair' in peak_df.columns:
+                    pair_peaks = peak_df[peak_df['pair'] == pname]
+                else:
+                    pair_peaks = peak_df
+                
+                if len(pair_peaks) > 0:
+                    # ───────────────────────────────────────────────────────
+                    # Apply filtering for peaks (markers, FWHM, labels)
+                    # ───────────────────────────────────────────────────────
+                    pair_peaks = pair_peaks.copy()  # Avoid modifying original
+                    
+                    # Filter by height threshold if specified
+                    if label_height_threshold is not None:
+                        pair_peaks = pair_peaks[pair_peaks['height_gr'] >= label_height_threshold]
+                    
+                    # Apply percentile filter
+                    if show_percentile is not None and len(pair_peaks) > 0:
+                        if percentile_metric not in pair_peaks.columns:
+                            print(f"Warning: '{percentile_metric}' column not found for {pname}, skipping percentile filter")
+                        else:
+                            # For this function, always apply per-pair since we're already iterating pairs
+                            threshold = pair_peaks[percentile_metric].quantile(show_percentile / 100.0)
+                            pair_peaks = pair_peaks[pair_peaks[percentile_metric] >= threshold]
+                    
+                    # Limit number of peaks if specified (select tallest)
+                    if max_labeled_peaks is not None and len(pair_peaks) > max_labeled_peaks:
+                        # Sort by height descending and take top N
+                        pair_peaks = pair_peaks.nlargest(max_labeled_peaks, 'height_gr')
+                    
+                    # ───────────────────────────────────────────────────────
+                    # Plot filtered peaks (markers, FWHM, areas, labels)
+                    # ───────────────────────────────────────────────────────
+                    for _, peak in pair_peaks.iterrows():
+                        position = peak['position_angstrom']
+                        height = peak['height_gr']
+                        fwhm = peak['fwhm_angstrom']
+                        peak_num = peak['peak_number']
+                        left_base = peak['left_base_angstrom']
+                        right_base = peak['right_base_angstrom']
+                        
+                        # Mark peak area (shading)
+                        if mark_area:
+                            mask = (bins >= left_base) & (bins <= right_base)
+                            ax.fill_between(bins[mask], 0, rdf[mask], 
+                                           color=color, alpha=0.2, zorder=1)
+                        
+                        # Mark FWHM
+                        if mark_fwhm:
+                            half_max = height / 2.0
+                            fwhm_left = position - fwhm / 2.0
+                            fwhm_right = position + fwhm / 2.0
+                            ax.plot([fwhm_left, fwhm_right], [half_max, half_max],
+                                   color=color, linewidth=2.5, marker='|', 
+                                   markersize=10, zorder=3, alpha=0.7)
+                        
+                        # Mark peak position
+                        if mark_peaks:
+                            ax.plot(position, height, marker=peak_marker, 
+                                   color=color, markersize=peak_markersize,
+                                   markeredgecolor='black', markeredgewidth=1.0,
+                                   zorder=4)
+                        
+                        # Annotate peak number
+                        if annotate_peaks:
+                            label_text = f'P{peak_num}\n{position:.2f} Å'
+                            if len(rdf_dict) > 1:
+                                label_text = f'{pname}\n' + label_text
+                            
+                            ax.annotate(label_text, 
+                                       xy=(position, height),
+                                       xytext=(position + annotation_offset[0], 
+                                              height + annotation_offset[1]),
+                                       fontsize=9, fontweight='bold',
+                                       bbox=dict(boxstyle='round,pad=0.3', 
+                                                facecolor='white', 
+                                                edgecolor=color, 
+                                                alpha=0.8),
+                                       arrowprops=dict(arrowstyle='->', 
+                                                     connectionstyle='arc3,rad=0.3',
+                                                     color=color, lw=1.5),
+                                       zorder=5)
+        
+        # Formatting
+        ax.set_xlabel(xlabel, fontsize=12, fontweight='bold')
+        ax.set_ylabel(ylabel, fontsize=12, fontweight='bold')
+        ax.set_title(title, fontsize=14, fontweight='bold')
+        # Formatting
+        ax.set_xlabel(xlabel, fontsize=12, fontweight='bold')
+        ax.set_ylabel(ylabel, fontsize=12, fontweight='bold')
+        ax.set_title(title, fontsize=14, fontweight='bold')
+        
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+        
+        ax.legend(loc='best', framealpha=0.9, fontsize=10)
+        ax.grid(True, alpha=0.3, linestyle='--')
+        ax.axhline(y=1.0, color='gray', linestyle=':', linewidth=1.0, alpha=0.5)
+        
+        plt.tight_layout()
+        
+        if save_fig:
+            plt.savefig(filename, dpi=300, bbox_inches='tight')
+            print(f"✓ Figure saved: {filename}")
+        
+        return fig, ax
+    
+    def plot_binding_mode_timeline(self, classification_results, 
+                                  title='Binding Mode Timeline',
+                                  xlabel='Frame Number', ylabel='Distance (Å)',
+                                  xlim=None, ylim=None,
+                                  mode='scatter', color_by_peak=True,
+                                  peak_colors=None, unclassified_color='gray',
+                                  marker_size=20, marker_alpha=0.6,
+                                  show_peak_ranges=True, range_alpha=0.2,
+                                  figsize=(12, 5), dpi=100,
+                                  save_fig=False, filename='binding_mode_timeline.png'):
+        """
+        Plot timeline showing which binding mode (peak) dominates each frame.
+        
+        Visualizes frame-by-frame classification from classify_frames_by_binding_mode().
+        Shows temporal dynamics of binding state transitions, stable populations,
+        or switching between conformational states.
+        
+        Parameters
+        ----------
+        classification_results : dict
+            Results from classify_frames_by_binding_mode().
+        title : str, default='Binding Mode Timeline'
+            Plot title.
+        xlabel, ylabel : str
+            Axis labels.
+        xlim, ylim : tuple, optional
+            Axis limits as (min, max).
+        mode : {'scatter', 'line', 'step'}, default='scatter'
+            Plot style:
+            - 'scatter': Scatter plot with colored points
+            - 'line': Line plot connecting distances
+            - 'step': Step plot showing discrete state changes
+        color_by_peak : bool, default=True
+            Whether to color points by which peak they belong to.
+        peak_colors : list of str, optional
+            Colors for each peak. If None, uses default color cycle.
+        unclassified_color : str, default='gray'
+            Color for unclassified frames.
+        marker_size : float, default=20
+            Size of markers (for scatter mode).
+        marker_alpha : float, default=0.6
+            Transparency of markers.
+        show_peak_ranges : bool, default=True
+            Whether to shade distance ranges for each peak.
+        range_alpha : float, default=0.2
+            Transparency for peak range shading.
+        figsize : tuple, default=(12, 5)
+            Figure size (width, height) in inches.
+        dpi : int, default=100
+            Figure resolution.
+        save_fig : bool, default=False
+            Whether to save figure to file.
+        filename : str, default='binding_mode_timeline.png'
+            Output filename if save_fig=True.
+            
+        Returns
+        -------
+        fig, ax : matplotlib figure and axes
+            
+        Examples
+        --------
+        >>> # Classify frames by binding mode
+        >>> frame_class = analysis.classify_frames_by_binding_mode(
+        ...     'name O1', 'name NA',
+        ...     peak_ranges=[(2.0, 2.8), (4.2, 5.0)]
+        ... )
+        >>> 
+        >>> # Plot timeline
+        >>> plotter.plot_binding_mode_timeline(
+        ...     frame_class,
+        ...     mode='scatter',
+        ...     show_peak_ranges=True
+        ... )
+        """
+        import pandas as pd
+        
+        # Extract metadata and distances
+        metadata = classification_results.get('metadata', {})
+        distances = classification_results.get('distances_per_frame', None)
+        peak_ranges = metadata.get('peak_ranges', [])
+        n_frames = metadata.get('n_frames_analyzed', len(distances) if distances is not None else 0)
+        step = metadata.get('step', 1)
+        
+        if distances is None:
+            raise ValueError("classification_results must contain 'distances_per_frame'")
+        
+        # Build frame indices
+        frame_indices = np.arange(0, n_frames * step, step)
+        
+        # Determine peak assignments for each frame
+        n_peaks = len(peak_ranges)
+        frame_to_peak = np.full(n_frames, -1, dtype=int)  # -1 = unclassified
+        
+        for peak_idx in range(n_peaks):
+            peak_key = f'peak_{peak_idx + 1}'
+            if peak_key in classification_results:
+                frames = classification_results[peak_key]['frames']
+                for frame in frames:
+                    idx = frame // step
+                    if idx < n_frames:
+                        frame_to_peak[idx] = peak_idx
+        
+        # Set up colors
+        if peak_colors is None:
+            peak_colors = plt.cm.tab10.colors[:n_peaks]
+        
+        # Create figure
+        fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
+        
+        # Show peak ranges as horizontal bands
+        if show_peak_ranges:
+            for peak_idx, (min_r, max_r) in enumerate(peak_ranges):
+                color = peak_colors[peak_idx] if peak_idx < len(peak_colors) else 'blue'
+                ax.axhspan(min_r, max_r, color=color, alpha=range_alpha, 
+                          label=f'Peak {peak_idx + 1} range')
+        
+        # Plot distances colored by peak assignment
+        if color_by_peak:
+            for peak_idx in range(n_peaks):
+                mask = (frame_to_peak == peak_idx)
+                if np.any(mask):
+                    color = peak_colors[peak_idx] if peak_idx < len(peak_colors) else 'blue'
+                    if mode == 'scatter':
+                        ax.scatter(frame_indices[mask], distances[mask], 
+                                 c=color, s=marker_size, alpha=marker_alpha,
+                                 label=f'Peak {peak_idx + 1}', zorder=3)
+                    elif mode == 'line':
+                        ax.plot(frame_indices[mask], distances[mask],
+                               color=color, linewidth=1.5, marker='o', markersize=3,
+                               label=f'Peak {peak_idx + 1}', alpha=marker_alpha)
+                    elif mode == 'step':
+                        ax.step(frame_indices[mask], distances[mask],
+                               where='mid', color=color, linewidth=2,
+                               label=f'Peak {peak_idx + 1}', alpha=marker_alpha)
+            
+            # Unclassified frames
+            mask = (frame_to_peak == -1)
+            if np.any(mask):
+                if mode == 'scatter':
+                    ax.scatter(frame_indices[mask], distances[mask],
+                             c=unclassified_color, s=marker_size, alpha=marker_alpha,
+                             label='Unclassified', zorder=2)
+                elif mode == 'line':
+                    ax.plot(frame_indices[mask], distances[mask],
+                           color=unclassified_color, linewidth=1.5, marker='o', markersize=3,
+                           label='Unclassified', alpha=marker_alpha)
+                elif mode == 'step':
+                    ax.step(frame_indices[mask], distances[mask],
+                           where='mid', color=unclassified_color, linewidth=2,
+                           label='Unclassified', alpha=marker_alpha)
+        else:
+            # Single color plot
+            if mode == 'scatter':
+                ax.scatter(frame_indices, distances, c='black', 
+                         s=marker_size, alpha=marker_alpha)
+            elif mode == 'line':
+                ax.plot(frame_indices, distances, color='black', 
+                       linewidth=1.5, alpha=marker_alpha)
+            elif mode == 'step':
+                ax.step(frame_indices, distances, where='mid', 
+                       color='black', linewidth=2, alpha=marker_alpha)
+        
+        # Formatting
+        ax.set_xlabel(xlabel, fontsize=12, fontweight='bold')
+        ax.set_ylabel(ylabel, fontsize=12, fontweight='bold')
+        ax.set_title(title, fontsize=14, fontweight='bold')
+        
+        if xlim:
+            ax.set_xlim(xlim)
+        if ylim:
+            ax.set_ylim(ylim)
+        
+        if color_by_peak or show_peak_ranges:
+            ax.legend(loc='best', framealpha=0.9, fontsize=10)
+        
+        ax.grid(True, alpha=0.3, linestyle='--')
+        
+        plt.tight_layout()
+        
+        if save_fig:
+            plt.savefig(filename, dpi=300, bbox_inches='tight')
+            print(f"✓ Figure saved: {filename}")
+        
+        return fig, ax
+    
+    def plot_binding_mode_with_surface_position(self, classification_results,
+                                                position_analysis,
+                                                clay_boundaries,
+                                                atom_selection='name O1',
+                                                reference='si',
+                                                title='Binding Mode & Surface Position Timeline',
+                                                xlim=None,
+                                                mode='scatter', color_by_peak=True,
+                                                peak_colors=None, unclassified_color='gray',
+                                                marker_size=15, marker_alpha=0.6,
+                                                show_peak_ranges=True, range_alpha=0.2,
+                                                figsize=(14, 8), dpi=100,
+                                                save_fig=False, filename='binding_mode_surface_timeline.png'):
+        """
+        Plot binding mode timeline with z-position and clay surface markers.
+        
+        Creates a dual-subplot visualization showing:
+        1. Top: Ion-organic distance colored by binding mode
+        2. Bottom: Z-position of tracked atom with clay surface boundaries
+        
+        Parameters
+        ----------
+        classification_results : dict
+            Results from classify_frames_by_binding_mode().
+        position_analysis : dict
+            Results from analyze_binding_position_from_surface().
+        clay_boundaries : dict
+            Clay boundary dictionary with Si/MgO positions.
+        atom_selection : str
+            Atom selection used for position tracking.
+        reference : {'si', 'mgo'}, default='si'
+            Which clay reference to show.
+        title : str
+            Overall figure title.
+        xlim : tuple, optional
+            X-axis limits (frame range).
+        mode : {'scatter', 'line'}, default='scatter'
+            Plot style for distance data.
+        color_by_peak : bool, default=True
+            Color points by binding mode.
+        peak_colors : list of str, optional
+            Colors for each peak.
+        unclassified_color : str, default='gray'
+            Color for unclassified frames.
+        marker_size : float, default=15
+            Marker size.
+        marker_alpha : float, default=0.6
+            Marker transparency.
+        show_peak_ranges : bool, default=True
+            Show peak distance ranges as bands.
+        range_alpha : float, default=0.2
+            Transparency for bands.
+        figsize : tuple, default=(14, 8)
+            Figure size (width, height).
+        dpi : int, default=100
+            Resolution.
+        save_fig : bool, default=False
+            Whether to save figure.
+        filename : str
+            Output filename.
+            
+        Returns
+        -------
+        fig, (ax1, ax2) : matplotlib figure and axes
+        
+        Examples
+        --------
+        >>> frame_class = analysis.classify_frames_by_binding_mode(
+        ...     'name O1', 'name NA', peak_ranges=[(2.0, 2.8), (4.2, 5.0)]
+        ... )
+        >>> position_analysis = analysis.analyze_binding_position_from_surface(
+        ...     frame_class, 'name O1', clay_boundaries_improved, reference='si'
+        ... )
+        >>> plotter.plot_binding_mode_with_surface_position(
+        ...     frame_class, position_analysis, clay_boundaries_improved
+        ... )
+        """
+        import pandas as pd
+        
+        # Extract metadata
+        metadata = classification_results.get('metadata', {})
+        distances = classification_results.get('distances_per_frame', None)
+        peak_ranges = metadata.get('peak_ranges', [])
+        n_frames = metadata.get('n_frames_analyzed', len(distances) if distances is not None else 0)
+        step = metadata.get('step', 1)
+        
+        if distances is None:
+            raise ValueError("classification_results must contain 'distances_per_frame'")
+        
+        # Build frame indices
+        frame_indices = np.arange(0, n_frames * step, step)
+        
+        # Get z-positions for all frames (reconstruct from position_analysis)
+        z_positions = np.full(n_frames, np.nan)
+        
+        # Fill in z-positions from position_analysis
+        for key in position_analysis.keys():
+            for surface in ['upper_surface', 'lower_surface']:
+                surf_data = position_analysis[key][surface]
+                frames = surf_data.get('frames', [])
+                distances_surf = surf_data.get('distances', np.array([]))
+                
+                # Get reference position
+                if reference == 'si':
+                    if surface == 'upper_surface':
+                        ref_pos = clay_boundaries.get('si_average_z_positive', 0)
+                    else:
+                        ref_pos = clay_boundaries.get('si_average_z_negative', 0)
+                elif reference == 'mgo':
+                    if surface == 'upper_surface':
+                        ref_pos = clay_boundaries.get('mgo_average_z_positive', 0)
+                    else:
+                        ref_pos = clay_boundaries.get('mgo_average_z_negative', 0)
+                
+                # Calculate z-position from signed distance
+                for frame_idx, dist in zip(frames, distances_surf):
+                    idx = frame_idx // step
+                    if idx < n_frames:
+                        z_positions[idx] = ref_pos + dist
+        
+        # Determine peak assignments
+        n_peaks = len(peak_ranges)
+        frame_to_peak = np.full(n_frames, -1, dtype=int)
+        
+        for peak_idx in range(n_peaks):
+            peak_key = f'peak_{peak_idx + 1}'
+            if peak_key in classification_results:
+                frames = classification_results[peak_key]['frames']
+                for frame in frames:
+                    idx = frame // step
+                    if idx < n_frames:
+                        frame_to_peak[idx] = peak_idx
+        
+        # Set up colors
+        if peak_colors is None:
+            peak_colors = plt.cm.tab10.colors[:n_peaks]
+        
+        # Create figure with two subplots
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=figsize, dpi=dpi, sharex=True, 
+                                        gridspec_kw={'height_ratios': [1, 1.2]})
+        
+        # ══════════════════════════════════════════════════════════════════════
+        # TOP PANEL: Ion-Organic Distance (binding mode)
+        # ══════════════════════════════════════════════════════════════════════
+        
+        # Show peak ranges
+        if show_peak_ranges:
+            for peak_idx, (min_r, max_r) in enumerate(peak_ranges):
+                color = peak_colors[peak_idx] if peak_idx < len(peak_colors) else 'blue'
+                ax1.axhspan(min_r, max_r, color=color, alpha=range_alpha,
+                           label=f'Peak {peak_idx + 1} range')
+        
+        # Plot distances by peak
+        if color_by_peak:
+            for peak_idx in range(n_peaks):
+                mask = (frame_to_peak == peak_idx)
+                if np.any(mask):
+                    color = peak_colors[peak_idx] if peak_idx < len(peak_colors) else 'blue'
+                    if mode == 'scatter':
+                        ax1.scatter(frame_indices[mask], distances[mask],
+                                   c=color, s=marker_size, alpha=marker_alpha,
+                                   label=f'Peak {peak_idx + 1}', zorder=3)
+                    elif mode == 'line':
+                        ax1.plot(frame_indices[mask], distances[mask],
+                                color=color, linewidth=1.5, marker='o', markersize=2,
+                                label=f'Peak {peak_idx + 1}', alpha=marker_alpha)
+            
+            # Unclassified
+            mask = (frame_to_peak == -1)
+            if np.any(mask):
+                if mode == 'scatter':
+                    ax1.scatter(frame_indices[mask], distances[mask],
+                               c=unclassified_color, s=marker_size, alpha=marker_alpha,
+                               label='Unclassified', zorder=2)
+                elif mode == 'line':
+                    ax1.plot(frame_indices[mask], distances[mask],
+                            color=unclassified_color, linewidth=1.5, marker='o', markersize=2,
+                            label='Unclassified', alpha=marker_alpha)
+        
+        ax1.set_ylabel('Distance (Å)', fontsize=12, fontweight='bold')
+        ax1.set_title(title, fontsize=14, fontweight='bold', pad=15)
+        ax1.legend(loc='best', framealpha=0.9, fontsize=9, ncol=n_peaks+1)
+        ax1.grid(True, alpha=0.3, linestyle='--')
+        
+        # ══════════════════════════════════════════════════════════════════════
+        # BOTTOM PANEL: Z-Position with Clay Boundaries
+        # ══════════════════════════════════════════════════════════════════════
+        
+        # Plot z-positions by peak
+        if color_by_peak:
+            for peak_idx in range(n_peaks):
+                mask = (frame_to_peak == peak_idx) & ~np.isnan(z_positions)
+                if np.any(mask):
+                    color = peak_colors[peak_idx] if peak_idx < len(peak_colors) else 'blue'
+                    if mode == 'scatter':
+                        ax2.scatter(frame_indices[mask], z_positions[mask],
+                                   c=color, s=marker_size, alpha=marker_alpha,
+                                   label=f'Peak {peak_idx + 1}', zorder=3)
+                    elif mode == 'line':
+                        ax2.plot(frame_indices[mask], z_positions[mask],
+                                color=color, linewidth=1.5, marker='o', markersize=2,
+                                alpha=marker_alpha)
+            
+            # Unclassified
+            mask = (frame_to_peak == -1) & ~np.isnan(z_positions)
+            if np.any(mask):
+                if mode == 'scatter':
+                    ax2.scatter(frame_indices[mask], z_positions[mask],
+                               c=unclassified_color, s=marker_size, alpha=marker_alpha,
+                               zorder=2)
+                elif mode == 'line':
+                    ax2.plot(frame_indices[mask], z_positions[mask],
+                            color=unclassified_color, linewidth=1.5, marker='o', markersize=2,
+                            alpha=marker_alpha)
+        
+        # Add clay surface boundaries
+        ref_upper_si = clay_boundaries.get('si_average_z_positive', None)
+        ref_lower_si = clay_boundaries.get('si_average_z_negative', None)
+        ref_upper_mgo = clay_boundaries.get('mgo_average_z_positive', None)
+        ref_lower_mgo = clay_boundaries.get('mgo_average_z_negative', None)
+        
+        if ref_upper_si is not None:
+            ax2.axhline(ref_upper_si, color='orange', linestyle='--', linewidth=2,
+                       label=f'Si upper ({ref_upper_si:+.1f} Å)', zorder=10, alpha=0.8)
+        if ref_lower_si is not None:
+            ax2.axhline(ref_lower_si, color='orange', linestyle='--', linewidth=2,
+                       label=f'Si lower ({ref_lower_si:+.1f} Å)', zorder=10, alpha=0.8)
+        if ref_upper_mgo is not None:
+            ax2.axhline(ref_upper_mgo, color='green', linestyle=':', linewidth=2,
+                       label=f'MgO upper ({ref_upper_mgo:+.1f} Å)', zorder=9, alpha=0.7)
+        if ref_lower_mgo is not None:
+            ax2.axhline(ref_lower_mgo, color='green', linestyle=':', linewidth=2,
+                       label=f'MgO lower ({ref_lower_mgo:+.1f} Å)', zorder=9, alpha=0.7)
+        
+        # Box center
+        ax2.axhline(0, color='black', linestyle='-', linewidth=1, alpha=0.3, zorder=1)
+        
+        ax2.set_xlabel('Frame Number', fontsize=12, fontweight='bold')
+        ax2.set_ylabel(f'Z-Position ({atom_selection}) [Å]', fontsize=12, fontweight='bold')
+        ax2.legend(loc='best', framealpha=0.9, fontsize=9, ncol=2)
+        ax2.grid(True, alpha=0.3, linestyle='--')
+        
+        if xlim:
+            ax2.set_xlim(xlim)
+        
+        plt.tight_layout()
+        
+        if save_fig:
+            plt.savefig(filename, dpi=300, bbox_inches='tight')
+            print(f"✓ Figure saved: {filename}")
+        
+        return fig, (ax1, ax2)
+    
+    def plot_binding_mode_spatial_xy(self, classification_results, 
+                                    atom_selection='name O1',
+                                    clay_results=None,
+                                    bins=100,
+                                    xlim=None, ylim=None,
+                                    smooth_sigma=None,
+                                    cmap_peak1='Blues', cmap_peak2='Oranges',
+                                    
+                                    # Clay overlay control
+                                    overlay_clay_mg=True,
+                                    overlay_clay_si=True,
+                                    mg_contour_color='green',
+                                    mg_contour_levels=10,
+                                    mg_contour_alpha=0.4,
+                                    mg_contour_linewidth=1,
+                                    
+                                    # Si network parameters
+                                    si_color='orange',
+                                    si_connection_alpha=0.6,
+                                    si_connection_linewidth=1.2,
+                                    si_connection_threshold=4.5,
+                                    si_connection_style='lines',
+                                    show_hexagonal_pattern=True,
+                                    si_center_alpha=0.8,
+                                    si_marker_size=30,
+                                    mg_vdw_scaling=2.0,
+                                    si_vdw_scaling=1.0,
+                                    
+                                    # Mg atom parameters
+                                    show_mgo_atoms=False,
+                                    mgo_color='darkgreen',
+                                    mgo_atom_alpha=0.6,
+                                    
+                                    # Clay z-tolerance
+                                    clay_z_tolerance=5.0,
+                                    
+                                    # Plot styling
+                                    interpolation='gaussian',
+                                    origin='lower',
+                                    aspect='equal',  # ← FIXED: prevents stretching
+                                    
+                                    # Colorbar control
+                                    vmax=None,  # Set common max for comparison, None=auto
+                                    
+                                    # Font sizes
+                                    title_fontsize=14,
+                                    label_fontsize=12,
+                                    tick_fontsize=10,
+                                    colorbar_label_fontsize=11,
+                                    show_title=True,
+                                    
+                                    # Figure control
+                                    figsize=(16, 6),
+                                    dpi=300,
+                                    save_fig=False,
+                                    save_individual_figures=False,
+                                    show_individual_figures=False,
+                                    show_combined_figure=True,
+                                    individual_figsize=(8, 7),
+                                    filename='binding_mode_spatial_xy.png'):
+        """
+        Plot 2D spatial distribution (x,y) of Peak 1 and Peak 2 binding modes
+        with clay surface overlay.
+        
+        Creates side-by-side heatmaps showing WHERE on the clay surface each
+        binding mode occurs, overlaid with Mg isomorphic sites and Si network.
+        
+        Parameters
+        ----------
+        classification_results : dict
+            Results from classify_frames_by_binding_mode().
+        atom_selection : str, default='name O1'
+            Atom to track spatial position.
+        clay_results : dict, optional
+            Results from calculate_clay_spatial_distribution_xy().
+            If None, no clay overlay.
+        bins : int, default=100
+            Number of bins for 2D histogram.
+        xlim, ylim : tuple, optional
+            Axis limits.
+        smooth_sigma : float, optional
+            Gaussian smoothing sigma for histogram.
+        cmap_peak1, cmap_peak2 : str
+            Colormaps for Peak 1 and Peak 2 heatmaps.
+        overlay_clay_mg : bool, default=True
+            Show Mg contours.
+        overlay_clay_si : bool, default=True
+            Show Si network.
+        mg_contour_color : str
+            Color for Mg contours.
+        mg_contour_levels : int
+            Number of contour levels.
+        mg_contour_alpha : float
+            Transparency of Mg contours.
+        mg_contour_linewidth : float
+            Line width for Mg contours.
+        si_color : str
+            Color for Si atoms/connections.
+        si_connection_alpha : float
+            Transparency of Si network.
+        si_connection_linewidth : float
+            Line width for Si connections.
+        si_connection_threshold : float
+            Distance threshold for Si-Si connections (Å).
+        si_connection_style : str
+            'lines' or other matplotlib styles.
+        show_hexagonal_pattern : bool
+            Show hexagonal clay pattern.
+        si_center_alpha : float
+            Alpha for Si center markers.
+        si_marker_size : float
+            Size of Si markers.
+        mg_vdw_scaling : float
+            Scaling factor for Mg van der Waals radius.
+        si_vdw_scaling : float
+            Scaling factor for Si van der Waals radius.
+        show_mgo_atoms : bool
+            Show individual Mg atoms.
+        mgo_color : str
+            Color for Mg atoms.
+        mgo_atom_alpha : float
+            Transparency of Mg atoms.
+        clay_z_tolerance : float
+            Z-axis tolerance for clay layer matching (Å).
+        interpolation : str
+            Interpolation method ('gaussian', 'bilinear', etc.).
+        origin : str
+            Image origin ('lower' or 'upper').
+        aspect : str or float
+            Aspect ratio ('equal', 'auto', or numeric).
+        title_fontsize : int
+            Font size for titles.
+        label_fontsize : int
+            Font size for axis labels.
+        tick_fontsize : int
+            Font size for tick labels.
+        colorbar_label_fontsize : int
+            Font size for colorbar labels.
+        show_title : bool
+            Whether to show titles.
+        figsize : tuple
+            Figure size for combined plot.
+        dpi : int
+            Resolution.
+        save_fig : bool
+            Whether to save combined figure.
+        save_individual_figures : bool
+            Whether to save individual peak figures.
+        show_individual_figures : bool
+            Whether to display individual figures.
+        show_combined_figure : bool
+            Whether to display combined figure.
+        individual_figsize : tuple
+            Figure size for individual plots.
+        filename : str
+            Output filename.
+            
+        Returns
+        -------
+        fig, (ax1, ax2) : matplotlib figure and axes
+        
+        Examples
+        --------
+        >>> # First get classification and clay results
+        >>> frame_class = analysis.classify_frames_by_binding_mode(
+        ...     'name O1', 'name NA', peak_ranges=[(2.0, 2.8), (4.0, 5.0)]
+        ... )
+        >>> clay_results = z_analysis.calculate_clay_spatial_distribution_xy(
+        ...     z_slice_centers=[27.0, -27.0], z_slice_width=6.0
+        ... )
+        >>> 
+        >>> # Plot spatial distribution
+        >>> plotter.plot_binding_mode_spatial_xy(
+        ...     frame_class, atom_selection='name O1', clay_results=clay_results
+        ... )
+        """
+        from scipy.ndimage import gaussian_filter
+        
+        u = self.analysis.universe
+        atom_group = u.select_atoms(atom_selection)
+        
+        if len(atom_group) == 0:
+            raise ValueError(f"No atoms found for selection: {atom_selection}")
+        
+        # Extract x,y positions for each peak
+        peak_data = {}
+        for peak_key in ['peak_1', 'peak_2']:
+            if peak_key in classification_results:
+                frames = classification_results[peak_key]['frames']
+                x_positions = []
+                y_positions = []
+                z_positions = []  # Track z to determine which surface!
+                
+                for frame in frames:
+                    u.trajectory[frame]
+                    pos = atom_group.positions[0]
+                    x_positions.append(pos[0])
+                    y_positions.append(pos[1])
+                    z_positions.append(pos[2])
+                
+                # Determine which surface this peak is at
+                z_mean = np.mean(z_positions)
+                box_center_z = u.dimensions[2] / 2
+                z_centered = z_mean - box_center_z  # Center coordinate system
+                is_positive_slice = z_centered >= 0  # Upper (True) or lower (False) surface
+                
+                peak_data[peak_key] = {
+                    'x': np.array(x_positions),
+                    'y': np.array(y_positions),
+                    'z': np.array(z_positions),
+                    'n_frames': len(frames),
+                    'z_center': z_centered,  # Average z in centered coords
+                    'is_positive_slice': is_positive_slice  # Which surface?
+                }
+        
+        # Determine plot limits (use full simulation box, starting from 0)
+        if xlim is None:
+            xlim = (0, u.dimensions[0])
+        if ylim is None:
+            ylim = (0, u.dimensions[1])
+        
+        # Create figure
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=figsize, dpi=dpi)
+        
+        # ═════════════════════════════════════════════════════════════════
+        # LEFT: Peak 1 spatial distribution
+        # ═════════════════════════════════════════════════════════════════
+        if 'peak_1' in peak_data:
+            H1, xedges, yedges = np.histogram2d(
+                peak_data['peak_1']['x'], 
+                peak_data['peak_1']['y'],
+                bins=bins, range=[xlim, ylim]
+            )
+            
+            if smooth_sigma:
+                H1 = gaussian_filter(H1, sigma=smooth_sigma)
+            
+            extent = [xedges[0], xedges[-1], yedges[0], yedges[-1]]
+            im1 = ax1.imshow(H1.T, origin=origin, extent=extent, 
+                           cmap=cmap_peak1, aspect=aspect, interpolation=interpolation,
+                           vmax=vmax)
+            
+            divider1 = make_axes_locatable(ax1)
+            cax1 = divider1.append_axes("right", size="4%", pad=0.1)
+            cbar1 = plt.colorbar(im1, cax=cax1)
+            cbar1.set_label('Counts', fontsize=colorbar_label_fontsize)
+            cbar1.ax.tick_params(labelsize=tick_fontsize)
+            
+            if show_title:
+                ax1.set_title(f'Peak 1 Spatial Distribution\n(n={peak_data["peak_1"]["n_frames"]} frames)', 
+                             fontsize=title_fontsize, fontweight='bold')
+        
+        # ═════════════════════════════════════════════════════════════════
+        # RIGHT: Peak 2 spatial distribution
+        # ═════════════════════════════════════════════════════════════════
+        if 'peak_2' in peak_data:
+            H2, xedges, yedges = np.histogram2d(
+                peak_data['peak_2']['x'], 
+                peak_data['peak_2']['y'],
+                bins=bins, range=[xlim, ylim]
+            )
+            
+            if smooth_sigma:
+                H2 = gaussian_filter(H2, sigma=smooth_sigma)
+            
+            extent = [xedges[0], xedges[-1], yedges[0], yedges[-1]]
+            im2 = ax2.imshow(H2.T, origin=origin, extent=extent, 
+                           cmap=cmap_peak2, aspect=aspect, interpolation=interpolation,
+                           vmax=vmax)
+            
+            divider2 = make_axes_locatable(ax2)
+            cax2 = divider2.append_axes("right", size="4%", pad=0.1)
+            cbar2 = plt.colorbar(im2, cax=cax2)
+            cbar2.set_label('Counts', fontsize=colorbar_label_fontsize)
+            cbar2.ax.tick_params(labelsize=tick_fontsize)
+            
+            if show_title:
+                ax2.set_title(f'Peak 2 Spatial Distribution\n(n={peak_data["peak_2"]["n_frames"]} frames)', 
+                             fontsize=title_fontsize, fontweight='bold')
+        
+        # ═════════════════════════════════════════════════════════════════
+        # ✅ GET CLAY ATOM POSITIONS ONCE (EXACT working implementation - lines 3907-3929)
+        # Extract BEFORE overlay section to avoid re-extracting on each call
+        # ═════════════════════════════════════════════════════════════════
+        si_positions = None
+        mgo_positions = None
+        
+        if clay_results is not None and (overlay_clay_mg or overlay_clay_si):
+            try:
+                if overlay_clay_si:
+                    si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
+                    if len(si_atoms) > 0:
+                        si_positions = si_atoms.positions.copy()
+                        # Center coordinates to match clay_results (z_analysis uses center_box=True)
+                        box_center_z = self.analysis.universe.dimensions[2] / 2
+                        si_positions[:, 2] -= box_center_z
+                
+                if show_mgo_atoms:
+                    mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
+                    if len(mgo_atoms) > 0:
+                        mgo_positions = mgo_atoms.positions.copy()
+                        # Center coordinates to match clay_results
+                        box_center_z = self.analysis.universe.dimensions[2] / 2
+                        mgo_positions[:, 2] -= box_center_z
+                        
+            except Exception as e:
+                print(f"Warning: Could not load clay atoms: {e}")
+                overlay_clay_si = False
+                show_mgo_atoms = False
+        
+        # ═════════════════════════════════════════════════════════════════
+        # Overlay clay structure on both panels WITH CORRECT LAYER FILTERING
+        # ═════════════════════════════════════════════════════════════════
+        if clay_results is not None and (overlay_clay_mg or overlay_clay_si):
+            # Peak 1 panel (ax1)
+            if 'peak_1' in peak_data:
+                self._add_clay_overlay_helper(
+                    ax1, clay_results,
+                    is_positive_slice=peak_data['peak_1']['is_positive_slice'],  # ✅ Use peak's surface!
+                    si_positions=si_positions,  # Pass pre-extracted positions
+                    mgo_positions=mgo_positions,  # Pass pre-extracted positions
+                    show_mg=overlay_clay_mg,
+                    show_si=overlay_clay_si,
+                    filter_mgo_by_z=False,  # Show ALL Mg atoms (both surfaces) for 2D spatial plot
+                    mg_contour_color=mg_contour_color,
+                    mg_contour_levels=mg_contour_levels,
+                    mg_contour_alpha=mg_contour_alpha,
+                    mg_contour_linewidth=mg_contour_linewidth,
+                    si_color=si_color,
+                    si_connection_alpha=si_connection_alpha,
+                    si_connection_linewidth=si_connection_linewidth,
+                    si_connection_threshold=si_connection_threshold,
+                    si_connection_style=si_connection_style,
+                    show_hexagonal_pattern=show_hexagonal_pattern,
+                    si_center_alpha=si_center_alpha,
+                    si_marker_size=si_marker_size,
+                    mg_vdw_scaling=mg_vdw_scaling,
+                    si_vdw_scaling=si_vdw_scaling,
+                    show_mgo_atoms=show_mgo_atoms,
+                    mgo_color=mgo_color,
+                    mgo_atom_alpha=mgo_atom_alpha,
+                    clay_z_tolerance=clay_z_tolerance,
+                    # Mg fade parameters (EXACT from working code)
+                    mgo_radial_fade=True,
+                    mg_glow_effect=True,
+                    fade_alpha_min=0.1,
+                    fade_alpha_max=0.8,
+                    si_connection_zorder=2
+                )
+            
+            # Peak 2 panel (ax2)
+            if 'peak_2' in peak_data:
+                self._add_clay_overlay_helper(
+                    ax2, clay_results,
+                    is_positive_slice=peak_data['peak_2']['is_positive_slice'],  # ✅ Use peak's surface!
+                    si_positions=si_positions,  # Pass pre-extracted positions
+                    mgo_positions=mgo_positions,  # Pass pre-extracted positions
+                    show_mg=overlay_clay_mg,
+                    show_si=overlay_clay_si,
+                    filter_mgo_by_z=False,  # Show ALL Mg atoms (both surfaces) for 2D spatial plot
+                    mg_contour_color=mg_contour_color,
+                    mg_contour_levels=mg_contour_levels,
+                    mg_contour_alpha=mg_contour_alpha,
+                    mg_contour_linewidth=mg_contour_linewidth,
+                    si_color=si_color,
+                    si_connection_alpha=si_connection_alpha,
+                    si_connection_linewidth=si_connection_linewidth,
+                    si_connection_threshold=si_connection_threshold,
+                    si_connection_style=si_connection_style,
+                    show_hexagonal_pattern=show_hexagonal_pattern,
+                    si_center_alpha=si_center_alpha,
+                    si_marker_size=si_marker_size,
+                    mg_vdw_scaling=mg_vdw_scaling,
+                    si_vdw_scaling=si_vdw_scaling,
+                    show_mgo_atoms=show_mgo_atoms,
+                    mgo_color=mgo_color,
+                    mgo_atom_alpha=mgo_atom_alpha,
+                    clay_z_tolerance=clay_z_tolerance,
+                    # Mg fade parameters (EXACT from working code)
+                    mgo_radial_fade=True,
+                    mg_glow_effect=True,
+                    fade_alpha_min=0.1,
+                    fade_alpha_max=0.8,
+                    si_connection_zorder=2
+                )
+        
+        # Formatting
+        for ax in [ax1, ax2]:
+            ax.set_xlabel('X (Å)', fontsize=label_fontsize, fontweight='bold')
+            ax.set_ylabel('Y (Å)', fontsize=label_fontsize, fontweight='bold')
+            ax.tick_params(labelsize=tick_fontsize)
+            ax.set_xlim(xlim)
+            ax.set_ylim(ylim)
+        
+        # Save combined figure
+        if save_fig:
+            plt.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Combined figure saved: {filename}")
+        
+        # Save individual figures if requested
+        if save_individual_figures:
+            # Individual Peak 1
+            if 'peak_1' in peak_data:
+                fig_p1, ax_p1 = plt.subplots(figsize=individual_figsize, dpi=dpi)
+                
+                H1, xedges, yedges = np.histogram2d(
+                    peak_data['peak_1']['x'], peak_data['peak_1']['y'],
+                    bins=bins, range=[xlim, ylim]
+                )
+                if smooth_sigma:
+                    H1 = gaussian_filter(H1, sigma=smooth_sigma)
+                
+                extent = [xedges[0], xedges[-1], yedges[0], yedges[-1]]
+                im_p1 = ax_p1.imshow(H1.T, origin=origin, extent=extent, 
+                                    cmap=cmap_peak1, aspect=aspect, interpolation=interpolation,
+                                    vmax=vmax)
+                
+                divider_p1 = make_axes_locatable(ax_p1)
+                cax_p1 = divider_p1.append_axes("right", size="4%", pad=0.1)
+                cbar_p1 = plt.colorbar(im_p1, cax=cax_p1)
+                cbar_p1.set_label('Counts', fontsize=colorbar_label_fontsize)
+                cbar_p1.ax.tick_params(labelsize=tick_fontsize)
+                
+                if show_title:
+                    ax_p1.set_title(f'Peak 1 Spatial Distribution\n(n={peak_data["peak_1"]["n_frames"]} frames)', 
+                                   fontsize=title_fontsize, fontweight='bold')
+                
+                # Add clay overlay
+                if clay_results is not None and (overlay_clay_mg or overlay_clay_si):
+                    self._add_clay_overlay_helper(
+                        ax_p1, clay_results,
+                        is_positive_slice=peak_data['peak_1']['is_positive_slice'],  # ✅ Use peak's surface!
+                        si_positions=si_positions, mgo_positions=mgo_positions,
+                        show_mg=overlay_clay_mg, show_si=overlay_clay_si,
+                        filter_mgo_by_z=False,  # Show ALL Mg atoms (both surfaces) for 2D spatial plot
+                        mg_contour_color=mg_contour_color, mg_contour_levels=mg_contour_levels,
+                        mg_contour_alpha=mg_contour_alpha, mg_contour_linewidth=mg_contour_linewidth,
+                        si_color=si_color, si_connection_alpha=si_connection_alpha,
+                        si_connection_linewidth=si_connection_linewidth,
+                        si_connection_threshold=si_connection_threshold,
+                        si_connection_style=si_connection_style,
+                        show_hexagonal_pattern=show_hexagonal_pattern,
+                        si_center_alpha=si_center_alpha, si_marker_size=si_marker_size,
+                        mg_vdw_scaling=mg_vdw_scaling, si_vdw_scaling=si_vdw_scaling,
+                        show_mgo_atoms=show_mgo_atoms, mgo_color=mgo_color,
+                        mgo_atom_alpha=mgo_atom_alpha, clay_z_tolerance=clay_z_tolerance,
+                        mgo_radial_fade=True, mg_glow_effect=True,
+                        fade_alpha_min=0.1, fade_alpha_max=0.8, si_connection_zorder=2
+                    )
+                
+                ax_p1.set_xlabel('X (Å)', fontsize=label_fontsize, fontweight='bold')
+                ax_p1.set_ylabel('Y (Å)', fontsize=label_fontsize, fontweight='bold')
+                ax_p1.tick_params(labelsize=tick_fontsize)
+                ax_p1.set_xlim(xlim)
+                ax_p1.set_ylim(ylim)
+                
+                individual_filename_p1 = filename.replace('.png', '_peak1.png')
+                plt.savefig(individual_filename_p1, dpi=dpi, bbox_inches='tight')
+                print(f"✓ Individual Peak 1 figure saved: {individual_filename_p1}")
+                
+                if not show_individual_figures:
+                    plt.close(fig_p1)
+            
+            # Individual Peak 2
+            if 'peak_2' in peak_data:
+                fig_p2, ax_p2 = plt.subplots(figsize=individual_figsize, dpi=dpi)
+                
+                H2, xedges, yedges = np.histogram2d(
+                    peak_data['peak_2']['x'], peak_data['peak_2']['y'],
+                    bins=bins, range=[xlim, ylim]
+                )
+                if smooth_sigma:
+                    H2 = gaussian_filter(H2, sigma=smooth_sigma)
+                
+                extent = [xedges[0], xedges[-1], yedges[0], yedges[-1]]
+                im_p2 = ax_p2.imshow(H2.T, origin=origin, extent=extent, 
+                                    cmap=cmap_peak2, aspect=aspect, interpolation=interpolation,
+                                    vmax=vmax)
+                
+                divider_p2 = make_axes_locatable(ax_p2)
+                cax_p2 = divider_p2.append_axes("right", size="4%", pad=0.1)
+                cbar_p2 = plt.colorbar(im_p2, cax=cax_p2)
+                cbar_p2.set_label('Counts', fontsize=colorbar_label_fontsize)
+                cbar_p2.ax.tick_params(labelsize=tick_fontsize)
+                
+                if show_title:
+                    ax_p2.set_title(f'Peak 2 Spatial Distribution\n(n={peak_data["peak_2"]["n_frames"]} frames)', 
+                                   fontsize=title_fontsize, fontweight='bold')
+                
+                # Add clay overlay
+                if clay_results is not None and (overlay_clay_mg or overlay_clay_si):
+                    self._add_clay_overlay_helper(
+                        ax_p2, clay_results,
+                        is_positive_slice=peak_data['peak_2']['is_positive_slice'],  # ✅ Use peak's surface!
+                        si_positions=si_positions, mgo_positions=mgo_positions,
+                        show_mg=overlay_clay_mg, show_si=overlay_clay_si,
+                        filter_mgo_by_z=False,  # Show ALL Mg atoms (both surfaces) for 2D spatial plot
+                        mg_contour_color=mg_contour_color, mg_contour_levels=mg_contour_levels,
+                        mg_contour_alpha=mg_contour_alpha, mg_contour_linewidth=mg_contour_linewidth,
+                        si_color=si_color, si_connection_alpha=si_connection_alpha,
+                        si_connection_linewidth=si_connection_linewidth,
+                        si_connection_threshold=si_connection_threshold,
+                        si_connection_style=si_connection_style,
+                        show_hexagonal_pattern=show_hexagonal_pattern,
+                        si_center_alpha=si_center_alpha, si_marker_size=si_marker_size,
+                        mg_vdw_scaling=mg_vdw_scaling, si_vdw_scaling=si_vdw_scaling,
+                        show_mgo_atoms=show_mgo_atoms, mgo_color=mgo_color,
+                        mgo_atom_alpha=mgo_atom_alpha, clay_z_tolerance=clay_z_tolerance,
+                        mgo_radial_fade=True, mg_glow_effect=True,
+                        fade_alpha_min=0.1, fade_alpha_max=0.8, si_connection_zorder=2
+                    )
+                
+                ax_p2.set_xlabel('X (Å)', fontsize=label_fontsize, fontweight='bold')
+                ax_p2.set_ylabel('Y (Å)', fontsize=label_fontsize, fontweight='bold')
+                ax_p2.tick_params(labelsize=tick_fontsize)
+                ax_p2.set_xlim(xlim)
+                ax_p2.set_ylim(ylim)
+                
+                individual_filename_p2 = filename.replace('.png', '_peak2.png')
+                plt.savefig(individual_filename_p2, dpi=dpi, bbox_inches='tight')
+                print(f"✓ Individual Peak 2 figure saved: {individual_filename_p2}")
+                
+                if not show_individual_figures:
+                    plt.close(fig_p2)
+        
+        if not show_combined_figure:
+            plt.close(fig)
+        
+        return fig, (ax1, ax2)
+    
+    def _add_clay_overlay_helper(self, ax, clay_results, 
+                                is_positive_slice=True,  # Which side? Must match ion data!
+                                si_positions=None,  # Pre-extracted Si positions (EXACT working code pattern)
+                                mgo_positions=None,  # Pre-extracted Mg positions (EXACT working code pattern)
+                                show_mg=True, show_si=True,
+                                filter_mgo_by_z=True,  # Set False to show ALL Mg atoms (both surfaces)
+                                mg_contour_color='green', mg_contour_levels=10,
+                                mg_contour_alpha=0.4,
+                                mg_contour_linewidth=1,
+                                si_color='orange', si_connection_alpha=0.6,
+                                si_connection_linewidth=1.2, si_marker_size=30,
+                                si_connection_threshold=4.5,
+                                si_connection_style='lines',
+                                show_hexagonal_pattern=True,
+                                si_center_alpha=0.8,
+                                mg_vdw_scaling=2.0,
+                                si_vdw_scaling=1.0,
+                                show_mgo_atoms=False,
+                                mgo_color='darkgreen',
+                                mgo_atom_alpha=0.6,
+                                clay_z_tolerance=5.0,
+                                # NEW: Mg fade parameters (EXACT from working code)
+                                mgo_radial_fade=True,
+                                mg_glow_effect=True,
+                                fade_alpha_min=0.1,
+                                fade_alpha_max=0.8,
+                                si_connection_zorder=2):
+        """
+        Helper to add clay overlay (Mg contours + Si network) to existing axes.
+        Reuses existing clay_results format from calculate_clay_spatial_distribution_xy.
+        
+        PERFORMANCE NOTE: si_positions and mgo_positions should be extracted ONCE in the
+        calling function and passed to this helper to avoid re-extracting on every call.
+        This matches the working implementation pattern (ZDirectionalPlotter lines 3907-3929).
+        
+        Parameters
+        ----------
+        ax : matplotlib axes
+            Axes to add overlay to.
+        clay_results : dict
+            Results from calculate_clay_spatial_distribution_xy().
+        si_positions : np.ndarray, optional
+            Pre-extracted and centered Si atom positions (shape: N x 3).
+            If None, Si network will not be shown.
+        mgo_positions : np.ndarray, optional
+            Pre-extracted and centered Mg atom positions (shape: N x 3).
+            If None, Mg atoms will not be shown.
+        show_mg : bool
+            Show Mg contours.
+        show_si : bool
+            Show Si network.
+        mg_contour_color : str
+            Color for Mg contours.
+        mg_contour_levels : int
+            Number of contour levels.
+        mg_contour_alpha : float
+            Transparency of Mg contours.
+        mg_contour_linewidth : float
+            Line width for Mg contours.
+        si_color : str
+            Color for Si atoms/connections.
+        si_connection_alpha : float
+            Transparency of Si network.
+        si_connection_linewidth : float
+            Line width for Si connections.
+        si_marker_size : float
+            Size of Si markers.
+        si_connection_threshold : float
+            Distance threshold for Si-Si connections (Å).
+        si_connection_style : str
+            'lines' or other matplotlib styles.
+        show_hexagonal_pattern : bool
+            Show hexagonal clay pattern.
+        si_center_alpha : float
+            Alpha for Si center markers.
+        mg_vdw_scaling : float
+            Scaling factor for Mg van der Waals radius.
+        si_vdw_scaling : float
+            Scaling factor for Si van der Waals radius.
+        show_mgo_atoms : bool
+            Show individual Mg atoms.
+        mgo_color : str
+            Color for Mg atoms.
+        mgo_atom_alpha : float
+            Transparency of Mg atoms.
+        clay_z_tolerance : float
+            Z-axis tolerance for clay layer matching (Å).
+        mgo_radial_fade : bool
+            Whether to show Mg atoms with radial fade (glow effect).
+        mg_glow_effect : bool
+            Whether to show Mg glow effect (5 concentric circles).
+        fade_alpha_min : float
+            Minimum alpha for Mg radial fade.
+        fade_alpha_max : float
+            Maximum alpha for Mg radial fade.
+        si_connection_zorder : int
+            Z-order for Si connection lines.
+        """
+        if clay_results is None or not clay_results.get('z_slices'):
+            return
+        
+        # Use first slice (typically the upper surface) - EXACT working implementation pattern
+        clay_slice = clay_results['z_slices'][0]
+        
+        # For 2D spatial plots: compute slice_z_center from Si atoms on the target surface
+        # This ensures tolerance mask works correctly with smaller clay_z_tolerance values
+        if si_positions is not None:
+            if is_positive_slice:
+                # Upper surface: use mean z of Si atoms with z >= 0
+                upper_si = si_positions[si_positions[:, 2] >= 0]
+                if len(upper_si) > 0:
+                    slice_z_center = upper_si[:, 2].mean()
+                else:
+                    slice_z_center = clay_slice['z_center']
+            else:
+                # Lower surface: use mean z of Si atoms with z < 0
+                lower_si = si_positions[si_positions[:, 2] < 0]
+                if len(lower_si) > 0:
+                    slice_z_center = lower_si[:, 2].mean()
+                else:
+                    slice_z_center = clay_slice['z_center']
+        else:
+            slice_z_center = clay_slice['z_center']  # Fallback to clay_results
+        
+        # NOTE: is_positive_slice is now a parameter (passed from ion data's peak location)!
+        # NOTE: si_positions and mgo_positions are passed as parameters (already extracted and centered)
+        # This matches working implementation pattern (lines 3907-3929) where positions are extracted
+        # ONCE before calling the nested function, not re-extracted on each call.
+        
+        # ─────────────────────────────────────────────────────────────────
+        # Mg contours
+        # ─────────────────────────────────────────────────────────────────
+        if show_mg and 'mg_grid' in clay_slice:
+            mg_grid = clay_slice['mg_grid']
+            if mg_grid is not None and np.max(mg_grid) > 0:
+                x_centers = clay_slice['x_centers']
+                y_centers = clay_slice['y_centers']
+                X, Y = np.meshgrid(x_centers, y_centers)
+                
+                ax.contour(X, Y, mg_grid, levels=mg_contour_levels,
+                          colors=mg_contour_color, alpha=mg_contour_alpha,
+                          linewidths=mg_contour_linewidth, zorder=10)
+        
+        # ─────────────────────────────────────────────────────────────────
+        # Mg atoms - EXACT working implementation (lines 3997-4020)
+        # ─────────────────────────────────────────────────────────────────
+        if show_mgo_atoms and mgo_positions is not None:
+            if filter_mgo_by_z:
+                # Filter by z-region (for z-sliced plots)
+                if is_positive_slice:
+                    mgo_region_mask = mgo_positions[:, 2] >= 0
+                else:
+                    mgo_region_mask = mgo_positions[:, 2] < 0
+                mgo_xy = mgo_positions[mgo_region_mask, :2]
+            else:
+                # Show ALL Mg atoms from both surfaces (for 2D spatial plots)
+                mgo_xy = mgo_positions[:, :2]
+            
+            if len(mgo_xy) > 0:
+                if mgo_radial_fade and mg_glow_effect:
+                    # Enhanced Mg atoms with radial fade and glow effect
+                    base_mg_radius = 0.72 * mg_vdw_scaling
+                    original_xlim = ax.get_xlim()
+                    original_ylim = ax.get_ylim()
+                    
+                    for mg_pos in mgo_xy:
+                        x, y = mg_pos[0], mg_pos[1]
+                        
+                        # Skip if center is completely outside bounds
+                        if (x + base_mg_radius < original_xlim[0] or x - base_mg_radius > original_xlim[1] or 
+                            y + base_mg_radius < original_ylim[0] or y - base_mg_radius > original_ylim[1]):
+                            continue
+                        
+                        # Create multiple concentric circles for glow/fade effect
+                        n_circles = 5
+                        # Use mgo_atom_alpha as the max, scale min proportionally
+                        alpha_ratio = fade_alpha_min / fade_alpha_max if fade_alpha_max > 0 else 0.125
+                        alphas = np.linspace(mgo_atom_alpha, mgo_atom_alpha * alpha_ratio, n_circles)
+                        radii = np.linspace(0.3 * base_mg_radius, base_mg_radius, n_circles)
+                        
+                        for i, (radius, alpha) in enumerate(zip(radii, alphas)):
+                            circle = plt.Circle(mg_pos, radius, 
+                                            color=mgo_color, alpha=alpha,
+                                            zorder=10 + i)
+                            circle.set_clip_box(ax.bbox)
+                            ax.add_patch(circle)
+                else:
+                    # Standard Mg atom display
+                    scatter = ax.scatter(mgo_xy[:, 0], mgo_xy[:, 1], 
+                            marker='o', s=100, 
+                            facecolors=mgo_color, edgecolors='black', 
+                            linewidths=0.8, alpha=mgo_atom_alpha,
+                            zorder=10)
+                    scatter.set_clip_box(ax.bbox)
+        
+        # ─────────────────────────────────────────────────────────────────
+        # Si network - EXACT working implementation (lines 3946-3996)
+        # ─────────────────────────────────────────────────────────────────
+        if show_si and si_positions is not None:
+            if is_positive_slice:
+                si_region_mask = si_positions[:, 2] >= 0
+            else:
+                si_region_mask = si_positions[:, 2] < 0
+            
+            si_tolerance_mask = np.abs(si_positions[:, 2] - slice_z_center) <= clay_z_tolerance
+            si_mask = si_region_mask & si_tolerance_mask
+            si_xy = si_positions[si_mask, :2]
+            
+            if len(si_xy) > 0:
+                # Enhanced Si connections with style options
+                for j in range(len(si_xy)):
+                    for k in range(j+1, len(si_xy)):
+                        dist = np.linalg.norm(si_xy[j] - si_xy[k])
+                        if dist < 4.5:  # Hardcoded in working implementation
+                            if si_connection_style == 'lines':
+                                linestyle = '-'
+                            elif si_connection_style == 'dashed':
+                                linestyle = '--'
+                            elif si_connection_style == 'dotted':
+                                linestyle = ':'
+                            else:
+                                linestyle = '-'
+                            
+                            line = ax.plot([si_xy[j,0], si_xy[k,0]], 
+                                [si_xy[j,1], si_xy[k,1]], 
+                                color=si_color, alpha=si_connection_alpha, 
+                                linewidth=si_connection_linewidth, 
+                                linestyle=linestyle,
+                                zorder=si_connection_zorder)[0]
+                            line.set_clip_box(ax.bbox)
+                
+                # Show Si atom centers if requested
+                if show_hexagonal_pattern:
+                    scatter = ax.scatter(si_xy[:, 0], si_xy[:, 1], 
+                            s=20, c=si_color, alpha=0.8,
+                            marker='o', edgecolors='black', linewidth=0.5,
+                            zorder=si_connection_zorder + 1)
+                    scatter.set_clip_box(ax.bbox)
+
+    def plot_rdf_grid(self, rdf_dict, ncols=2, title=None, xlim=None, ylim=None, save_fig=False,
                      filename='rdf_grid.png', dpi=300, figsize=None):
         """
         Plot multiple RDFs in a grid layout
@@ -8682,7 +10406,10 @@ class MolecularAnalysisPlotter:
                                         use_triangulation=True,
                                         reconstruction_method='atom',
                                         # Cluster comparison parameter
-                                        density_scale='auto'):
+                                        density_scale='auto',
+                                        # Distance validation parameters
+                                        distance_range=None,
+                                        min_distance_from_molecule=None):
         """
         Create interactive 3D visualization showing molecule + ion binding positions in space.
         
@@ -8784,6 +10511,24 @@ class MolecularAnalysisPlotter:
             When comparing clusters, use the same value for all visualizations.
             Example: If cluster 0 max=0.45, use density_scale=0.5 for all clusters.
             Default 'auto'
+        distance_range : tuple or None, optional
+            Enforce strict distance filtering to ensure displayed spheres match peak boundaries.
+            Useful when visualizing peak-specific data to prevent contamination from other peaks.
+            - None: No additional distance validation (default)
+            - (min_dist, max_dist): Only display spheres within this distance range (Å)
+            Example: For peak_1 with boundaries (1.25, 3.25), use distance_range=(1.25, 3.25)
+            to ensure ONLY ions within inner shell are shown, even if frame contains ions
+            at other distances. Applies AFTER frame filtering, validates each sphere individually.
+        min_distance_from_molecule : float or None, optional
+            Minimum allowed distance (Å) from ion positions to any molecule atom.
+            Filters out unphysical positions that overlap with molecular structure.
+            - None: No minimum distance filter (default)
+            - float: Minimum distance in Angstroms (e.g., 2.0 for Na+)
+            Example: min_distance_from_molecule=2.0 filters out any Na+ closer than 2.0 Å
+            to any CIP atom, preventing unphysical overlaps in visualization.
+            Recommended values: 2.0 Å for Na+/K+, 1.8 Å for smaller ions.
+            NOTE: Checking distance to atoms automatically ensures clearance from bonds,
+            since a bond cannot be closer than its nearest endpoint atom.
         
         Returns
         -------
@@ -9556,6 +11301,67 @@ class MolecularAnalysisPlotter:
         else:
             raise ValueError(f"distance_method must be 'nearest_atom' or 'com', got '{distance_method}'")
         
+        # DISTANCE RANGE VALIDATION: Apply strict distance filtering if requested
+        # This ensures displayed spheres match peak boundaries (e.g., peak_1 only shows 1.25-3.25 Å)
+        if distance_range is not None:
+            if not isinstance(distance_range, (tuple, list)) or len(distance_range) != 2:
+                raise ValueError(f"distance_range must be a tuple (min_dist, max_dist), got {distance_range}")
+            
+            range_min, range_max = distance_range
+            range_filter_mask = (distances >= range_min) & (distances <= range_max)
+            
+            # Apply filter to positions and distances
+            ion_positions_shifted = ion_positions_shifted[range_filter_mask]
+            distances = distances[range_filter_mask]
+            
+            if show_output:
+                n_passed = range_filter_mask.sum()
+                n_total = len(range_filter_mask)
+                print(f"\n{'='*60}")
+                print(f"Distance Range Validation")
+                print(f"{'='*60}")
+                print(f"✓ Enforcing distance range: {range_min:.2f} - {range_max:.2f} Å")
+                print(f"✓ Passed: {n_passed}/{n_total} spheres ({100*n_passed/n_total:.1f}%)")
+                if n_passed < n_total:
+                    print(f"  Filtered out {n_total - n_passed} spheres outside range")
+        
+        # MINIMUM DISTANCE FROM MOLECULE: Filter out unphysical overlaps
+        # This prevents ions from appearing inside molecular structure
+        if min_distance_from_molecule is not None:
+            if not isinstance(min_distance_from_molecule, (int, float)) or min_distance_from_molecule <= 0:
+                raise ValueError(f"min_distance_from_molecule must be a positive number, got {min_distance_from_molecule}")
+            
+            # Calculate distance from each ion to nearest molecule atom
+            atom_coords_array = np.array(atom_coords)
+            mol_tree = cKDTree(atom_coords_array)
+            distances_to_molecule, _ = mol_tree.query(ion_positions_shifted)
+            
+            # Filter out positions too close to any molecule atom
+            min_dist_mask = distances_to_molecule >= min_distance_from_molecule
+            
+            # Apply filter
+            ion_positions_shifted = ion_positions_shifted[min_dist_mask]
+            distances = distances[min_dist_mask]
+            
+            if show_output:
+                n_passed_min = min_dist_mask.sum()
+                n_total_min = len(min_dist_mask)
+                n_filtered_min = n_total_min - n_passed_min
+                
+                print(f"\n{'='*60}")
+                print(f"Minimum Distance from Molecule Filter")
+                print(f"{'='*60}")
+                print(f"✓ Minimum allowed distance: {min_distance_from_molecule:.2f} Å")
+                print(f"✓ Passed: {n_passed_min}/{n_total_min} spheres ({100*n_passed_min/n_total_min:.1f}%)")
+                
+                if n_filtered_min > 0:
+                    min_dist_filtered = distances_to_molecule[~min_dist_mask].min() if any(~min_dist_mask) else 0
+                    print(f"  ⚠️  Filtered out {n_filtered_min} unphysical positions")
+                    print(f"      Closest filtered distance: {min_dist_filtered:.2f} Å")
+                    print(f"      This prevents visualization artifacts from overlapping spheres")
+                else:
+                    print(f"  ✓ All positions physically reasonable (no overlaps)")
+        
         # Apply distance filtering based on effective parameters
         # Check if we need discrete region filtering
         use_discrete_regions = (plot_regions is not None and 
@@ -9637,7 +11443,7 @@ class MolecularAnalysisPlotter:
         combined_mask = distance_mask.copy()  # No longer combining - already filtered
         if len(filtered_densities_raw) > 0:
             # Use the filtered positions
-            if effective_regions and show_output:
+            if effective_regions is not None and len(effective_regions) > 0 and show_output:
                 print(f"Displaying regions: {', '.join(effective_regions)}")
         elif show_output:
             print(f"\n⚠️  No positions remain after density filtering!")
@@ -9793,6 +11599,1309 @@ class MolecularAnalysisPlotter:
         
         view.zoomTo()
         return view
+    
+    def plot_peak_specific_coordination(self, spatial_results, frame_classification,
+                                       atom_labels=None, peak_labels=None,
+                                       structure_file=None, universe=None,
+                                       density_threshold=0.01, sphere_size=0.4,
+                                       sphere_opacity=0.5, reconstruction_method='molecular_atom',
+                                       width=900, height=700, show_output=True,
+                                       create_visualizations=True, return_filtered_only=False,
+                                       **visualization_kwargs):
+        """
+        Filter spatial binding results by peak-specific frames and create 3D visualizations.
+        
+        This method combines frame classification with spatial binding analysis to visualize
+        ion coordination around specific atoms in specific RDF peaks. Perfect for analyzing
+        how ion binding differs between inner shell (Peak 1) vs outer shell (Peak 2).
+        
+        Workflow:
+        1. Filter spatial binding results to include only frames from specific peaks
+        2. (Optional) Generate interactive 3D visualizations for each atom/peak combination
+        3. Return organized filtered results
+        
+        Parameters
+        ----------
+        spatial_results : dict
+            Results from spatial_binding_analysis() with return_positions=True.
+            Can be:
+            - Single result dict (one atom)
+            - Dict of results: {'O1': spatial_result, 'O3': spatial_result, ...}
+        frame_classification : dict
+            Results from classify_frames_by_binding_mode().
+            Can be:
+            - Single classification dict (one atom)
+            - Dict of classifications: {'O1': frame_class, 'O3': frame_class, ...}
+            Must match structure of spatial_results.
+        atom_labels : list of str, optional
+            Labels for atoms being analyzed (e.g., ['O1', 'O3']).
+            If None and inputs are dicts, uses dict keys.
+            If None and inputs are single results, uses ['atom'].
+        peak_labels : list of str, optional
+            Peak names to filter (e.g., ['peak_1', 'peak_2']).
+            If None, uses all peaks found in frame_classification.
+        structure_file : str, optional
+            Path to PDB structure file. If None and universe provided, generates structure.
+        universe : MDAnalysis.Universe, optional
+            Universe for structure generation if structure_file is None.
+        density_threshold : float, default=0.01
+            Minimum density to show binding spheres (0-1).
+        sphere_size : float, default=0.4
+            Radius of ion position spheres in Angstroms.
+        sphere_opacity : float, default=0.5
+            Opacity of binding site spheres (0-1).
+        reconstruction_method : str, default='molecular_atom'
+            Method for reconstructing ion positions. Options:
+            - 'molecular_atom': Rotation-corrected + atom-based (recommended)
+            - 'atom': Atom-based triangulation
+            - 'com': Center of mass relative
+            - 'molecular': Rotation-corrected only
+        width, height : int
+            Viewer dimensions in pixels.
+        show_output : bool, default=True
+            Whether to print detailed information.
+        create_visualizations : bool, default=True
+            Whether to generate 3D visualizations. If False, only filters and returns results.
+        return_filtered_only : bool, default=False
+            If True, returns only filtered results without visualizations.
+            If False, returns both filtered results and visualizations.
+        **visualization_kwargs : dict
+            Additional keyword arguments passed to plot_spatial_binding_interactive().
+        
+        Returns
+        -------
+        results : dict
+            Organized results with structure:
+            {
+                'filtered_results': {
+                    'O1': {'peak_1': filtered_spatial, 'peak_2': filtered_spatial},
+                    'O3': {'peak_1': filtered_spatial, 'peak_2': filtered_spatial}
+                },
+                'visualizations': {  # Only if create_visualizations=True
+                    'O1': {'peak_1': view, 'peak_2': view},
+                    'O3': {'peak_1': view, 'peak_2': view}
+                },
+                'summary': {
+                    'total_combinations': 4,
+                    'atoms': ['O1', 'O3'],
+                    'peaks': ['peak_1', 'peak_2']
+                }
+            }
+        
+        Examples
+        --------
+        >>> # After running spatial_binding_analysis and classify_frames_by_binding_mode
+        >>> results = plotter.plot_peak_specific_coordination(
+        ...     spatial_results={'O1': spatial_O1, 'O3': spatial_O3},
+        ...     frame_classification={'O1': frame_class_O1, 'O3': frame_class_O3},
+        ...     structure_file='molecule.pdb',
+        ...     density_threshold=0.01
+        ... )
+        >>> 
+        >>> # Access filtered results
+        >>> O1_peak1_data = results['filtered_results']['O1']['peak_1']
+        >>> 
+        >>> # Access visualizations
+        >>> O1_peak1_view = results['visualizations']['O1']['peak_1']
+        >>> 
+        >>> # Just filter without visualization
+        >>> filtered_only = plotter.plot_peak_specific_coordination(
+        ...     spatial_results={'O1': spatial_O1, 'O3': spatial_O3},
+        ...     frame_classification={'O1': frame_class_O1, 'O3': frame_class_O3},
+        ...     create_visualizations=False
+        ... )
+        """
+        import numpy as np
+        import copy
+
+        # Strip kwargs that belong to this function's API but not to plot_spatial_binding_interactive
+        _local_only = ('peak_name', 'target_label')
+        for _k in _local_only:
+            if _k in visualization_kwargs:
+                _val = visualization_kwargs.pop(_k)
+                # peak_name can override peak_labels if peak_labels not set
+                if _k == 'peak_name' and peak_labels is None:
+                    peak_labels = [_val]
+
+        # ═══════════════════════════════════════════════════════════════════
+        # Normalize inputs to dict format
+        # ═══════════════════════════════════════════════════════════════════
+        
+        # Handle spatial_results
+        if not isinstance(spatial_results, dict) or 'ion_positions_relative' in spatial_results:
+            # Single spatial result
+            if atom_labels is None:
+                atom_labels = ['atom']
+            spatial_results = {atom_labels[0]: spatial_results}
+        
+        # Handle frame_classification
+        if not isinstance(frame_classification, dict) or 'peak_1' in frame_classification:
+            # Single classification result
+            if atom_labels is None:
+                atom_labels = ['atom']
+            frame_classification = {atom_labels[0]: frame_classification}
+        
+        # Extract atom labels from dict keys if not provided
+        if atom_labels is None:
+            atom_labels = list(spatial_results.keys())
+        
+        # Validate matching structures
+        if set(spatial_results.keys()) != set(frame_classification.keys()):
+            raise ValueError(f"Mismatch between spatial_results keys {list(spatial_results.keys())} "
+                           f"and frame_classification keys {list(frame_classification.keys())}")
+        
+        # Determine peak labels if not provided
+        if peak_labels is None:
+            # Extract from first classification result
+            first_class = frame_classification[atom_labels[0]]
+            peak_labels = [k for k in first_class.keys() if k.startswith('peak_')]
+        
+        if show_output:
+            print(f"\n{'='*70}")
+            print(f"Peak-Specific Coordination Analysis")
+            print(f"{'='*70}")
+            print(f"Atoms to analyze: {atom_labels}")
+            print(f"Peaks to analyze: {peak_labels}")
+            print(f"Total combinations: {len(atom_labels) * len(peak_labels)}")
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Helper: Filter spatial results by frame indices
+        # ═══════════════════════════════════════════════════════════════════
+        
+        def _filter_spatial_by_frames(spatial_result, frame_indices, peak_name):
+            """Filter spatial binding results to include only specific frames."""
+            # Shallow copy to avoid corrupting numpy arrays with deepcopy
+            filtered = {key: val for key, val in spatial_result.items() 
+                       if key != 'triangulation_data'}
+            
+            # Get triangulation data (will be filtered separately)
+            tri_data_orig = spatial_result.get('triangulation_data', {})
+            if not tri_data_orig or 'frame_indices' not in tri_data_orig:
+                if show_output:
+                    print(f"    Warning: No triangulation data found")
+                filtered['triangulation_data'] = tri_data_orig
+                return filtered
+            
+            # Create new triangulation dict (don't deepcopy to preserve numpy arrays)
+            tri_data = {}
+            
+            # Find which triangulation entries belong to selected frames
+            tri_frames = np.array(tri_data_orig['frame_indices'])
+            mask = np.isin(tri_frames, frame_indices)
+            
+            if show_output:
+                print(f"    {peak_name}: {len(frame_indices)} frames, {mask.sum()} contacts")
+            
+            # Filter triangulation arrays - preserve metadata, filter data
+            skip_keys = {'reference_frame_established', 'reference_atom_selections', 
+                        'frame_reference_method', 'target_reference_atoms'}
+            for key, val in tri_data_orig.items():
+                if key in skip_keys:
+                    # Preserve metadata - unwrap 0-d arrays containing None
+                    if isinstance(val, np.ndarray) and val.shape == () and val.item() is None:
+                        tri_data[key] = None
+                    else:
+                        tri_data[key] = val
+                else:
+                    # Filter data arrays
+                    try:
+                        if isinstance(val, (list, np.ndarray)) and len(val) == len(tri_frames):
+                            tri_data[key] = np.array(val)[mask]
+                        else:
+                            tri_data[key] = val
+                    except (TypeError, ValueError):
+                        # Skip scalar values or 0-dimensional arrays
+                        tri_data[key] = val
+            
+            filtered['triangulation_data'] = tri_data
+            filtered['total_contacts'] = mask.sum()
+            filtered['peak_label'] = peak_name.replace('_', ' ').title()
+            
+            # Filter top-level arrays that match the original contact count
+            original_contacts = len(tri_frames)
+            for key in ['atom_positions', 'contact_frequency', 'angular_histogram']:
+                if key in spatial_result:
+                    try:
+                        arr = spatial_result[key]
+                        if isinstance(arr, (list, np.ndarray)) and len(arr) == original_contacts:
+                            filtered[key] = np.array(arr)[mask]
+                        else:
+                            filtered[key] = arr
+                    except (TypeError, ValueError):
+                        filtered[key] = spatial_result[key]
+            
+            # Also filter ion_positions_relative (backward compatibility)
+            if 'ion_positions_relative' in spatial_result:
+                orig_ion_pos = spatial_result['ion_positions_relative']
+                ion_pos_filtered = [orig_ion_pos[i] 
+                                  for i in frame_indices 
+                                  if i < len(orig_ion_pos)]
+                filtered['ion_positions_relative'] = ion_pos_filtered
+            
+            return filtered
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Filter spatial results for each atom/peak combination
+        # ═══════════════════════════════════════════════════════════════════
+        
+        filtered_results = {}
+        
+        for atom in atom_labels:
+            if show_output:
+                print(f"\n  Filtering {atom}...")
+            
+            filtered_results[atom] = {}
+            spatial_data = spatial_results[atom]
+            class_data = frame_classification[atom]
+            
+            for peak in peak_labels:
+                if peak not in class_data:
+                    if show_output:
+                        print(f"    Warning: {peak} not found in classification for {atom}")
+                    continue
+                
+                # Get frame indices for this peak
+                frame_indices = class_data[peak]['frames']
+                
+                # Filter spatial results
+                filtered_results[atom][peak] = _filter_spatial_by_frames(
+                    spatial_data, frame_indices, peak
+                )
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Generate structure file if needed
+        # ═══════════════════════════════════════════════════════════════════
+        
+        if create_visualizations and structure_file is None and universe is not None:
+            import os
+            structure_file = 'molecule_structure.pdb'
+            if not os.path.exists(structure_file):
+                if show_output:
+                    print(f"\nGenerating structure file: {structure_file}")
+                # Use first atom label to get selection
+                atom_sel = f'name {atom_labels[0]}'
+                try:
+                    universe.select_atoms(atom_sel).write(structure_file)
+                except:
+                    # Fallback: write entire molecule
+                    universe.select_atoms('all').write(structure_file)
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Create visualizations if requested
+        # ═══════════════════════════════════════════════════════════════════
+        
+        visualizations = {}
+        
+        if create_visualizations:
+            if show_output:
+                print(f"\n{'='*70}")
+                print(f"Creating Interactive 3D Visualizations")
+                print(f"{'='*70}")
+            
+            for atom in atom_labels:
+                visualizations[atom] = {}
+                
+                for peak in peak_labels:
+                    if peak not in filtered_results[atom]:
+                        continue
+                    
+                    peak_display = peak.replace('_', ' ').title()
+                    
+                    if show_output:
+                        print(f"\n{atom} - {peak_display}")
+                        print(f"-" * 50)
+                    
+                    # Use the peak label directly as the region name
+                    plot_regions = [peak]
+                    
+                    try:
+                        view = self.plot_spatial_binding_interactive(
+                            spatial_results=filtered_results[atom][peak],
+                            universe=universe,
+                            density_threshold=density_threshold,
+                            sphere_size=sphere_size,
+                            sphere_opacity=sphere_opacity,
+                            use_triangulation=True,
+                            reconstruction_method=reconstruction_method,
+                            show_output=False,  # Suppress detailed output
+                            width=width,
+                            height=height,
+                            **visualization_kwargs
+                        )
+                        visualizations[atom][peak] = view
+                        
+                        if show_output:
+                            contacts = filtered_results[atom][peak]['total_contacts']
+                            print(f"✓ Visualization created ({contacts} contacts)")
+                        
+                    except Exception as e:
+                        if show_output:
+                            import traceback
+                            print(f"✗ Visualization failed: {e}")
+                            print("Full traceback:")
+                            traceback.print_exc()
+                        visualizations[atom][peak] = None
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # Prepare return structure
+        # ═══════════════════════════════════════════════════════════════════
+        
+        results = {
+            'filtered_results': filtered_results,
+            'summary': {
+                'total_combinations': len(atom_labels) * len(peak_labels),
+                'atoms': atom_labels,
+                'peaks': peak_labels,
+                'structure_file': structure_file
+            }
+        }
+        
+        if create_visualizations:
+            results['visualizations'] = visualizations
+        
+        if show_output:
+            print(f"\n{'='*70}")
+            print(f"Analysis Complete!")
+            print(f"{'='*70}")
+            print(f"Total combinations processed: {results['summary']['total_combinations']}")
+            print(f"Results structure:")
+            print(f"  results['filtered_results'][atom][peak] → Filtered spatial data")
+            if create_visualizations:
+                print(f"  results['visualizations'][atom][peak] → Interactive 3D view")
+        
+        if return_filtered_only:
+            return filtered_results
+        else:
+            return results
+    
+    # =========================================================================
+    # WATER-CATION INTERACTION ANALYSIS METHODS
+    # =========================================================================
+    
+    def plot_ion_hydration_shell(self, spatial_results, universe, 
+                                  ion_type='NA', 
+                                  water_sel='resname SOL and name OW',
+                                  hydration_range=(2.5, 3.5),
+                                  show_cation=True,
+                                  cation_color='red',
+                                  water_color='cyan',
+                                  cation_size=0.3,
+                                  water_size=0.2,
+                                  cation_opacity=0.7,
+                                  water_opacity=0.5,
+                                  max_waters=5000,
+                                  distance_range=None,
+                                  min_distance_from_molecule=None,
+                                  reconstruction_method='molecular_atom',
+                                  molecule_sel='not (resname SOL or name NA or name CL or name K or name MG)',
+                                  show_molecule=True,
+                                  molecule_style='stick',
+                                  show_output=True):
+        """
+        Visualize water molecules coordinating with bound cations (Option 2).
+        
+        Shows the hydration shell of cations when they are bound near target atoms.
+        For each cation position in spatial_results, finds nearby water molecules
+        and displays them as spheres around the cation.
+        
+        Scientific Context
+        ------------------
+        When cations bind to molecular sites, they retain partial hydration shells.
+        This method reveals:
+        - How many waters coordinate with bound cations
+        - Spatial arrangement of hydration shell
+        - Whether binding is fully or partially dehydrated
+        
+        Parameters
+        ----------
+        spatial_results : dict
+            Spatial binding results from MolecularAnalysis.spatial_binding_analysis()
+            Must contain 'positions' and 'frame_indices' keys
+        universe : MDAnalysis.Universe
+            Trajectory universe for extracting water coordinates
+        ion_type : str, default='NA'
+            Atom name of the cation (e.g., 'NA', 'K', 'MG')
+        water_sel : str, default='resname SOL and name OW'
+            Selection string for water oxygen atoms
+        hydration_range : tuple, default=(2.5, 3.5)
+            (min_dist, max_dist) in Angstroms for water-cation coordination
+            Typical first shell: 2.4-3.2 Å for Na+, 2.6-3.4 Å for K+
+        show_cation : bool, default=True
+            Whether to display cation spheres
+        cation_color : str, default='red'
+            Color for cation spheres
+        water_color : str, default='cyan'
+            Color for water spheres
+        cation_size : float, default=0.3
+            Radius of cation spheres in Angstroms
+        water_size : float, default=0.2
+            Radius of water spheres in Angstroms
+        cation_opacity : float, default=0.7
+            Opacity for cation spheres (0-1)
+        water_opacity : float, default=0.5
+            Opacity for water spheres (0-1)
+        max_waters : int, default=5000
+            Maximum number of water positions to display
+        distance_range : tuple, optional
+            If provided, filter cations by distance from molecule (min, max) in Å
+        min_distance_from_molecule : float, optional
+            If provided, filter out cations closer than this to any molecular atom
+        reconstruction_method : str, default='molecular_atom'
+            Method for reconstructing molecular geometry across PBC
+        molecule_sel : str
+            Selection string for the molecule to display
+        show_molecule : bool, default=True
+            Whether to display the molecule structure
+        molecule_style : str, default='stick'
+            Molecular display style: 'stick', 'line', 'sphere', 'cartoon'
+        show_output : bool, default=True
+            Whether to display the viewer inline
+        
+        Returns
+        -------
+        view : py3Dmol.view
+            Interactive 3D viewer with molecule, cations, and hydration waters
+        
+        Example
+        -------
+        >>> # Show water shells around Na+ ions bound to O1 (peak 1)
+        >>> plotter.plot_ion_hydration_shell(
+        ...     spatial_results=filtered['O1']['peak_1'],
+        ...     universe=u,
+        ...     ion_type='NA',
+        ...     hydration_range=(2.5, 3.2),  # Na+ first shell
+        ...     distance_range=(1.25, 3.25),  # Peak 1 range
+        ...     min_distance_from_molecule=2.0
+        ... )
+        """
+        import py3Dmol
+        from scipy.spatial import cKDTree
+        
+        print(f"\n{'='*70}")
+        print(f"Ion Hydration Shell Visualization (Option 2)")
+        print(f"{'='*70}")
+        
+        # Check if triangulation data exists (standard format)
+        if 'triangulation_data' not in spatial_results:
+            raise ValueError("spatial_results must contain 'triangulation_data'. "
+                           "Re-run spatial_binding_analysis() with standard parameters.")
+        
+        triangulation_data = spatial_results['triangulation_data']
+        frame_indices = np.array(triangulation_data['frame_indices'])
+        atom_to_ion_vectors = np.array(triangulation_data['atom_to_ion_vectors'])
+        
+        print(f"Input ion-atom pairs: {len(frame_indices)}")
+        print(f"Ion type: {ion_type}")
+        print(f"Hydration range: {hydration_range[0]:.2f} - {hydration_range[1]:.2f} Å")
+        
+        # Get reference frame for molecule structure (frame 0)
+        universe.trajectory[0]
+        mol_atoms = universe.select_atoms(molecule_sel)
+        mol_pos_ref = mol_atoms.positions.copy()
+        
+        # Get target atom info for reconstruction
+        if 'atom_indices' in spatial_results:
+            target_indices = spatial_results['atom_indices']
+            target_atoms = universe.atoms[target_indices]
+            target_positions_ref = target_atoms.positions.copy()
+        else:
+            # Fall back to COM
+            target_positions_ref = np.array([mol_atoms.center_of_mass()])
+        
+        # Reconstruct ion positions using atom-to-ion vectors
+        # This follows the same logic as plot_spatial_binding_interactive
+        print(f"Reconstructing ion positions using method: {reconstruction_method}")
+        
+        if reconstruction_method == 'molecular_atom':
+            # Get reference frame
+            if 'reference_frame_established' in triangulation_data and triangulation_data['reference_frame_established'] is not None:
+                ref_frame = np.array(triangulation_data['reference_frame_established'])
+                reference_coords = self._build_coordinate_system_plotter(ref_frame)
+            elif len(target_positions_ref) >= 3:
+                reference_coords = self._build_coordinate_system_plotter(target_positions_ref)
+            else:
+                reference_coords = np.eye(3)
+            
+            # Get reference atom positions for rotation correction
+            if 'reference_atom_positions' in triangulation_data:
+                ref_atom_positions = triangulation_data['reference_atom_positions']
+            else:
+                ref_atom_positions = [None] * len(atom_to_ion_vectors)
+            
+            # Get target atom indices
+            target_atom_indices = triangulation_data.get('target_atom_indices', [0] * len(atom_to_ion_vectors))
+            
+            # Reconstruct positions with rotation correction
+            ion_positions = []
+            for i in range(len(atom_to_ion_vectors)):
+                atom_to_ion_vec = atom_to_ion_vectors[i]
+                target_atom_idx = target_atom_indices[i] if i < len(target_atom_indices) else 0
+                
+                # Get target atom position at frame 0
+                if target_atom_idx < len(target_positions_ref):
+                    target_atom_pos_ref = target_positions_ref[target_atom_idx]
+                else:
+                    target_atom_pos_ref = mol_atoms.center_of_mass()
+                
+                # Try rotation correction
+                ref_pos = ref_atom_positions[i] if i < len(ref_atom_positions) else None
+                if ref_pos is not None and len(ref_pos) >= 3:
+                    try:
+                        current_coords = self._build_coordinate_system_plotter(np.array(ref_pos))
+                        v_unrotated = reference_coords @ current_coords.T @ atom_to_ion_vec
+                        reconstructed_pos = target_atom_pos_ref + v_unrotated
+                    except:
+                        reconstructed_pos = target_atom_pos_ref + atom_to_ion_vec
+                else:
+                    reconstructed_pos = target_atom_pos_ref + atom_to_ion_vec
+                
+                ion_positions.append(reconstructed_pos)
+            
+            ion_positions = np.array(ion_positions)
+        else:
+            # Simpler reconstruction: just add vectors to target atoms
+            target_atom_indices = triangulation_data.get('target_atom_indices', [0] * len(atom_to_ion_vectors))
+            ion_positions = []
+            for i, vec in enumerate(atom_to_ion_vectors):
+                target_atom_idx = target_atom_indices[i] if i < len(target_atom_indices) else 0
+                if target_atom_idx < len(target_positions_ref):
+                    target_pos = target_positions_ref[target_atom_idx]
+                else:
+                    target_pos = mol_atoms.center_of_mass()
+                ion_positions.append(target_pos + vec)
+            ion_positions = np.array(ion_positions)
+        
+        print(f"Reconstructed {len(ion_positions)} ion positions")
+        
+        # Apply distance filters to reconstructed ion positions
+        valid_frames = frame_indices.copy()
+        
+        if distance_range is not None or min_distance_from_molecule is not None:
+            # Build KDTree for molecule
+            mol_tree = cKDTree(mol_pos_ref)
+            distances_to_mol, _ = mol_tree.query(ion_positions)
+            
+            mask = np.ones(len(ion_positions), dtype=bool)
+            
+            if distance_range is not None:
+                range_min, range_max = distance_range
+                range_mask = (distances_to_mol >= range_min) & (distances_to_mol <= range_max)
+                mask &= range_mask
+                print(f"Distance range filter: {np.sum(range_mask)}/{len(ion_positions)} cations in {range_min}-{range_max} Å")
+            
+            if min_distance_from_molecule is not None:
+                min_mask = distances_to_mol >= min_distance_from_molecule
+                mask &= min_mask
+                print(f"Min distance filter: {np.sum(min_mask)}/{len(ion_positions)} cations ≥{min_distance_from_molecule} Å from molecule")
+            
+            ion_positions = ion_positions[mask]
+            valid_frames = valid_frames[mask]
+            print(f"Filtered cation positions: {len(ion_positions)}")
+        
+        # Collect water positions coordinating with each cation
+        water_positions_all = []
+        cation_positions_with_waters = []
+        
+        print(f"\nScanning {len(valid_frames)} frames for water coordination...")
+        
+        for i, (cation_pos, frame_idx) in enumerate(zip(ion_positions, valid_frames)):
+            # Go to this frame
+            universe.trajectory[frame_idx]
+            
+            # Get water positions
+            water_atoms = universe.select_atoms(water_sel)
+            water_coords = water_atoms.positions
+            
+            # Find waters within hydration shell distance from this cation
+            water_tree = cKDTree(water_coords)
+            water_indices = water_tree.query_ball_point(cation_pos, r=hydration_range[1])
+            
+            if len(water_indices) > 0:
+                nearby_waters = water_coords[water_indices]
+                # Filter by minimum distance
+                dists = np.linalg.norm(nearby_waters - cation_pos, axis=1)
+                in_shell = (dists >= hydration_range[0]) & (dists <= hydration_range[1])
+                
+                if np.any(in_shell):
+                    shell_waters = nearby_waters[in_shell]
+                    water_positions_all.extend(shell_waters)
+                    cation_positions_with_waters.append(cation_pos)
+            
+            if (i + 1) % 100 == 0:
+                print(f"  Processed {i+1}/{len(valid_frames)} frames...")
+        
+        water_positions_all = np.array(water_positions_all)
+        cation_positions_with_waters = np.array(cation_positions_with_waters)
+        
+        print(f"\nFound {len(water_positions_all)} water positions coordinating with cations")
+        print(f"{len(cation_positions_with_waters)} cations have hydration shells")
+        
+        if len(water_positions_all) > max_waters:
+            print(f"Limiting to {max_waters} water positions (random sampling)")
+            sample_idx = np.random.choice(len(water_positions_all), max_waters, replace=False)
+            water_positions_all = water_positions_all[sample_idx]
+        
+        # Create py3Dmol viewer
+        view = py3Dmol.view(width=800, height=600)
+        view.setBackgroundColor('white')
+        
+        # Add molecule
+        if show_molecule:
+            mol_data = "\n".join([
+                f"HETATM{i+1:5d}  {atom.name:4s} MOL     1    {atom.position[0]:8.3f}{atom.position[1]:8.3f}{atom.position[2]:8.3f}  1.00  0.00"
+                for i, atom in enumerate(mol_atoms)
+            ])
+            view.addModel(mol_data, 'pdb')
+            view.setStyle({'model': 0}, {molecule_style: {'colorscheme': 'default'}})
+        
+        # Add cation spheres
+        if show_cation and len(cation_positions_with_waters) > 0:
+            for pos in cation_positions_with_waters:
+                view.addSphere({
+                    'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                    'radius': cation_size,
+                    'color': cation_color,
+                    'alpha': cation_opacity
+                })
+            print(f"Added {len(cation_positions_with_waters)} cation spheres")
+        
+        # Add water spheres
+        if len(water_positions_all) > 0:
+            for pos in water_positions_all:
+                view.addSphere({
+                    'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                    'radius': water_size,
+                    'color': water_color,
+                    'alpha': water_opacity
+                })
+            print(f"Added {len(water_positions_all)} water spheres")
+        
+        view.zoomTo()
+        
+        print(f"\n{'='*70}")
+        print("Visualization complete!")
+        print(f"{'='*70}")
+        
+        if show_output:
+            return view.show()
+        else:
+            return view
+    
+    def plot_competitive_occupancy(self, cation_results, universe,
+                                   water_sel='resname SOL and name OW',
+                                   cation_opacity=0.6,
+                                   water_opacity=0.3,
+                                   cation_color='red',
+                                   water_color='blue',
+                                   sphere_size=0.2,
+                                   max_cation_spheres=8000,
+                                   max_water_spheres=8000,
+                                   distance_range=None,
+                                   min_distance_from_molecule=None,
+                                   reconstruction_method='molecular_atom',
+                                   molecule_sel='not (resname SOL or name NA or name CL or name K or name MG)',
+                                   show_molecule=True,
+                                   molecule_style='stick',
+                                   show_overlap_stats=True,
+                                   show_output=True):
+        """
+        Overlay cation and water densities to visualize competitive occupancy (Option 3).
+        
+        Creates a dual-layer visualization showing:
+        - Red spheres: Time-averaged cation positions (from spatial_results)
+        - Blue spheres: Time-averaged water positions (calculated on-the-fly)
+        - Purple regions: Spatial overlap showing competitive binding sites
+        
+        Scientific Context
+        ------------------
+        Cations and water compete for the same binding sites around molecular groups.
+        This visualization reveals:
+        - Where cations preferentially bind (red-dominated regions)
+        - Where water preferentially occupies (blue-dominated regions)
+        - Competitive zones where both species occupy at different times (purple overlap)
+        
+        The overlapping spheres represent the same spatial region occupied by
+        different species at different times in the trajectory, NOT simultaneous
+        occupancy (which is physically impossible).
+        
+        Parameters
+        ----------
+        cation_results : dict
+            Spatial binding results for cations from MolecularAnalysis
+            Must contain 'positions' and 'frame_indices' keys
+        universe : MDAnalysis.Universe
+            Trajectory universe for extracting water coordinates
+        water_sel : str, default='resname SOL and name OW'
+            Selection string for water oxygen atoms
+        cation_opacity : float, default=0.6
+            Opacity for cation spheres (0-1)
+        water_opacity : float, default=0.3
+            Opacity for water spheres (0-1)
+        cation_color : str, default='red'
+            Color for cation density spheres
+        water_color : str, default='blue'
+            Color for water density spheres
+        sphere_size : float, default=0.2
+            Radius of density spheres in Angstroms
+        max_cation_spheres : int, default=8000
+            Maximum number of cation positions to display
+        max_water_spheres : int, default=8000
+            Maximum number of water positions to display
+        distance_range : tuple, optional
+            If provided, filter positions by distance from molecule (min, max) in Å
+        min_distance_from_molecule : float, optional
+            If provided, filter out positions closer than this to any molecular atom
+        reconstruction_method : str, default='molecular_atom'
+            Method for reconstructing molecular geometry across PBC
+        molecule_sel : str
+            Selection string for the molecule to display
+        show_molecule : bool, default=True
+            Whether to display the molecule structure
+        molecule_style : str, default='stick'
+            Molecular display style: 'stick', 'line', 'sphere', 'cartoon'
+        show_overlap_stats : bool, default=True
+            Whether to print overlap statistics
+        show_output : bool, default=True
+            Whether to display the viewer inline
+        
+        Returns
+        -------
+        view : py3Dmol.view
+            Interactive 3D viewer with overlaid cation and water densities
+        stats : dict
+            Overlap statistics (only if show_overlap_stats=True)
+        
+        Example
+        -------
+        >>> # Compare Na+ and water occupancy near O1
+        >>> view, stats = plotter.plot_competitive_occupancy(
+        ...     cation_results=filtered['O1']['peak_1'],
+        ...     universe=u,
+        ...     distance_range=(1.25, 3.25),
+        ...     min_distance_from_molecule=2.0,
+        ...     show_overlap_stats=True
+        ... )
+        """
+        import py3Dmol
+        from scipy.spatial import cKDTree
+        
+        print(f"\n{'='*70}")
+        print(f"Competitive Occupancy Visualization (Option 3)")
+        print(f"{'='*70}")
+        
+        # Check for triangulation data
+        if 'triangulation_data' not in cation_results:
+            raise ValueError("cation_results must contain 'triangulation_data'")
+        
+        triangulation_data = cation_results['triangulation_data']
+        frame_indices = np.array(triangulation_data['frame_indices'])
+        atom_to_ion_vectors = np.array(triangulation_data['atom_to_ion_vectors'])
+        
+        print(f"Input ion-atom pairs: {len(frame_indices)}")
+        print(f"Cation color: {cation_color} (opacity {cation_opacity})")
+        print(f"Water color: {water_color} (opacity {water_opacity})")
+        
+        # Get reference frame for molecule structure (frame 0)
+        universe.trajectory[0]
+        mol_atoms = universe.select_atoms(molecule_sel)
+        mol_pos_ref = mol_atoms.positions.copy()
+        
+        # Get target atom info for reconstruction
+        if 'atom_indices' in cation_results:
+            target_indices = cation_results['atom_indices']
+            target_atoms = universe.atoms[target_indices]
+            target_positions_ref = target_atoms.positions.copy()
+        else:
+            target_positions_ref = np.array([mol_atoms.center_of_mass()])
+        
+        # Reconstruct cation positions (simplified method)
+        print(f"Reconstructing cation positions...")
+        target_atom_indices = triangulation_data.get('target_atom_indices', [0] * len(atom_to_ion_vectors))
+        cation_positions = []
+        for i, vec in enumerate(atom_to_ion_vectors):
+            target_atom_idx = target_atom_indices[i] if i < len(target_atom_indices) else 0
+            if target_atom_idx < len(target_positions_ref):
+                target_pos = target_positions_ref[target_atom_idx]
+            else:
+                target_pos = mol_atoms.center_of_mass()
+            cation_positions.append(target_pos + vec)
+        cation_positions = np.array(cation_positions)
+        
+        print(f"Reconstructed {len(cation_positions)} cation positions")
+        
+        # Apply distance filters to cation positions
+        if distance_range is not None or min_distance_from_molecule is not None:
+            mol_tree = cKDTree(mol_pos_ref)
+            distances_to_mol, _ = mol_tree.query(cation_positions)
+            
+            mask = np.ones(len(cation_positions), dtype=bool)
+            
+            if distance_range is not None:
+                range_min, range_max = distance_range
+                range_mask = (distances_to_mol >= range_min) & (distances_to_mol <= range_max)
+                mask &= range_mask
+                print(f"Distance range filter: {np.sum(range_mask)}/{len(cation_positions)} cations")
+            
+            if min_distance_from_molecule is not None:
+                min_mask = distances_to_mol >= min_distance_from_molecule
+                mask &= min_mask
+                print(f"Min distance filter: {np.sum(min_mask)}/{len(cation_positions)} cations")
+            
+            cation_positions = cation_positions[mask]
+            print(f"Filtered cation positions: {len(cation_positions)}")
+        
+        # Sample if too many cations
+        if len(cation_positions) > max_cation_spheres:
+            print(f"Sampling {max_cation_spheres} from {len(cation_positions)} cation positions")
+            sample_idx = np.random.choice(len(cation_positions), max_cation_spheres, replace=False)
+            cation_positions = cation_positions[sample_idx]
+        
+        # Collect water positions from the same frames where cations were found
+        print(f"\nCollecting water positions from {len(frame_indices)} frames...")
+        water_positions_all = []
+        
+        for i, frame_idx in enumerate(frame_indices):
+            universe.trajectory[frame_idx]
+            water_atoms = universe.select_atoms(water_sel)
+            water_positions_all.append(water_atoms.positions.copy())
+            
+            if (i + 1) % 500 == 0:
+                print(f"  Processed {i+1}/{len(frame_indices)} frames...")
+        
+        water_positions_all = np.vstack(water_positions_all)
+        print(f"Collected {len(water_positions_all)} water positions")
+        
+        # Apply same distance filters to water
+        if distance_range is not None or min_distance_from_molecule is not None:
+            distances_to_mol_water, _ = mol_tree.query(water_positions_all)
+            
+            water_mask = np.ones(len(water_positions_all), dtype=bool)
+            
+            if distance_range is not None:
+                water_mask &= (distances_to_mol_water >= range_min) & (distances_to_mol_water <= range_max)
+            
+            if min_distance_from_molecule is not None:
+                water_mask &= distances_to_mol_water >= min_distance_from_molecule
+            
+            water_positions_all = water_positions_all[water_mask]
+            print(f"Filtered water positions: {len(water_positions_all)}")
+        
+        # Sample if too many waters
+        if len(water_positions_all) > max_water_spheres:
+            print(f"Sampling {max_water_spheres} from {len(water_positions_all)} water positions")
+            sample_idx = np.random.choice(len(water_positions_all), max_water_spheres, replace=False)
+            water_positions_all = water_positions_all[sample_idx]
+        
+        # Calculate overlap statistics
+        stats = {}
+        if show_overlap_stats and len(cation_positions) > 0 and len(water_positions_all) > 0:
+            # Use a spatial grid to detect overlap
+            overlap_radius = sphere_size * 2  # Spheres overlap if centers within 2*radius
+            
+            cation_tree = cKDTree(cation_positions)
+            water_tree = cKDTree(water_positions_all)
+            
+            # Count waters near cations
+            waters_near_cations = water_tree.query_ball_tree(cation_tree, r=overlap_radius)
+            n_overlapping_waters = sum(len(neighbors) > 0 for neighbors in waters_near_cations)
+            
+            # Count cations near waters
+            cations_near_waters = cation_tree.query_ball_tree(water_tree, r=overlap_radius)
+            n_overlapping_cations = sum(len(neighbors) > 0 for neighbors in cations_near_waters)
+            
+            stats = {
+                'n_cation_positions': len(cation_positions),
+                'n_water_positions': len(water_positions_all),
+                'n_overlapping_cations': n_overlapping_cations,
+                'n_overlapping_waters': n_overlapping_waters,
+                'overlap_radius': overlap_radius,
+                'percent_cations_overlapping': 100 * n_overlapping_cations / len(cation_positions),
+                'percent_waters_overlapping': 100 * n_overlapping_waters / len(water_positions_all)
+            }
+            
+            print(f"\nOverlap Analysis (within {overlap_radius:.2f} Å):")
+            print(f"  Cations in overlap zones: {n_overlapping_cations}/{len(cation_positions)} ({stats['percent_cations_overlapping']:.1f}%)")
+            print(f"  Waters in overlap zones: {n_overlapping_waters}/{len(water_positions_all)} ({stats['percent_waters_overlapping']:.1f}%)")
+            print(f"\n  → Overlap indicates competitive binding!")
+            print(f"  → These positions are occupied by DIFFERENT species at DIFFERENT times")
+        
+        # Create py3Dmol viewer
+        view = py3Dmol.view(width=800, height=600)
+        view.setBackgroundColor('white')
+        
+        # Add molecule
+        if show_molecule:
+            mol_data = "\n".join([
+                f"HETATM{i+1:5d}  {atom.name:4s} MOL     1    {atom.position[0]:8.3f}{atom.position[1]:8.3f}{atom.position[2]:8.3f}  1.00  0.00"
+                for i, atom in enumerate(mol_atoms)
+            ])
+            view.addModel(mol_data, 'pdb')
+            view.setStyle({'model': 0}, {molecule_style: {'colorscheme': 'default'}})
+        
+        # Add water spheres first (background layer)
+        for pos in water_positions_all:
+            view.addSphere({
+                'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                'radius': sphere_size,
+                'color': water_color,
+                'alpha': water_opacity
+            })
+        print(f"\nAdded {len(water_positions_all)} water spheres (blue layer)")
+        
+        # Add cation spheres on top (foreground layer)
+        for pos in cation_positions:
+            view.addSphere({
+                'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                'radius': sphere_size,
+                'color': cation_color,
+                'alpha': cation_opacity
+            })
+        print(f"Added {len(cation_positions)} cation spheres (red layer)")
+        
+        view.zoomTo()
+        
+        print(f"\n{'='*70}")
+        print("Visualization complete!")
+        print("Look for purple regions → competitive binding zones")
+        print(f"{'='*70}")
+        
+        if show_output:
+            if show_overlap_stats:
+                view.show()
+                return view, stats
+            else:
+                return view.show()
+        else:
+            if show_overlap_stats:
+                return view, stats
+            else:
+                return view
+    
+    def plot_bridging_waters(self, spatial_results, universe,
+                            target_sel='name O1',
+                            ion_type='NA',
+                            water_sel='resname SOL and name OW',
+                            bridge_criteria=None,
+                            bridge_color='yellow',
+                            bridge_size=0.25,
+                            bridge_opacity=0.7,
+                            show_cation=True,
+                            show_target=True,
+                            show_molecule=True,
+                            cation_color='red',
+                            cation_size=0.3,
+                            max_bridges=3000,
+                            distance_range=None,
+                            min_distance_from_molecule=None,
+                            reconstruction_method='molecular_atom',
+                            molecule_sel='not (resname SOL or name NA or name CL or name K or name MG)',
+                            molecule_style='stick',
+                            show_output=True):
+        """
+        Find and visualize bridging water molecules between cations and target atoms (Option 5).
+        
+        Bridging waters are water molecules simultaneously within hydrogen bonding distance
+        of both a bound cation AND the target molecular atom. These waters mediate
+        "indirect" or "water-mediated" binding.
+        
+        Scientific Context
+        ------------------
+        Cations can bind to molecular sites through two mechanisms:
+        1. Direct binding: Cation directly coordinates with target atom
+        2. Water-mediated binding: Water bridges between cation and target
+        
+        Bridging waters reveal:
+        - Prevalence of indirect binding mechanisms
+        - Structured water networks in binding sites
+        - How cations maintain partial hydration while binding
+        
+        Parameters
+        ----------
+        spatial_results : dict
+            Spatial binding results for cations from MolecularAnalysis
+            Must contain 'positions' and 'frame_indices' keys
+        universe : MDAnalysis.Universe
+            Trajectory universe for extracting coordinates
+        target_sel : str, default='name O1'
+            Selection string for target atom(s) that cations bind to
+        ion_type : str, default='NA'
+            Atom name of the cation
+        water_sel : str, default='resname SOL and name OW'
+            Selection string for water oxygen atoms
+        bridge_criteria : dict, optional
+            Distance criteria for bridging:
+            {'ion_to_water': 2.8, 'water_to_target': 2.8}
+            If None, uses defaults: 2.8 Å for Na+ (adjust for other ions)
+        bridge_color : str, default='yellow'
+            Color for bridging water spheres
+        bridge_size : float, default=0.25
+            Radius of bridging water spheres in Angstroms
+        bridge_opacity : float, default=0.7
+            Opacity for bridging water spheres (0-1)
+        show_cation : bool, default=True
+            Whether to show cation spheres
+        show_target : bool, default=True
+            Whether to highlight target atom(s)
+        show_molecule : bool, default=True
+            Whether to display the full molecule
+        cation_color : str, default='red'
+            Color for cation spheres
+        cation_size : float, default=0.3
+            Radius of cation spheres in Angstroms
+        max_bridges : int, default=3000
+            Maximum number of bridging water positions to display
+        distance_range : tuple, optional
+            Filter cations by distance from molecule (min, max) in Å
+        min_distance_from_molecule : float, optional
+            Filter out cations closer than this to any molecular atom
+        reconstruction_method : str, default='molecular_atom'
+            Method for reconstructing molecular geometry across PBC
+        molecule_sel : str
+            Selection string for the molecule to display
+        molecule_style : str, default='stick'
+            Molecular display style for the molecule
+        show_output : bool, default=True
+            Whether to display the viewer inline
+        
+        Returns
+        -------
+        view : py3Dmol.view
+            Interactive 3D viewer showing molecule, cations, and bridging waters
+        bridge_stats : dict
+            Statistics about bridging water detection
+        
+        Example
+        -------
+        >>> # Find waters bridging between Na+ and O1
+        >>> view, stats = plotter.plot_bridging_waters(
+        ...     spatial_results=filtered['O1']['peak_1'],
+        ...     universe=u,
+        ...     target_sel='name O1',
+        ...     bridge_criteria={'ion_to_water': 2.8, 'water_to_target': 2.8},
+        ...     distance_range=(1.25, 3.25),
+        ...     min_distance_from_molecule=2.0
+        ... )
+        >>> print(f"Found {stats['n_bridging_waters']} bridging waters")
+        """
+        import py3Dmol
+        from scipy.spatial import cKDTree
+        
+        print(f"\n{'='*70}")
+        print(f"Bridging Water Detection (Option 5)")
+        print(f"{'='*70}")
+        
+        # Set default bridge criteria
+        if bridge_criteria is None:
+            bridge_criteria = {
+                'ion_to_water': 2.8,      # Å, typical H-bond distance
+                'water_to_target': 2.8    # Å, typical H-bond distance
+            }
+        
+        ion_water_dist = bridge_criteria['ion_to_water']
+        water_target_dist = bridge_criteria['water_to_target']
+        
+        print(f"Bridge criteria:")
+        print(f"  Ion-Water distance: ≤ {ion_water_dist:.2f} Å")
+        print(f"  Water-Target distance: ≤ {water_target_dist:.2f} Å")
+        
+        # Check for triangulation data
+        if 'triangulation_data' not in spatial_results:
+            raise ValueError("spatial_results must contain 'triangulation_data'")
+        
+        triangulation_data = spatial_results['triangulation_data']
+        frame_indices = np.array(triangulation_data['frame_indices'])
+        atom_to_ion_vectors = np.array(triangulation_data['atom_to_ion_vectors'])
+        
+        print(f"\nInput ion-atom pairs: {len(frame_indices)}")
+        
+        # Get reference frame for molecule structure (frame 0)
+        universe.trajectory[0]
+        mol_atoms = universe.select_atoms(molecule_sel)
+        target_atoms = universe.select_atoms(target_sel)
+        
+        if len(target_atoms) == 0:
+            raise ValueError(f"No atoms found with selection '{target_sel}'")
+        
+        print(f"Target atoms: {len(target_atoms)} ({', '.join(target_atoms.names)})")
+        
+        mol_pos_ref = mol_atoms.positions.copy()
+        target_pos_ref = target_atoms.positions.copy()
+        
+        # Get target atom info for reconstruction
+        if 'atom_indices' in spatial_results:
+            target_indices = spatial_results['atom_indices']
+            target_atoms_data = universe.atoms[target_indices]
+            target_positions_ref = target_atoms_data.positions.copy()
+        else:
+            target_positions_ref = np.array([mol_atoms.center_of_mass()])
+        
+        # Reconstruct cation positions (simplified method)
+        print(f"Reconstructing cation positions...")
+        target_atom_indices = triangulation_data.get('target_atom_indices', [0] * len(atom_to_ion_vectors))
+        cation_positions = []
+        for i, vec in enumerate(atom_to_ion_vectors):
+            target_atom_idx = target_atom_indices[i] if i < len(target_atom_indices) else 0
+            if target_atom_idx < len(target_positions_ref):
+                target_pos = target_positions_ref[target_atom_idx]
+            else:
+                target_pos = mol_atoms.center_of_mass()
+            cation_positions.append(target_pos + vec)
+        cation_positions = np.array(cation_positions)
+        
+        print(f"Reconstructed {len(cation_positions)} cation positions")
+        
+        # Apply distance filters to cation positions
+        if distance_range is not None or min_distance_from_molecule is not None:
+            mol_tree = cKDTree(mol_pos_ref)
+            distances_to_mol, _ = mol_tree.query(cation_positions)
+            
+            mask = np.ones(len(cation_positions), dtype=bool)
+            
+            if distance_range is not None:
+                range_min, range_max = distance_range
+                range_mask = (distances_to_mol >= range_min) & (distances_to_mol <= range_max)
+                mask &= range_mask
+                print(f"Distance range filter: {np.sum(range_mask)}/{len(cation_positions)} cations")
+            
+            if min_distance_from_molecule is not None:
+                min_mask = distances_to_mol >= min_distance_from_molecule
+                mask &= min_mask
+                print(f"Min distance filter: {np.sum(min_mask)}/{len(cation_positions)} cations")
+            
+            cation_positions = cation_positions[mask]
+            valid_frames = frame_indices[mask]
+            print(f"Filtered cation positions: {len(cation_positions)}")
+        else:
+            valid_frames = frame_indices
+        
+        # Find bridging waters
+        print(f"\nScanning {len(valid_frames)} frames for bridging waters...")
+        bridging_waters = []
+        cations_with_bridges = []
+        n_frames_with_bridges = 0
+        
+        for i, (cation_pos, frame_idx) in enumerate(zip(cation_positions, valid_frames)):
+            # Go to this frame
+            universe.trajectory[frame_idx]
+            
+            # Get water and target positions in this frame
+            water_atoms = universe.select_atoms(water_sel)
+            water_coords = water_atoms.positions
+            target_frame_pos = universe.select_atoms(target_sel).positions
+            
+            # Build KD-trees
+            water_tree = cKDTree(water_coords)
+            target_tree = cKDTree(target_frame_pos)
+            
+            # Find waters within range of cation
+            waters_near_ion = water_tree.query_ball_point(cation_pos, r=ion_water_dist)
+            
+            if len(waters_near_ion) > 0:
+                candidate_waters = water_coords[waters_near_ion]
+                
+                # Check which of these waters are also near target
+                for water_pos in candidate_waters:
+                    dist_to_target = target_tree.query(water_pos)[0]
+                    
+                    if dist_to_target <= water_target_dist:
+                        # This water bridges!
+                        bridging_waters.append(water_pos)
+                        cations_with_bridges.append(cation_pos)
+                        n_frames_with_bridges += 1
+                        break  # Count once per frame
+            
+            if (i + 1) % 100 == 0:
+                print(f"  Processed {i+1}/{len(valid_frames)} frames...")
+        
+        bridging_waters = np.array(bridging_waters) if len(bridging_waters) > 0 else np.array([]).reshape(0, 3)
+        cations_with_bridges = np.array(cations_with_bridges) if len(cations_with_bridges) > 0 else np.array([]).reshape(0, 3)
+        
+        # Statistics
+        bridge_stats = {
+            'n_frames_analyzed': len(valid_frames),
+            'n_frames_with_bridges': n_frames_with_bridges,
+            'n_bridging_waters': len(bridging_waters),
+            'n_cations_with_bridges': len(cations_with_bridges),
+            'bridge_percentage': 100 * n_frames_with_bridges / len(valid_frames) if len(valid_frames) > 0 else 0,
+            'bridge_criteria': bridge_criteria
+        }
+        
+        print(f"\nBridging Water Statistics:")
+        print(f"  Frames analyzed: {bridge_stats['n_frames_analyzed']}")
+        print(f"  Frames with bridges: {bridge_stats['n_frames_with_bridges']} ({bridge_stats['bridge_percentage']:.1f}%)")
+        print(f"  Total bridging water positions: {bridge_stats['n_bridging_waters']}")
+        print(f"  Cations with bridging waters: {bridge_stats['n_cations_with_bridges']}")
+        
+        if len(bridging_waters) == 0:
+            print(f"\n⚠️  No bridging waters found!")
+            print(f"   Consider relaxing bridge_criteria or checking your peak selection.")
+            print(f"   Current criteria: ion-water ≤{ion_water_dist} Å, water-target ≤{water_target_dist} Å")
+        
+        # Sample if too many
+        if len(bridging_waters) > max_bridges:
+            print(f"\nSampling {max_bridges} from {len(bridging_waters)} bridging waters")
+            sample_idx = np.random.choice(len(bridging_waters), max_bridges, replace=False)
+            bridging_waters = bridging_waters[sample_idx]
+            cations_with_bridges = cations_with_bridges[sample_idx]
+        
+        # Create py3Dmol viewer
+        view = py3Dmol.view(width=800, height=600)
+        view.setBackgroundColor('white')
+        
+        # Add molecule
+        if show_molecule:
+            mol_data = "\n".join([
+                f"HETATM{i+1:5d}  {atom.name:4s} MOL     1    {atom.position[0]:8.3f}{atom.position[1]:8.3f}{atom.position[2]:8.3f}  1.00  0.00"
+                for i, atom in enumerate(mol_atoms)
+            ])
+            view.addModel(mol_data, 'pdb')
+            view.setStyle({'model': 0}, {molecule_style: {'colorscheme': 'default'}})
+        
+        # Highlight target atoms
+        if show_target:
+            for pos in target_pos:
+                view.addSphere({
+                    'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                    'radius': 0.4,
+                    'color': 'green',
+                    'alpha': 0.5
+                })
+            print(f"\nHighlighted {len(target_pos)} target atom(s) in green")
+        
+        # Add cation spheres
+        if show_cation and len(cations_with_bridges) > 0:
+            for pos in cations_with_bridges:
+                view.addSphere({
+                    'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                    'radius': cation_size,
+                    'color': cation_color,
+                    'alpha': 0.6
+                })
+            print(f"Added {len(cations_with_bridges)} cation spheres (red)")
+        
+        # Add bridging water spheres
+        if len(bridging_waters) > 0:
+            for pos in bridging_waters:
+                view.addSphere({
+                    'center': {'x': float(pos[0]), 'y': float(pos[1]), 'z': float(pos[2])},
+                    'radius': bridge_size,
+                    'color': bridge_color,
+                    'alpha': bridge_opacity
+                })
+            print(f"Added {len(bridging_waters)} bridging water spheres (yellow)")
+        
+        view.zoomTo()
+        
+        print(f"\n{'='*70}")
+        print("Visualization complete!")
+        print("Yellow spheres = waters bridging between cation and target")
+        print(f"{'='*70}")
+        
+        if show_output:
+            view.show()
+            return view, bridge_stats
+        else:
+            return view, bridge_stats
     
     # =========================================================================
     # EXPORT UTILITIES
@@ -11221,3 +14330,222 @@ class MolecularAnalysisPlotter:
         """
         # Just call the mesh method instead
         self._create_partial_sphere_mesh(view, center, radius, theta_min, theta_max, phi_min, phi_max, color, alpha)
+
+    def plot_cation_hydration_by_binding_mode(self, hydration_results, 
+                                              oxygen_label='O1',
+                                              cation_label='Na',
+                                              figsize=(14, 6),
+                                              save_fig=False,
+                                              filename=None,
+                                              dpi=300,
+                                              show_cutoff=True,
+                                              cn_cutoff_override=None,
+                                              xlim=(0, 8),
+                                              title_fontsize=14,
+                                              label_fontsize=12,
+                                              legend_fontsize=11):
+        """
+        Plot cation-water RDFs for different binding modes (peaks).
+        
+        Shows the RDF shape and auto-detected CN cutoff for visual verification.
+        
+        Parameters
+        ----------
+        hydration_results : dict
+            Results from analyze_cation_hydration_by_binding_mode().
+        oxygen_label : str
+            Label for the organic oxygen (e.g., 'O1', 'O3') for plot title.
+        cation_label : str
+            Label for the cation (e.g., 'Na', 'Mg', 'Ca') for plot title.
+        figsize : tuple
+            Figure size.
+        save_fig : bool
+            Whether to save the figure.
+        filename : str, optional
+            Output filename. Auto-generated if None.
+        dpi : int
+            Resolution for saved figure.
+        show_cutoff : bool
+            Whether to show vertical lines at CN cutoff positions.
+        cn_cutoff_override : None, float, or dict, optional
+            Manual override for CN cutoff distance:
+            - None (default): Use automatic detection from hydration_results
+            - float: Apply same cutoff to all peaks (e.g., 3.5)
+            - dict: Specify different cutoffs per peak (e.g., {'peak_1': 3.5, 'peak_2': 4.2})
+        xlim : tuple
+            X-axis limits for distance.
+        title_fontsize : int
+            Font size for title.
+        label_fontsize : int
+            Font size for axis labels.
+        legend_fontsize : int
+            Font size for legend.
+            
+        Returns
+        -------
+        fig, axes
+            Matplotlib figure and axes objects.
+            
+        Examples
+        --------
+        >>> # After running hydration analysis
+        >>> plotter = MolecularAnalysisPlotter(analysis)
+        >>> 
+        >>> # Use automatic CN detection
+        >>> plotter.plot_cation_hydration_by_binding_mode(
+        ...     hydration_results['O1'],
+        ...     oxygen_label='O1',
+        ...     cation_label='Na',
+        ...     save_fig=True
+        ... )
+        >>> 
+        >>> # Override CN cutoff for all peaks
+        >>> plotter.plot_cation_hydration_by_binding_mode(
+        ...     hydration_results['O1'],
+        ...     oxygen_label='O1',
+        ...     cation_label='Na',
+        ...     cn_cutoff_override=3.5,
+        ...     save_fig=True
+        ... )
+        >>> 
+        >>> # Set different cutoffs for each peak
+        >>> plotter.plot_cation_hydration_by_binding_mode(
+        ...     hydration_results['O1'],
+        ...     oxygen_label='O1',
+        ...     cation_label='Na',
+        ...     cn_cutoff_override={'peak_1': 3.5, 'peak_2': 4.2},
+        ...     save_fig=True
+        ... )
+        """
+        import matplotlib.pyplot as plt
+        import numpy as np
+        
+        # Get peak keys
+        peak_keys = [k for k in hydration_results.keys() if k.startswith('peak_')]
+        n_peaks = len(peak_keys)
+        
+        if n_peaks == 0:
+            print("⚠️ No peak data found in hydration_results")
+            return None, None
+        
+        # Create figure
+        fig, axes = plt.subplots(1, n_peaks, figsize=figsize, dpi=dpi)
+        if n_peaks == 1:
+            axes = [axes]
+        
+        # Color scheme
+        colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728']
+        
+        # Plot each peak
+        for i, peak_key in enumerate(peak_keys):
+            ax = axes[i]
+            peak_data = hydration_results[peak_key]
+            
+            # Extract RDF data
+            r = peak_data['cation_water_rdf']['r']
+            g_r = peak_data['cation_water_rdf']['g_r']
+            
+            # Get CN cutoff (automatic or overridden)
+            if cn_cutoff_override is None:
+                # Use automatic detection from results
+                cn_cutoff = peak_data['coordination_number']['cutoff']
+                cutoff_source = 'auto'
+            elif isinstance(cn_cutoff_override, dict):
+                # Use peak-specific override if available, else automatic
+                if peak_key in cn_cutoff_override:
+                    cn_cutoff = cn_cutoff_override[peak_key]
+                    cutoff_source = 'manual'
+                else:
+                    cn_cutoff = peak_data['coordination_number']['cutoff']
+                    cutoff_source = 'auto'
+            else:
+                # Use same override for all peaks
+                cn_cutoff = float(cn_cutoff_override)
+                cutoff_source = 'manual'
+            
+            # Recalculate CN with the (possibly overridden) cutoff
+            # Find index where r >= cn_cutoff
+            cutoff_idx = np.searchsorted(r, cn_cutoff)
+            if cutoff_idx < len(r):
+                # Integrate g(r) * 4πr² * ρ * dr to get CN
+                # For normalized RDF, CN = integral of g(r) * 4πr² * ρ * dr
+                # But here we use the pre-computed CN from results as baseline
+                # and adjust if cutoff changed significantly
+                cn_mean_auto = peak_data['coordination_number']['mean']
+                cn_std_auto = peak_data['coordination_number']['std']
+                
+                if cutoff_source == 'manual':
+                    # User wants different cutoff, recalculate CN approximately
+                    # Use trapezoidal integration: CN ≈ Σ g(r) * 4πr² * ρ * Δr
+                    # For relative changes, we approximate from the existing data
+                    cutoff_auto = peak_data['coordination_number']['cutoff']
+                    if abs(cn_cutoff - cutoff_auto) > 0.1:
+                        # Significant change, approximate new CN
+                        # Simple approximation: scale by g(r) integral ratio
+                        idx_auto = np.searchsorted(r, cutoff_auto)
+                        if idx_auto < len(r) and cutoff_idx < len(r):
+                            # Rough scaling based on cumulative g(r)
+                            cn_mean = cn_mean_auto * (cutoff_idx / max(1, idx_auto))
+                            cn_std = cn_std_auto  # Keep std as is
+                        else:
+                            cn_mean = cn_mean_auto
+                            cn_std = cn_std_auto
+                    else:
+                        cn_mean = cn_mean_auto
+                        cn_std = cn_std_auto
+                else:
+                    cn_mean = cn_mean_auto
+                    cn_std = cn_std_auto
+            else:
+                cn_mean = peak_data['coordination_number']['mean']
+                cn_std = peak_data['coordination_number']['std']
+            
+            # Plot RDF
+            ax.plot(r, g_r, color=colors[i], linewidth=2.5, label=f'{peak_key.replace("_", " ").title()}')
+            
+            # Show CN cutoff
+            if show_cutoff:
+                cutoff_label = f'CN cutoff = {cn_cutoff:.2f} Å'
+                if cutoff_source == 'manual':
+                    cutoff_label += ' (manual)'
+                ax.axvline(cn_cutoff, color='red', linestyle='--', linewidth=2, 
+                          label=cutoff_label, alpha=0.7)
+                
+                # Shade the first hydration shell
+                ax.axvspan(0, cn_cutoff, alpha=0.1, color='blue', label='1st shell')
+            
+            # Add CN annotation
+            y_max = g_r.max()
+            cn_label = f'CN = {cn_mean:.2f} ± {cn_std:.2f}'
+            if cutoff_source == 'manual':
+                cn_label += '\n(manual cutoff)'
+            ax.text(0.65, 0.95, cn_label,
+                   transform=ax.transAxes, fontsize=label_fontsize,
+                   verticalalignment='top',
+                   bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
+            
+            # Styling
+            ax.set_xlabel('Distance (Å)', fontsize=label_fontsize, fontweight='bold')
+            ax.set_ylabel('g(r)', fontsize=label_fontsize, fontweight='bold')
+            ax.set_title(f'{peak_key.replace("_", " ").title()} {cation_label}-Water RDF',
+                        fontsize=title_fontsize, fontweight='bold')
+            ax.set_xlim(xlim)
+            ax.set_ylim(0, None)
+            ax.grid(True, alpha=0.3, linestyle=':', linewidth=0.5)
+            ax.legend(fontsize=legend_fontsize, framealpha=0.9)
+            ax.tick_params(labelsize=label_fontsize-1)
+        
+        # Overall title
+        fig.suptitle(f'{oxygen_label}-{cation_label} Binding Modes: Cation Hydration Comparison',
+                    fontsize=title_fontsize+2, fontweight='bold', y=1.02)
+        
+        plt.tight_layout()
+        
+        # Save figure
+        if save_fig:
+            if filename is None:
+                filename = f'{oxygen_label}_{cation_label}_hydration_by_binding_mode.png'
+            plt.savefig(filename, dpi=dpi, bbox_inches='tight')
+            print(f"✓ Figure saved: {filename}")
+        
+        return fig, axes

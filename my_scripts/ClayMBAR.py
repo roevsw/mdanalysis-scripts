@@ -114,6 +114,7 @@ class ClayMBAR:
         stride=1,
         max_memory_gb=2.0,
         use_tqdm=True,
+        pull_selection='both',
     ):
         """
         Parameters
@@ -145,12 +146,24 @@ class ClayMBAR:
             )
 
         self._pmf = pmf
+        # 'both', 'pull1', or 'pull2'
+        self.pull_selection = pull_selection or getattr(pmf, 'pull_selection', 'both') or 'both'
 
         # --- Simulation parameters from ClayPMF -------------------------
-        self.k          = float(pmf.k)
+        # k may be '' or 'auto' when per-window values are read from MDPs
+        _k_raw = getattr(pmf, 'k', None)
+        try:
+            self.k = float(_k_raw)
+        except (TypeError, ValueError):
+            self.k = float('nan')
+        # per-window spring constants (n_windows,); None → use self.k uniformly
+        self._k_values = (np.asarray(pmf.k_values, dtype=float)
+                          if getattr(pmf, 'k_values', None) is not None else None)
         self.T          = float(pmf.T)
         self.beta       = float(pmf.beta)   # mol / kJ
-        self.n_windows  = int(pmf.n_windows)
+        # use actual loaded count when skip_first_windows was applied
+        _z = getattr(pmf, 'z_data', None)
+        self.n_windows  = len(_z) if _z is not None else int(pmf.n_windows)
         self.umbrella_dir = getattr(pmf, 'umbrella_dir', None)
 
         # --- Grid parameters ---------------------------------------------
@@ -179,13 +192,14 @@ class ClayMBAR:
         self.theta_edges_2d   = None   # (n_theta_bins+1,)
 
         # --- Internal state ----------------------------------------------
-        self._mbar       = None    # pymbar.MBAR or None
-        self._u_kn       = None    # (K, N_total) reduced potential matrix
-        self._N_k        = None    # (K,) sample counts
-        self._r0         = None    # (K,) spring centres [nm]
-        self._x_all      = None    # (N_total,) all |z| samples [nm]
-        self._used_stride = None   # actual stride applied in run_mbar()
-        self._converged  = False
+        self._mbar        = None    # pymbar.MBAR or None
+        self._u_kn        = None    # (K, N_total) reduced potential matrix
+        self._N_k         = None    # (K,) sample counts
+        self._r0          = None    # (K,) spring centres [nm]
+        self._k_per_state = None    # (K,) spring constants per pseudo-state [kJ/mol/nm²]
+        self._x_all       = None    # (N_total,) all |z| samples [nm]
+        self._used_stride = None    # actual stride applied in run_mbar()
+        self._converged   = False
 
     # -----------------------------------------------------------------------
     # Data preparation
@@ -210,23 +224,34 @@ class ClayMBAR:
                 "z_data not loaded.  Call pmf.load_data() before ClayMBAR."
             )
 
-        K = 2 * self.n_windows
-        r0_list, samples_list, N_list = [], [], []
+        _use1 = self.pull_selection != 'pull2'
+        _use2 = self.pull_selection != 'pull1'
+        # use actual loaded count — may differ from self.n_windows when skip_first_windows > 0
+        _n_loaded = len(self._pmf.z_data)
+        K = (int(_use1) + int(_use2)) * _n_loaded
+        r0_list, k_list, samples_list, N_list = [], [], [], []
 
         s = self.stride
-        for (z1, z2), (c1, c2) in zip(
+        for idx, ((z1, z2), (c1, c2)) in enumerate(zip(
             self._pmf.z_data, self._pmf.window_centers
-        ):
-            r1 = np.abs(z1)[::s]
-            r2 = np.abs(z2)[::s]
-            r0_list.append(abs(c1))
-            r0_list.append(abs(c2))
-            samples_list.append(r1)
-            samples_list.append(r2)
-            N_list.append(len(r1))
-            N_list.append(len(r2))
+        )):
+            k_win = (float(self._k_values[idx])
+                     if self._k_values is not None else self.k)
+            if _use1:
+                r1 = np.abs(z1)[::s]
+                r0_list.append(abs(c1))
+                k_list.append(k_win)
+                samples_list.append(r1)
+                N_list.append(len(r1))
+            if _use2:
+                r2 = np.abs(z2)[::s]
+                r0_list.append(abs(c2))
+                k_list.append(k_win)
+                samples_list.append(r2)
+                N_list.append(len(r2))
 
         r0  = np.array(r0_list, dtype=float)
+        k_arr = np.array(k_list,  dtype=float)
         N_k = np.array(N_list,  dtype=int)
 
         if len(r0) != K:
@@ -236,6 +261,7 @@ class ClayMBAR:
         if int(N_k.sum()) != sum(len(a) for a in samples_list):
             raise RuntimeError("N_total mismatch between samples_list and N_k")
 
+        self._k_per_state = k_arr
         return r0, samples_list, N_k
 
     # -----------------------------------------------------------------------
@@ -384,7 +410,8 @@ class ClayMBAR:
         # --- Default cache path (mirrors load_trajectory_data convention) -
         import os as _os
         if cache_path is None and self.umbrella_dir is not None:
-            cache_path = _os.path.join(self.umbrella_dir, f"clay_mbar_s{self.stride}.npz")
+            _ps_tag = '' if self.pull_selection == 'both' else f'_{self.pull_selection}'
+            cache_path = _os.path.join(self.umbrella_dir, f"clay_mbar_s{self.stride}{_ps_tag}.npz")
 
         # --- Cache load-or-skip ------------------------------------------
         if cache_path is not None and not force_rerun and _os.path.exists(cache_path):
@@ -452,16 +479,15 @@ class ClayMBAR:
         # would create before assignment.
         _log("  Building u_kn matrix ...")
         u_kn = np.empty((K, N_total), dtype=np.float64)
-        _row_iter = enumerate(r0)
+        _row_iter = enumerate(zip(r0, self._k_per_state))
         if self.use_tqdm:
             try:
                 from tqdm.auto import tqdm as _tqdm
-                _row_iter = enumerate(_tqdm(r0, desc='u_kn rows', leave=False))
+                _row_iter = enumerate(_tqdm(list(zip(r0, self._k_per_state)), desc='u_kn rows', leave=False))
             except ImportError:
                 pass
-        _c = self.beta * 0.5 * self.k
-        for k, r0_k in _row_iter:
-            u_kn[k] = _c * (x_all - r0_k) ** 2
+        for k, (r0_k, k_k) in _row_iter:
+            u_kn[k] = self.beta * 0.5 * k_k * (x_all - r0_k) ** 2
         # shape (K, N_total)
 
         # --- Initialise pymbar.FES ---------------------------------------
@@ -486,7 +512,7 @@ class ClayMBAR:
                 nk = int(N_k[k])
                 for ll in range(K):
                     u_kln[k, ll, :nk] = (
-                        self.beta * 0.5 * self.k
+                        self.beta * 0.5 * self._k_per_state[ll]
                         * (x_all[offset:offset + nk] - r0[ll]) ** 2
                     )
                 offset += nk
@@ -680,9 +706,10 @@ class ClayMBAR:
 
         # --- Default cache path -------------------------------------------
         if cache_path is None and self.umbrella_dir is not None:
+            _ps_tag = '' if getattr(self, 'pull_selection', 'both') == 'both' else f'_{self.pull_selection}'
             cache_path = _os.path.join(
                 self.umbrella_dir,
-                f"clay_mbar_2d_s{self._used_stride if self._used_stride else self.stride}.npz",
+                f"clay_mbar_2d_s{self._used_stride if self._used_stride else self.stride}{_ps_tag}.npz",
             )
 
         # --- Cache load-or-skip -------------------------------------------
@@ -712,6 +739,9 @@ class ClayMBAR:
         if self._u_kn is None or self._N_k is None or self._x_all is None:
             _pmf_obj = getattr(self, '_pmf', None)
             if _pmf_obj is not None and getattr(_pmf_obj, 'z_data', None) is not None:
+                # restore k_values from live pmf if the cache pre-dates the k_values save
+                if self._k_values is None and getattr(_pmf_obj, 'k_values', None) is not None:
+                    self._k_values = np.asarray(_pmf_obj.k_values, dtype=float)
                 _log(
                     "  _u_kn / _x_all not in memory (loaded from cache). "
                     "Rebuilding from trajectory data (no MBAR re-solve needed) ..."
@@ -725,10 +755,10 @@ class ClayMBAR:
                     _n = len(_arr)
                     _x_all_rb[_off:_off + _n] = _arr
                     _off += _n
-                _c_rb   = self.beta * 0.5 * self.k
+                # use per-state k values (_k_per_state set by _build_pseudo_windows)
                 _u_kn_rb = np.empty((_K_rb, _N_tot_rb), dtype=np.float64)
-                for _ki, _r0k in enumerate(_r0_rb):
-                    _u_kn_rb[_ki] = _c_rb * (_x_all_rb - _r0k) ** 2
+                for _ki, (_r0k, _kk) in enumerate(zip(_r0_rb, self._k_per_state)):
+                    _u_kn_rb[_ki] = self.beta * 0.5 * _kk * (_x_all_rb - _r0k) ** 2
                 self._x_all = _x_all_rb
                 self._u_kn  = _u_kn_rb
                 self._N_k   = _N_k_rb
@@ -769,10 +799,21 @@ class ClayMBAR:
         N_k_2d       = []
         z_offset     = 0
 
+        _ps    = getattr(self, 'pull_selection', 'both')
+        _use1  = _ps != 'pull2'
+        _use2  = _ps != 'pull1'
+        _both  = _use1 and _use2   # K = 2*n_windows when True
+
         for i, (theta1, theta2) in enumerate(theta_per_window):
             for j, theta_raw_arr in enumerate([theta1, theta2]):
+                if j == 0 and not _use1:
+                    continue
+                if j == 1 and not _use2:
+                    continue
                 t_raw  = np.asarray(theta_raw_arr, dtype=float)
-                n_z    = int(self._N_k[2 * i + j])   # z-samples for this state
+                # _N_k index: 2*i+j when both pulls, i when single pull
+                _nk_idx = (2 * i + j) if _both else i
+                n_z    = int(self._N_k[_nk_idx])
                 n_th   = len(t_raw)
                 state_z_cols = np.arange(z_offset, z_offset + n_z)
 
@@ -1240,12 +1281,16 @@ class ClayMBAR:
         # Metadata: [k, T, beta, n_windows, n_bins, bulk_fraction, stride,
         #            max_memory_gb, use_tqdm]  (extend as needed; load reads
         #            by index so old archives with 6 elements still work)
+        _k_scalar = self.k if not np.isnan(self.k) else 0.0
         arrays['_meta'] = np.array(
-            [self.k, self.T, self.beta,
+            [_k_scalar, self.T, self.beta,
              float(self.n_windows), float(self.n_bins), self.bulk_fraction,
              float(self.stride), float(self.max_memory_gb),
              float(getattr(self, 'use_tqdm', True))]
         )
+        arrays['_pull_selection'] = np.array(getattr(self, 'pull_selection', 'both'))
+        if getattr(self, '_k_values', None) is not None:
+            arrays['_k_values'] = np.asarray(self._k_values, dtype=float)
 
         np.savez_compressed(filepath, **arrays)
         _f_k_msg = f"  f_k: saved (K={len(_f_k_to_save)})" if _f_k_to_save is not None else "  f_k: NOT saved (run_mbar_2d unavailable on reload)"
@@ -1288,9 +1333,14 @@ class ClayMBAR:
         obj.stride        = stride
         obj.max_memory_gb = max_memory_gb
         obj.use_tqdm      = use_tqdm
-        obj.xi_min        = None
-        obj.xi_max        = None
-        obj.umbrella_dir  = None
+        obj.pull_selection  = (str(data['_pull_selection'].item())
+                                if '_pull_selection' in data else 'both')
+        obj._k_values       = (data['_k_values'].copy()
+                               if '_k_values' in data else None)
+        obj._k_per_state    = None
+        obj.xi_min          = None
+        obj.xi_max          = None
+        obj.umbrella_dir    = None
 
         obj.bin_centers_abs = data['bin_centers_abs']
         obj.bin_edges       = data['bin_edges']

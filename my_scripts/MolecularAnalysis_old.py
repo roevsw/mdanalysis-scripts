@@ -173,6 +173,15 @@ from sklearn.cluster import DBSCAN
 import warnings
 warnings.filterwarnings('ignore')
 
+# The solvation_shells package (equilibrium_analysis, utils) sits next to my_scripts/ in this
+# repository; find it relative to this file so no machine-specific path is needed.
+import sys as _sys, os as _os
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_PKG_DIR = _os.path.join(_REPO_ROOT, "solvation_shells")
+for _p in (_PKG_DIR, _REPO_ROOT):
+    if _p not in _sys.path:
+        _sys.path.append(_p)
+
 from utils.linear_algebra import *
 from utils.file_rw import vdW_radii
 from utils.ParallelMDAnalysis import ParallelInterRDF as InterRDF

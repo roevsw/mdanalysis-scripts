@@ -138,6 +138,13 @@ class ClayPMF3D:
     cation_cutoff : float
         Distance cutoff (nm) from CIP centre for counting coordinated
         cations.  Default 0.5.
+    pull_selection : str
+        Which CIP molecule(s) to include in the analysis. Options:
+        - 'both' (default): use both CIP molecules (standard pseudo-window approach)
+        - 'pull1' or 'cip1': use only the first CIP (z1, c1)
+        - 'pull2' or 'cip2': use only the second CIP (z2, c2)
+        Use 'pull1'/'pull2' to analyze different surface regions separately
+        (e.g., high-charge vs low-charge binding sites).
     xi_min, xi_max : float or None
         Override r-grid bounds (nm).
     pullx_prefix : str
@@ -167,16 +174,24 @@ class ClayPMF3D:
         cation_name='Na',
         cation_cutoff=0.5,
         cip_group=None,
+        pull_selection='both',
         xi_min=None,
         xi_max=None,
         pullx_prefix='pullx',
+        skip_first_windows=0,
         tolerance=1e-6,
         max_iter=50000,
         verbose=True,
     ):
         self.umbrella_dir  = os.path.abspath(umbrella_dir)
         self.n_windows     = int(n_windows)
-        self.k             = float(k)
+        # k may be '' or 'auto' → read per-window from MDP files
+        self._k_input = 'auto' if k in ('', 'auto', None) else k
+        try:
+            self.k = float(self._k_input)
+        except (TypeError, ValueError):
+            self.k = float('nan')
+        self.k_values      = None   # (n_windows,) set by _resolve_k_values
         self.T             = float(T)
         self.equil_skip_ps = float(equil_skip_ps)
         self.n_r_bins      = int(n_r_bins)
@@ -186,9 +201,25 @@ class ClayPMF3D:
         self.cation_name   = cation_name
         self.cation_cutoff = float(cation_cutoff)
         self.cip_group  = cip_group  # None = total molecule; str key from CIP_parts
+        
+        # Validate and store pull_selection
+        _valid_pulls = {'both', 'pull1', 'pull2', 'cip1', 'cip2'}
+        pull_selection = str(pull_selection).lower()
+        if pull_selection not in _valid_pulls:
+            raise ValueError(
+                f"pull_selection='{pull_selection}' not recognized. "
+                f"Must be one of {_valid_pulls}."
+            )
+        # Normalize cip1/cip2 → pull1/pull2
+        if pull_selection == 'cip1':
+            pull_selection = 'pull1'
+        elif pull_selection == 'cip2':
+            pull_selection = 'pull2'
+        self.pull_selection = pull_selection
         self.xi_min        = xi_min
         self.xi_max        = xi_max
         self.pullx_prefix  = pullx_prefix
+        self.skip_first_windows = max(0, int(skip_first_windows))
         self.tolerance     = tolerance
         self.max_iter      = int(max_iter)
         self.verbose       = verbose
@@ -198,7 +229,7 @@ class ClayPMF3D:
         # Derived cation grid: one bin per integer in [cation_range[0], cation_range[1]]
         n_min, n_max = self.cation_range
         self.cation_bins    = np.arange(n_min - 0.5, n_max + 1.5, 1.0)
-        self.n_cation_bins  = len(self.cation_bins) - 1   # = n_max - n_min + 1
+        self.n_cation_bins  = len(self.cation_bins) - 1
         self.cation_centers = np.arange(n_min, n_max + 1, dtype=float)
         self.cation_width   = 1.0
 
@@ -206,37 +237,35 @@ class ClayPMF3D:
         self.custom_selections = {}
 
         # --- set by load_data() ---
-        self.z_data         = None   # list of (z1_prod, z2_prod) per window
-        self.t_data         = None   # list of t_prod per window [ps]
-        self.window_centers = None   # list of (c1, c2) per window [nm]
+        self.z_data         = None
+        self.t_data         = None
+        self.window_centers = None
 
         # --- set by detect_clay_surface() ---
         self.z_clay_surface = None
 
         # --- set by load_trajectory_data() or set_3d_data_direct() ---
-        self.theta_data = None   # list of (theta1, theta2) per window [deg]
-        self.ncat_data  = None   # list of (ncat1, ncat2) per window [int]
+        self.theta_data = None
+        self.ncat_data  = None
 
         # --- set by _build_histograms_3d() ---
-        self.r_bins         = None   # (n_r_bins+1,)
-        self.r_centers      = None   # (n_r_bins,)
+        self.r_bins         = None
+        self.r_centers      = None
         self.r_width        = None
-        self.theta_bins     = None   # (n_theta_bins+1,)
-        self.theta_centers  = None   # (n_theta_bins,)
+        self.theta_bins     = None
+        self.theta_centers  = None
         self.theta_width    = None
-        self.histograms_3d  = None   # (2*n_windows, n_r_bins, n_theta_bins, n_cation_bins)
-        self.biases_3d      = None   # (2*n_windows, n_r_bins) kJ/mol
-        self.n_snapshots    = None   # (2*n_windows,)
+        self.histograms_3d  = None
+        self.biases_3d      = None
+        self.n_snapshots    = None
 
         # --- set by run_wham_3d() ---
-        self.f              = None   # WHAM free energies (2*n_windows,)
-        self.P_3d           = None   # unbiased P(r,θ,n)
-        self.pmf_3d         = None   # W(r,θ,n) kJ/mol
-        # 1D marginals:
-        self.pmf_r          = None   # W(r)
-        self.pmf_theta      = None   # W(θ)
-        self.pmf_cation     = None   # W(n_cat)
-        # ClayPMFPlotter compatibility:
+        self.f              = None
+        self.P_3d           = None
+        self.pmf_3d         = None
+        self.pmf_r          = None
+        self.pmf_theta      = None
+        self.pmf_cation     = None
         self.pmf_abs             = None
         self.bin_centers_abs     = None
         self.pmf_signed          = None
@@ -252,6 +281,41 @@ class ClayPMF3D:
         self.bulk_fraction           = None
         self.bulk_correction_enabled = False
         self._bulk_shift             = 0.0
+    # ------------------------------------------------------------------
+
+    def _read_k_from_mdp(self, window_idx):
+        """Return pull_coord1_k from umbrella{window_idx}.mdp, or None."""
+        import re as _re
+        mdp = os.path.join(self.umbrella_dir, f'umbrella{window_idx}.mdp')
+        if not os.path.isfile(mdp):
+            return None
+        with open(mdp) as fh:
+            for line in fh:
+                m = _re.match(r'\s*pull_coord\d+_k\s*=\s*([\d.eE+\-]+)', line)
+                if m:
+                    return float(m.group(1))
+        return None
+
+    def _resolve_k_values(self, window_indices):
+        """Build self.k_values (n_windows,) from MDP files or uniform k."""
+        if self._k_input == 'auto':
+            k_arr, missing = [], []
+            for idx in window_indices:
+                kv = self._read_k_from_mdp(idx)
+                if kv is None:
+                    missing.append(idx)
+                    kv = 1000.0
+                k_arr.append(kv)
+            k_arr = np.array(k_arr, dtype=float)
+            if missing:
+                self._log(f"WARNING: MDP not found for windows {missing} — fell back to k=1000.")
+            self._log(f"k values from MDP: unique={sorted(set(k_arr.tolist()))} kJ/mol/nm²")
+        elif isinstance(self._k_input, (list, np.ndarray)):
+            k_arr = np.asarray(self._k_input, dtype=float)
+        else:
+            k_arr = np.full(len(window_indices), float(self._k_input), dtype=float)
+        self.k_values = k_arr
+        self.k = float(k_arr[0])
 
     # ------------------------------------------------------------------
     # Helpers
@@ -412,14 +476,15 @@ class ClayPMF3D:
         # First pass: collect every window's data (or None if empty after equil skip).
         import warnings
         _raw = []   # list of (i, c1, c2, z1_prod, z2_prod, t_prod) or None-entry
-        for i in range(1, self.n_windows + 1):
+        _skip = self.skip_first_windows
+        for i in range(1 + _skip, self.n_windows + 1):
             fpath = os.path.join(self.umbrella_dir, f'{self.pullx_prefix}{i}.xvg')
             if not os.path.isfile(fpath):
                 raise FileNotFoundError(f"Pull-x file not found: {fpath}")
             time, z1, z2 = self._read_pullx(fpath)
-            n_cf = min(25, len(z1))
-            c1 = float(np.mean(z1[:n_cf])) if n_cf > 0 else float('nan')
-            c2 = float(np.mean(z2[:n_cf])) if n_cf > 0 else float('nan')
+            # frame 0 = pull_coord_start position (matches gmx wham pull_coord_start=yes)
+            c1 = float(z1[0]) if len(z1) > 0 else float('nan')
+            c2 = float(z2[0]) if len(z2) > 0 else float('nan')
             mask   = time >= self.equil_skip_ps
             t_prod = time[mask]
             if len(t_prod) == 0:
@@ -474,21 +539,39 @@ class ClayPMF3D:
         # Preserve original pullx data for interpolation in load_trajectory_data()
         self._pullx_z_data = list(self.z_data)
         self._pullx_t_data = list(self.t_data)
-        n_loaded  = len(self.z_data)
-        n_skipped = self.n_windows - n_loaded
-        if n_skipped:
+        n_loaded   = len(self.z_data)
+        # n_windows windows were attempted; subtract skip and trailing drops
+        n_trailing = (self.n_windows - self.skip_first_windows) - n_loaded
+        if n_trailing > 0 or self.skip_first_windows > 0:
+            parts = []
+            if self.skip_first_windows > 0:
+                parts.append(f"{self.skip_first_windows} leading skipped")
+            if n_trailing > 0:
+                parts.append(f"{n_trailing} trailing dropped")
             self._log(
                 f"Done — {n_loaded}/{self.n_windows} windows loaded "
-                f"({n_skipped} trailing window(s) dropped)."
+                f"({', '.join(parts)})."
             )
-            # Update n_windows so downstream methods (load_trajectory_data,
-            # run_wham_3d, cache checks) all use the actual window count.
             self.n_windows = n_loaded
         else:
-            self._log(
-                f"Done — {self.n_windows} windows × 2 CIPs = "
-                f"{2 * self.n_windows} pseudo-windows total."
-            )
+            # Report based on pull_selection
+            if self.pull_selection == 'both':
+                self._log(
+                    f"Done — {self.n_windows} windows × 2 CIPs = "
+                    f"{2 * self.n_windows} pseudo-windows total."
+                )
+            elif self.pull_selection == 'pull1':
+                self._log(
+                    f"Done — {self.n_windows} windows (PULL1 only)."
+                )
+            else:  # pull2
+                self._log(
+                    f"Done — {self.n_windows} windows (PULL2 only)."
+                )
+
+        # resolve per-window spring constants from MDP files if k=''
+        _loaded_indices = [entry[0] for entry in _raw if entry[3] is not None]
+        self._resolve_k_values(_loaded_indices)
         return self
 
     # ------------------------------------------------------------------
@@ -500,11 +583,21 @@ class ClayPMF3D:
         structure_file,
         clay_selection='resname MMT',
         surface_pct=95,
+        clay_ref='Si',
     ):
         """
         Detect the outermost clay layer z-position.
 
         Sets ``self.z_clay_surface`` (nm).
+
+        Parameters
+        ----------
+        clay_ref : str
+            Atom type to use as clay surface reference. Common options:
+            - ``'Si'`` : Silicon atoms (tetrahedral layer)
+            - ``'Ob'`` : Basal oxygen atoms (clay surface)
+            - ``'Mgo'``: Octahedral magnesium
+            Or specify any custom atom name. Default ``'Si'``.
 
         Returns
         -------
@@ -514,23 +607,40 @@ class ClayPMF3D:
             raise ImportError("MDAnalysis required for detect_clay_surface().")
         u      = mda.Universe(structure_file)
         Lz_ang = float(u.dimensions[2])
-        si_sel = u.select_atoms(
-            f"({clay_selection}) and "
-            "(name Si or name SI or name Sio or name SIO)"
-        )
-        if len(si_sel) > 0:
-            si_z     = si_sel.positions[:, 2] - Lz_ang / 2.0
-            upper_si = si_z[si_z > 0]
-            if len(upper_si) == 0:
-                upper_si = np.abs(si_z)
-            z_surface = float(np.mean(upper_si)) / 10.0
+        
+        # Build flexible atom selection based on clay_ref parameter
+        ref_base = clay_ref.strip()
+        # Strictly non-overlapping variant sets: no Si variant matches an Al/Ob/Mg name
+        ref_variants = {
+            'Si':  ['Si', 'SI', 'si', 'Sit', 'SIT', 'sit', 'st', 'ST'],
+            'Ob':  ['Ob', 'OB', 'ob', 'ob*', 'obss', 'OBSS'],
+            'Mgo': ['Mgo', 'MGO', 'mgo'],
+            'Al':  ['Al', 'AL', 'al', 'Alo', 'ALO', 'alo', 'Alt', 'ALT', 'alt', 'ao', 'AO', 'at', 'AT'],
+        }
+        if ref_base in ref_variants:
+            variants = ref_variants[ref_base]
+        else:
+            variants = [ref_base, ref_base.upper(), ref_base.lower(), ref_base.title()]
+            variants = list(dict.fromkeys(variants))   # deduplicate preserving order
+
+        name_selection = " or ".join([f"name {v}" for v in variants])
+        full_selection = f"({clay_selection}) and ({name_selection})"
+        ref_sel = u.select_atoms(full_selection)
+
+        if len(ref_sel) > 0:
+            ref_z     = ref_sel.positions[:, 2] - Lz_ang / 2.0
+            upper_ref = ref_z[ref_z > 0]
+            if len(upper_ref) == 0:
+                upper_ref = np.abs(ref_z)
+            # use the top surface_pct-th percentile to pick the outermost atomic layer
+            z_surface = float(np.percentile(upper_ref, surface_pct)) / 10.0
         else:
             clay  = u.select_atoms(clay_selection)
             z_c   = clay.positions[:, 2] - Lz_ang / 2.0
             upper = z_c[z_c > 0]
             if len(upper) == 0:
                 upper = np.abs(z_c)
-            z_surface = float(np.mean(upper)) / 10.0
+            z_surface = float(np.percentile(upper, surface_pct)) / 10.0
         self.z_clay_surface = z_surface
         self._log(f"Clay surface: z_clay_surface = {z_surface:.3f} nm")
         return z_surface
@@ -600,25 +710,40 @@ class ClayPMF3D:
         if self.z_data is None:
             raise RuntimeError("Call load_data() before load_trajectory_data().")
         rep_id = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(self.umbrella_dir))))
+
+        # Sort numerically so umbrella10 comes after umbrella9, not after umbrella1
+        import re as _re2
+        def _nat(p):
+            m = _re2.search(r'(\d+)', os.path.basename(p))
+            return int(m.group(1)) if m else 0
+        traj_files = sorted(traj_files, key=_nat)
+
+        # Mirror the same skip_first_windows offset applied in load_data()
+        _skip = self.skip_first_windows
+        if _skip > 0:
+            traj_files = traj_files[_skip:]
+
         if len(traj_files) < self.n_windows:
             raise ValueError(
-                f"[{rep_id}] Expected {self.n_windows} traj_files, "
-                f"got {len(traj_files)}."
+                f"[{rep_id}] After skipping {_skip} leading file(s), only "
+                f"{len(traj_files)} traj_files remain but {self.n_windows} "
+                f"windows were loaded.  Provide more trajectory files."
             )
         if len(traj_files) > self.n_windows:
-            # Trailing windows were dropped by load_data; trim the file list.
+            # Trailing windows were dropped by load_data; trim from the end.
             n_extra = len(traj_files) - self.n_windows
             self._log(
                 f"  [{rep_id}] Trimming traj_files from {len(traj_files)} → "
                 f"{self.n_windows} to match loaded pullx windows "
                 f"({n_extra} trailing file(s) ignored)."
             )
-            traj_files = list(traj_files)[: self.n_windows]
+            traj_files = traj_files[: self.n_windows]
 
         if cache_file is None:
-            _grp_tag = f"_{self.cip_group}" if self.cip_group else ""
+            _grp_tag  = f"_{self.cip_group}" if self.cip_group else ""
+            _skip_tag = f"_skip{self.skip_first_windows}" if self.skip_first_windows else ""
             cache_file = os.path.join(
-                self.umbrella_dir, f"theta_ncat_cache{_grp_tag}_s{stride}.npz"
+                self.umbrella_dir, f"theta_ncat_cache{_grp_tag}{_skip_tag}_s{stride}.npz"
             )
 
         # --- try loading from cache ---
@@ -717,7 +842,7 @@ class ClayPMF3D:
                 ],
                 key=_num_key,
             )
-            _pullx_files = _px_candidates[: self.n_windows]
+            _pullx_files = _px_candidates[self.skip_first_windows : self.skip_first_windows + self.n_windows]
 
         _col = 28  # column width for filenames
         print(f"\n{'Win':>4}  {'pullx file':<{_col}}  {'trajectory file'}")
@@ -985,6 +1110,11 @@ class ClayPMF3D:
         """
         Build 3D histograms H_i(r, θ, n_cat) for all 2×n_windows pseudo-windows.
 
+        Respects self.pull_selection:
+        - 'both': include both CIP molecules → 2×n_windows pseudo-windows
+        - 'pull1': include only first CIP → n_windows pseudo-windows
+        - 'pull2': include only second CIP → n_windows pseudo-windows
+
         Sets
         ----
         r_bins, r_centers, r_width, theta_bins, theta_centers, theta_width,
@@ -1023,8 +1153,21 @@ class ClayPMF3D:
         # ClayPMFPlotter compatibility alias
         self.bin_centers_abs = self.r_centers
 
+        # --- Determine number of pseudo-windows based on pull_selection ---
+        if self.pull_selection == 'both':
+            R = 2 * self.n_windows
+            _use_pull1 = True
+            _use_pull2 = True
+        elif self.pull_selection == 'pull1':
+            R = self.n_windows
+            _use_pull1 = True
+            _use_pull2 = False
+        else:  # pull2
+            R = self.n_windows
+            _use_pull1 = False
+            _use_pull2 = True
+
         # --- allocate ---
-        R     = 2 * self.n_windows
         hists = np.zeros(
             (R, self.n_r_bins, self.n_theta_bins, self.n_cation_bins), dtype=float
         )
@@ -1033,46 +1176,58 @@ class ClayPMF3D:
 
         bins_3d = [self.r_bins, self.theta_bins, self.cation_bins]
 
+        # --- Build histograms with filtering ---
+        pseudo_idx = 0  # tracks current pseudo-window index
         for i, ((z1, z2), (c1, c2), (th1, th2), (nc1, nc2)) in enumerate(
             zip(self.z_data, self.window_centers, self.theta_data, self.ncat_data)
         ):
-            idx1, idx2 = 2 * i, 2 * i + 1
-            r1, r2 = np.abs(z1), np.abs(z2)
-            rc1, rc2 = abs(c1), abs(c2)
+            k_i = float(self.k_values[i]) if self.k_values is not None else self.k
+            if _use_pull1:
+                r1 = np.abs(z1)
+                rc1 = abs(c1)
+                nc1c = np.clip(nc1, self.cation_range[0], self.cation_range[1]).astype(float)
+                data1 = np.column_stack([r1, th1, nc1c])
+                h1, _ = np.histogramdd(data1, bins=bins_3d)
+                
+                hists[pseudo_idx] = h1.astype(float)
+                bias[pseudo_idx] = 0.5 * k_i * (self.r_centers - rc1) ** 2
+                nsn[pseudo_idx] = len(z1)
+                pseudo_idx += 1
 
-            # Clip n_cat to declared range so no counts fall outside the grid
-            nc1c = np.clip(nc1, self.cation_range[0], self.cation_range[1]).astype(float)
-            nc2c = np.clip(nc2, self.cation_range[0], self.cation_range[1]).astype(float)
-
-            data1 = np.column_stack([r1, th1, nc1c])
-            data2 = np.column_stack([r2, th2, nc2c])
-
-            h1, _ = np.histogramdd(data1, bins=bins_3d)
-            h2, _ = np.histogramdd(data2, bins=bins_3d)
-
-            hists[idx1] = h1.astype(float)
-            hists[idx2] = h2.astype(float)
-
-            # Harmonic bias V_i(r) = ½k(r − r₀ᵢ)²  [kJ/mol]
-            bias[idx1] = 0.5 * self.k * (self.r_centers - rc1) ** 2
-            bias[idx2] = 0.5 * self.k * (self.r_centers - rc2) ** 2
-
-            nsn[idx1] = len(z1)
-            nsn[idx2] = len(z2)
+            if _use_pull2:
+                r2 = np.abs(z2)
+                rc2 = abs(c2)
+                nc2c = np.clip(nc2, self.cation_range[0], self.cation_range[1]).astype(float)
+                data2 = np.column_stack([r2, th2, nc2c])
+                h2, _ = np.histogramdd(data2, bins=bins_3d)
+                
+                hists[pseudo_idx] = h2.astype(float)
+                bias[pseudo_idx] = 0.5 * k_i * (self.r_centers - rc2) ** 2
+                nsn[pseudo_idx] = len(z2)
+                pseudo_idx += 1
 
         self.histograms_3d = hists
         self.biases_3d     = bias
         self.n_snapshots   = nsn
 
         total_counts = int(np.sum(hists))
+        
+        # Log with pull_selection info
+        _pull_info = ""
+        if self.pull_selection == 'pull1':
+            _pull_info = " (PULL1 only)"
+        elif self.pull_selection == 'pull2':
+            _pull_info = " (PULL2 only)"
+        
         self._log(
-            f"3D histogram grid: "
+            f"3D histogram grid{_pull_info}: "
             f"r ∈ [{r_min:.3f}, {r_max:.3f}] nm ({self.n_r_bins} bins, Δr={self.r_width:.4f} nm); "
             f"θ ∈ [{self.theta_range[0]:.0f}°, {self.theta_range[1]:.0f}°] "
             f"({self.n_theta_bins} bins, Δθ={self.theta_width:.2f}°); "
             f"n_cat ∈ [{self.cation_range[0]}, {self.cation_range[1]}] "
             f"({self.n_cation_bins} integer bins). "
-            f"Total counts: {total_counts:,}"
+            f"Total counts: {total_counts:,}; "
+            f"Pseudo-windows: {R}"
         )
         return self
 
@@ -1104,8 +1259,9 @@ class ClayPMF3D:
         max_iter  : int or None
         fix_f : array-like or None
             If provided, skip 1D WHAM and use these values as {f_i}.
-            Shape: (2*n_windows,).  Pass the ``f`` attribute from a
-            ClayPMF1D/ClayPMF2D run on the full-density pullx data::
+            Shape: (R,) where R = 2*n_windows (both), n_windows (pull1/pull2).
+            Pass the ``f`` attribute from a ClayPMF1D/ClayPMF2D run on the
+            full-density pullx data::
 
                 pmf3d.run_wham_3d(fix_f=pmf.f)
 
@@ -1121,7 +1277,7 @@ class ClayPMF3D:
         if self.histograms_3d is None:
             self._build_histograms_3d()
 
-        R = 2 * self.n_windows
+        R = self.histograms_3d.shape[0]  # Actual number of pseudo-windows
 
         # --- Step 1: marginal r-histograms & 1D WHAM for {f_i} ---
         # Collapse θ and n axes → (R, n_r_bins)

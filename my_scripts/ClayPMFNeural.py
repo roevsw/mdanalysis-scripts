@@ -2237,13 +2237,27 @@ class ClayPMFNeuralEnsemble:
                 "call pmf3d.load_trajectory_data() (or equivalent) first."
             )
 
+        _pull_sel = getattr(p, 'pull_selection', 'both') or 'both'
+
         r0_list = []
         for c1, c2 in p.window_centers:
-            r0_list.append(abs(float(c1)))
-            r0_list.append(abs(float(c2)))
-        r0    = np.array(r0_list)
-        f     = p.f.copy()
-        N_sw  = p.n_snapshots.astype(float)
+            if _pull_sel == 'pull1':
+                r0_list.append(abs(float(c1)))
+            elif _pull_sel == 'pull2':
+                r0_list.append(abs(float(c2)))
+            else:
+                r0_list.append(abs(float(c1)))
+                r0_list.append(abs(float(c2)))
+        r0 = np.array(r0_list)
+
+        # for 'both': each window has 2 CIPs sharing the same f_i and N_sw
+        if _pull_sel in ('pull1', 'pull2'):
+            f    = p.f.copy()
+            N_sw = p.n_snapshots.astype(float)
+        else:
+            f    = np.repeat(p.f, 2)
+            N_sw = np.repeat(p.n_snapshots, 2).astype(float)
+
         k_spr = float(p.k)
         beta  = self.beta
 
@@ -2251,7 +2265,14 @@ class ClayPMFNeuralEnsemble:
         for (z1, z2), (th1, th2), (nc1, nc2) in zip(
             p.z_data, p.theta_data, p.ncat_data
         ):
-            for z, th, nc in ((z1, th1, nc1), (z2, th2, nc2)):
+            # collect only the CIP that was biased in this per-pull analysis
+            if _pull_sel == 'pull1':
+                pairs = ((z1, th1, nc1),)
+            elif _pull_sel == 'pull2':
+                pairs = ((z2, th2, nc2),)
+            else:
+                pairs = ((z1, th1, nc1), (z2, th2, nc2))
+            for z, th, nc in pairs:
                 if stride > 1:
                     z = z[::stride]; th = th[::stride]; nc = nc[::stride]
                 r_list.append(np.abs(z).astype(float))

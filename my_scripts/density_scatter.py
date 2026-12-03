@@ -985,7 +985,8 @@ class RMSDClusterAnalyzer:
     # -------------------------------------------------------------------------
     
     def load_cluster_trajectories(self, topology_file: str, trajectory_file: str,
-                                  cluster_ids: Union[List[int], str, None] = None):
+                                  cluster_ids: Union[List[int], str, None] = None,
+                                  verbose: bool = True):
         """
         Load MD trajectories for cluster analysis.
         
@@ -1025,13 +1026,8 @@ class RMSDClusterAnalyzer:
                 "No cluster assignments found. Run find_clusters() first."
             )
         
-        print(f"\nLoading trajectory data...")
-        print(f"  Topology: {topology_file}")
-        print(f"  Trajectory: {trajectory_file}")
-        
         # Load full trajectory
         u = mda.Universe(topology_file, trajectory_file)
-        print(f"  ✓ Loaded {len(u.trajectory)} frames")
         
         # Determine which clusters to process
         if cluster_ids is None or cluster_ids == 'all':
@@ -1049,9 +1045,15 @@ class RMSDClusterAnalyzer:
                 'frames': frames,
                 'n_frames': len(frames)
             }
-            print(f"  Cluster {cluster_id}: {len(frames)} frames")
         
-        print(f"✓ Trajectory data loaded for {len(cluster_ids)} clusters")
+        if verbose:
+            print(f"\nLoading trajectory data...")
+            print(f"  Topology: {topology_file}")
+            print(f"  Trajectory: {trajectory_file}")
+            print(f"  ✓ Loaded {len(u.trajectory)} frames")
+            for cluster_id in cluster_ids:
+                print(f"  Cluster {cluster_id}: {self.trajectory_data[cluster_id]['n_frames']} frames")
+            print(f"✓ Trajectory data loaded for {len(cluster_ids)} clusters")
     
     def perform_pca(self, n_components: int = 2, exclude_noise: bool = True) -> Dict:
         """
@@ -5006,11 +5008,17 @@ class RMSDClusterAnalyzer:
                 # Loop through each Na+ ion
                 for ion_center in ion_pos:
                     # ═══════════════════════════════════════════════════════════
-                    # CRITERION 1: Distance check
+                    # CRITERION 1: Distance check (WITH PBC!)
                     # ═══════════════════════════════════════════════════════════
                     # Compute distances from THIS ion to all clay/mol atoms
-                    dist_to_all_clay = cdist([ion_center], clay_pos)[0]
-                    dist_to_all_mol = cdist([ion_center], mol_pos)[0]
+                    # Use MDAnalysis distance_array to handle periodic boundaries
+                    from MDAnalysis.lib.distances import distance_array
+                    dist_to_all_clay = distance_array(
+                        ion_center.reshape(1, 3), clay_pos, box=u.dimensions
+                    )[0]
+                    dist_to_all_mol = distance_array(
+                        ion_center.reshape(1, 3), mol_pos, box=u.dimensions
+                    )[0]
                     
                     # Get minimum distances
                     dist_clay_ion = np.min(dist_to_all_clay)

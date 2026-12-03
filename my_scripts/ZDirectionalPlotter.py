@@ -236,6 +236,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if not hasattr(self.analysis, 'results'):
             raise ValueError("Analysis object has no results. Run analysis first.")
     
+    # GROMACS all-caps atom names → proper chemical symbols
+    _GROMACS_ION_DISPLAY = {
+        'NA': 'Na', 'CL': 'Cl', 'MG': 'Mg', 'CA': 'Ca',
+        'K':  'K',  'ZN': 'Zn', 'FE': 'Fe', 'CU': 'Cu',
+        'LI': 'Li', 'RB': 'Rb', 'CS': 'Cs', 'SR': 'Sr',
+        'BA': 'Ba', 'BR': 'Br', 'F':  'F',  'I':  'I',
+    }
+
+    @staticmethod
+    def _fmt_ion_name(name: str) -> str:
+        """Return a display-friendly ion name, converting GROMACS all-caps to proper symbols."""
+        upper = name.upper()
+        return ZDirectionalPlotter._GROMACS_ION_DISPLAY.get(upper, name)
+
     def plot_density_profiles(self, ion_types=None, save_plots=True, figsize=None,
                              show_counts=True, show_density=True, filename=None):
         '''Plot density profiles and count profiles vs z-position'''
@@ -373,7 +387,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     lower_clay_avg_linestyle='-',
                                     lower_si_linestyle='--',
                                     lower_mgo_linestyle=':',
-                                    boundary_linewidth=2.5,
+                                    upper_ob_color='red',
+                                    lower_ob_color='red',
+                                    upper_ob_linestyle='-.',
+                                    lower_ob_linestyle='-.',                                    boundary_linewidth=2.5,
                                     boundary_alpha=0.8,
                                     show_boundary_lines=True,  # ✅ NEW PARAMETER
                                     water_density_color='blue',
@@ -408,6 +425,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                     symmetrize_method='average',
                                     show_asymmetry_std=False,
                                     symmetry_center=0.0,
+                                    x_min=None,
+                                    x_max=None,
+                                    y_min=None,
+                                    y_max=None,
+                                    y_units='ions/A3',  # 'ions/A3' | 'mol/dm3' | 'ions/nm3'
                                     print_summary=True):
         '''
         Plot clay atom positions (Mg/Mgo and Si) and interface boundaries
@@ -710,7 +732,54 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 'si_std': si_std,
                 'mgo_std': mgo_std
             }
+
+            # Handle Ob (basal oxygen) boundaries
+            upper_ob = clay_data.get('ob_average_z_positive')
+            lower_ob = clay_data.get('ob_average_z_negative')
+            if upper_ob is not None and lower_ob is not None:
+                ob_avg = (abs(upper_ob) + abs(lower_ob)) / 2
+                ob_std = abs(abs(upper_ob) - abs(lower_ob)) / 2
+            elif upper_ob is not None:
+                ob_avg = abs(upper_ob); ob_std = 0.0
+            elif lower_ob is not None:
+                ob_avg = abs(lower_ob); ob_std = 0.0
+            else:
+                ob_avg = None; ob_std = 0.0
+            sym_boundaries['ob_avg'] = ob_avg
+            sym_boundaries['ob_std'] = ob_std
         
+        # ── Unit conversion ─────────────────────────────────────────────
+        # Densities are stored as ions/Å³ or molecules/Å³; convert if requested.
+        _NA = 6.02214076e23
+        _units_key = y_units.lower().replace(' ', '').replace('/', '')
+        if _units_key in ('moldm3', 'm', 'molar', 'moll', 'mol/l'):
+            _conv  = 1e27 / _NA            # ions Å⁻³  → mol dm⁻³
+            _wlabel = r'Water Density (mol dm$^{-3}$)'
+            _ilabel = r'Ion Density (mol dm$^{-3}$)'
+        elif _units_key in ('ionsnm3', 'nm3', 'nm-3'):
+            _conv  = 1e3                   # ions Å⁻³  → ions nm⁻³
+            _wlabel = r'Water Density (molecules nm$^{-3}$)'
+            _ilabel = r'Ion Density (ions nm$^{-3}$)'
+        else:                              # default: keep Å⁻³
+            _conv  = 1.0
+            _wlabel = 'Water Density (molecules/Å³)'
+            _ilabel = 'Ion Density (ions/Å³)'
+
+        # Apply conversion to working copies (don't mutate the originals)
+        water_density = water_density * _conv
+        if water_std is not None:
+            water_std = water_std * _conv
+        ion_densities = {k: v * _conv for k, v in ion_densities.items()}
+        if ion_stds:
+            ion_stds = {k: (v * _conv if v is not None else None)
+                        for k, v in ion_stds.items()}
+
+        # Use unit-aware labels unless the caller passed explicit label strings
+        if ylabel_text == 'Water Density (molecules/Å³)':
+            ylabel_text = _wlabel
+        if ylabel_ion_text == 'Ion Density (ions/Å³)':
+            ylabel_ion_text = _ilabel
+
         # Create figure
         figsize = figsize or (10, 7)
         fig, ax1 = plt.subplots(figsize=figsize)
@@ -810,6 +879,15 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     ax1.axvline(-sym_boundaries['mgo_avg'], color=upper_mgo_color, 
                             linestyle=upper_mgo_linestyle, linewidth=boundary_linewidth, 
                             alpha=boundary_alpha)
+
+                # Ob (basal oxygen) layer lines
+                if sym_boundaries.get('ob_avg') is not None:
+                    ax1.axvline(sym_boundaries['ob_avg'], color=upper_ob_color,
+                            linestyle=upper_ob_linestyle, linewidth=boundary_linewidth,
+                            alpha=boundary_alpha, label=f'Ob Layer ({sym_boundaries["ob_avg"]:.2f} Å)')
+                    ax1.axvline(-sym_boundaries['ob_avg'], color=upper_ob_color,
+                            linestyle=upper_ob_linestyle, linewidth=boundary_linewidth,
+                            alpha=boundary_alpha)
             
             # ✅ Show asymmetry shading if requested (independent of show_boundary_lines)
             if show_asymmetry_std:
@@ -883,6 +961,18 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             linestyle=lower_mgo_linestyle, linewidth=boundary_linewidth, 
                             alpha=boundary_alpha, 
                             label=f'Lower Mg/Mgo ({clay_data["mgo_average_z_negative"]:.2f} Å)')
+
+                # Ob (basal oxygen) lines
+                if clay_data.get('ob_average_z_positive') is not None:
+                    ax1.axvline(clay_data['ob_average_z_positive'], color=upper_ob_color,
+                            linestyle=upper_ob_linestyle, linewidth=boundary_linewidth,
+                            alpha=boundary_alpha,
+                            label=f'Upper Ob ({clay_data["ob_average_z_positive"]:.2f} Å)')
+                if clay_data.get('ob_average_z_negative') is not None:
+                    ax1.axvline(clay_data['ob_average_z_negative'], color=lower_ob_color,
+                            linestyle=lower_ob_linestyle, linewidth=boundary_linewidth,
+                            alpha=boundary_alpha,
+                            label=f'Lower Ob ({clay_data["ob_average_z_negative"]:.2f} Å)')
             
             # ✅ Fill clay regions (always shown if fill_clay_region=True)
             if fill_clay_region:
@@ -927,6 +1017,37 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if show_grid:
             ax1.grid(True, alpha=grid_alpha)
         
+        # Apply x-axis range if requested
+        if x_min is not None or x_max is not None:
+            _cur_xlim = ax1.get_xlim()
+            _xlo = x_min if x_min is not None else _cur_xlim[0]
+            _xhi = x_max if x_max is not None else _cur_xlim[1]
+            ax1.set_xlim(_xlo, _xhi)
+            if hasattr(ax1, 'get_shared_x_axes'):  # apply to twin axis too
+                for _sibling in ax1.get_shared_x_axes().get_siblings(ax1):
+                    if _sibling is not ax1:
+                        _sibling.set_xlim(_xlo, _xhi)
+            # Also apply to ax2 if it exists
+            try:
+                ax2.set_xlim(_xlo, _xhi)
+            except Exception:
+                pass
+        
+        # Apply y-axis range if requested
+        if y_min is not None or y_max is not None:
+            _cur_ylim = ax1.get_ylim()
+            _ylo = y_min if y_min is not None else _cur_ylim[0]
+            _yhi = y_max if y_max is not None else _cur_ylim[1]
+            ax1.set_ylim(_ylo, _yhi)
+            # Also apply to ax2 (ion density twin axis) so ion fill respects the same floor
+            try:
+                _cur_ylim2 = ax2.get_ylim()
+                _ylo2 = y_min if y_min is not None else _cur_ylim2[0]
+                _yhi2 = y_max if y_max is not None else _cur_ylim2[1]
+                ax2.set_ylim(_ylo2, _yhi2)
+            except Exception:
+                pass
+        
         plt.tight_layout()
         
         # Print summary
@@ -953,6 +1074,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     print(f"  Si layer:     {sym_boundaries['si_avg']:.2f} Å (± {sym_boundaries['si_std']:.2f} Å)")
                 if sym_boundaries['mgo_avg'] is not None:
                     print(f"  Mg/Mgo layer: {sym_boundaries['mgo_avg']:.2f} Å (± {sym_boundaries['mgo_std']:.2f} Å)")
+                if sym_boundaries.get('ob_avg') is not None:
+                    print(f"  Ob layer:     {sym_boundaries['ob_avg']:.2f} Å (± {sym_boundaries['ob_std']:.2f} Å)")
             else:
                 print("\nUpper region:")
                 if clay_data['clay_average_z_positive'] is not None:
@@ -961,6 +1084,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     print(f"  Si layer:        {clay_data['si_average_z_positive']:.2f} Å")
                 if clay_data['mgo_average_z_positive'] is not None:
                     print(f"  Mg/Mgo layer:    {clay_data['mgo_average_z_positive']:.2f} Å")
+                if clay_data.get('ob_average_z_positive') is not None:
+                    print(f"  Ob layer:        {clay_data['ob_average_z_positive']:.2f} Å")
                 
                 print("\nLower region:")
                 if clay_data['clay_average_z_negative'] is not None:
@@ -969,6 +1094,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     print(f"  Si layer:        {clay_data['si_average_z_negative']:.2f} Å")
                 if clay_data['mgo_average_z_negative'] is not None:
                     print(f"  Mg/Mgo layer:    {clay_data['mgo_average_z_negative']:.2f} Å")
+                if clay_data.get('ob_average_z_negative') is not None:
+                    print(f"  Ob layer:        {clay_data['ob_average_z_negative']:.2f} Å")
         
         if save_plots:
             suffix = f"_sym_{symmetrize_method}" if (symmetrize_densities or symmetrize_boundaries) else ""
@@ -3560,6 +3687,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             si_connection_zorder=2,
                             show_hexagonal_pattern=True,
                             si_color='orange',
+                            si_center_size=20,          # scatter marker area (pts²) for Si atoms
                             
                             # 🆕 REGION-SPECIFIC CLAY CONTROL (Suggestion 5)
                             vmin_negative=None,
@@ -3896,7 +4024,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
         if show_clay_atoms or show_mgo:
             try:
                 if show_clay_atoms:
-                    si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
+                    si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
                     if len(si_atoms) > 0:
                         si_positions = si_atoms.positions.copy()
                         if self.analysis.center_box:
@@ -3921,10 +4049,13 @@ class ZDirectionalPlotter(PublicationExportMixin):
             clay_z_tolerance = data.get('z_slice_width', 1.0) / 2.0
         
         # 🆕 ENHANCED CLAY ATOM OVERLAYS FUNCTION WITH CLIPPING (Suggestions 3 & 4)
-        def add_clay_atom_overlays(ax, z_center, is_positive_slice):
+        def add_clay_atom_overlays(ax, z_center, is_positive_slice, _lw_scale=1.0):
             """Add Si connections and Mg markers to axis with enhanced styling and clipping"""
             
-            # ✅ GET AXIS LIMITS FOR CLIPPING
+            # Scale-adjusted drawing parameters
+            _si_lw   = si_connection_linewidth * _lw_scale
+            _si_s    = si_center_size * (_lw_scale ** 2)   # scatter marker area scales as lw²
+            _mg_base = 0.72 * mg_vdw_scaling   # Mg radius unchanged (data units, not points)
             original_xlim = ax.get_xlim()
             original_ylim = ax.get_ylim()
             
@@ -3958,7 +4089,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 line = ax.plot([si_xy[j,0], si_xy[k,0]], 
                                     [si_xy[j,1], si_xy[k,1]], 
                                     color=si_color, alpha=si_connection_alpha, 
-                                    linewidth=si_connection_linewidth, 
+                                    linewidth=_si_lw, 
                                     linestyle=linestyle,
                                     zorder=si_connection_zorder)[0]
                                 
@@ -3968,8 +4099,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     # Show Si atom centers if requested with clipping
                     if show_hexagonal_pattern:
                         scatter = ax.scatter(si_xy[:, 0], si_xy[:, 1], 
-                                s=20, c=si_color, alpha=0.8,
-                                marker='o', edgecolors='black', linewidth=0.5,
+                                s=_si_s, c=si_color, alpha=0.8,
+                                marker='o', edgecolors='black', linewidth=0.5 * _lw_scale,
                                 zorder=si_connection_zorder + 1)
                         
                         # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
@@ -4030,7 +4161,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             ax.set_ylim(original_ylim)
         
         # ✅ HELPER FUNCTION TO CREATE SINGLE PLOT
-        def create_single_plot(ax, ion_heatmap, clay_heatmap, z_center, is_positive_slice, vmin_actual, vmax_actual):
+        def create_single_plot(ax, ion_heatmap, clay_heatmap, z_center, is_positive_slice, vmin_actual, vmax_actual, _lw_scale=1.0):
             """Helper function to create a single plot with all overlays"""
             
             # Plot ion density as base with region-specific limits
@@ -4065,7 +4196,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 _add_clay_contour_overlay(ax, z_center, clay_contour_results, contour_params)
             
             # Add enhanced clay atom overlays with clipping
-            add_clay_atom_overlays(ax, z_center, is_positive_slice)
+            add_clay_atom_overlays(ax, z_center, is_positive_slice, _lw_scale=_lw_scale)
             
             # ✅ RESTORE ORIGINAL LIMITS AFTER CLAY OVERLAY
             ax.set_xlim(original_xlim)
@@ -4089,12 +4220,17 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 print(f"  Individual figure {i + 1}/{n_plots}: z = {z_center:.2f} Å")
                 
+                # Scale Si linewidth/markers to match weaved appearance
+                # (weaved panels are figsize_weaved; individual are individual_figsize — ratio compensates)
+                _ind_lw_scale = individual_figsize[0] / figsize_weaved[0]
+                
                 # Create individual figure
                 fig_single, ax_single = plt.subplots(figsize=individual_figsize)
                 
                 # Create the plot
                 im_ion, im_clay = create_single_plot(ax_single, ion_heatmap, clay_heatmap, 
-                                                z_center, is_positive_slice, vmin_actual, vmax_actual)
+                                                z_center, is_positive_slice, vmin_actual, vmax_actual,
+                                                _lw_scale=_ind_lw_scale)
                 
                 # Formatting
                 ax_single.set_xlabel('X (Å)', fontsize=label_fontsize, fontweight=label_fontweight)
@@ -8193,11 +8329,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
         ax4.axvline(0, color='k', linestyle=':', alpha=zero_line_alpha, linewidth=1.0)
         
         ax4.set_xlabel('z (Å)', fontsize=label_fontsize)
-        ax4.set_ylabel(f'PMF ({units})' if units else 'PMF', fontsize=label_fontsize, color='black')
+        ax4.set_ylabel(f'W(d) ({units})' if units else 'W(d)', fontsize=label_fontsize, color='black')
         ax4_twin.set_ylabel('Ion Density (ions/Å³)', fontsize=label_fontsize, color='gray')
         
         if show_title:
-            ax4.set_title('PMF + Ion Density Overlay', fontsize=title_fontsize, fontweight='bold')
+            ax4.set_title('W(d) + Ion Density Overlay', fontsize=title_fontsize, fontweight='bold')
         
         # Apply axis limits if provided
         if x_min is not None or x_max is not None:
@@ -8287,7 +8423,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             
             ax.axvline(0, color='k', linestyle=':', alpha=zero_line_alpha)
             ax.set_xlabel('z (Å)', fontsize=label_fontsize)
-            ax.set_ylabel(f'PMF ({units})' if units else 'PMF', fontsize=label_fontsize)
+            ax.set_ylabel(f'W(d) ({units})' if units else 'W(d)', fontsize=label_fontsize)
             if show_title:
                 ax.set_title('Potential of Mean Force Profiles', fontsize=title_fontsize, fontweight='bold')
             
@@ -8436,7 +8572,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
             ax.axhline(0, color='k', linestyle=bulk_ref_style, alpha=bulk_ref_alpha)
             ax.axvline(0, color='k', linestyle=':', alpha=zero_line_alpha)
             ax.set_xlabel('z (Å)', fontsize=label_fontsize)
-            ax.set_ylabel(f'PMF ({units})' if units else 'PMF', fontsize=label_fontsize)
+            ax.set_ylabel(f'W(d) ({units})' if units else 'W(d)', fontsize=label_fontsize)
             ax_twin.set_ylabel('Ion Density (ions/Å³)', fontsize=label_fontsize)
             if show_title:
                 ax.set_title('PMF + Ion Density Overlay', fontsize=title_fontsize, fontweight='bold')
@@ -10390,7 +10526,6 @@ class ZDirectionalPlotter(PublicationExportMixin):
 
 
 
-
     def plot_pmf_height_surfaces(self, height_surface_results=None, ion_types=None,
                                 surface_indices=None,
                                 visualization_mode='3d_surfaces',
@@ -11229,20 +11364,14 @@ class ZDirectionalPlotter(PublicationExportMixin):
             # Store surface objects
             plot_results['surfaces'][ion_type] = ion_plot_surfaces
             
-            # CREATE COMBINED FIGURE FONT SIZES (following working method pattern)
-            combined_label_fontsize = 10  # Smaller for combined figure
-            combined_tick_fontsize = 8    # Smaller for combined figure
-            combined_title_fontsize = 12  # Smaller for combined figure
-            combined_colorbar_tick_fontsize = 8  # Smaller for combined figure
-            
-            # Set axis properties with COMBINED FIGURE font sizes
-            ax.set_xlabel('X (Å)', fontsize=combined_label_fontsize)
-            ax.set_ylabel('Y (Å)', fontsize=combined_label_fontsize)
-            ax.set_zlabel('Z (Å)', fontsize=combined_label_fontsize)
+            # Set axis properties using user-provided font sizes
+            ax.set_xlabel('X (Å)', fontsize=label_fontsize)
+            ax.set_ylabel('Y (Å)', fontsize=label_fontsize)
+            ax.set_zlabel('Z (Å)', fontsize=label_fontsize)
             
             if show_title:
-                title = f'{ion_type} PMF Height Surfaces'
-                ax.set_title(title, fontsize=combined_title_fontsize, fontweight='bold')
+                title = f'{self._fmt_ion_name(ion_type)} PMF Height Surfaces'
+                ax.set_title(title, fontsize=title_fontsize, fontweight='bold')
             
             # Set viewing angle
             ax.view_init(elev=elev, azim=azim)
@@ -11298,24 +11427,22 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         display_vmax = np.max(ion_pmf_values)
                     else:
                         display_vmin, display_vmax = 0, 1
-                    colorbar_label_text = f'{ion_type} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
+                    colorbar_label_text = f'{self._fmt_ion_name(ion_type)} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
                 else:
                     # Use the calculated ion/unified range
                     display_vmin = ion_colorbar_vmin
                     display_vmax = ion_colorbar_vmax
-                    colorbar_label_text = f'{ion_type} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
+                    colorbar_label_text = f'{self._fmt_ion_name(ion_type)} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
                 
                 norm = plt.Normalize(vmin=display_vmin, vmax=display_vmax)
                 sm = plt.cm.ScalarMappable(norm=norm, cmap=surface_cmap)
                 sm.set_array([])
                 
                 cbar = fig.colorbar(sm, ax=ax, shrink=0.6, aspect=20)
-                cbar.set_label(colorbar_label_text, fontsize=combined_label_fontsize)
-                # CRITICAL FIX: Set colorbar tick font size for combined figure
-                cbar.ax.tick_params(labelsize=combined_colorbar_tick_fontsize)
+                cbar.set_label(colorbar_label_text, fontsize=label_fontsize)
+                cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
             
-            # COMBINED FIGURE TICK FONT SIZE
-            ax.tick_params(axis='both', which='major', labelsize=combined_tick_fontsize)
+            ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
             
             # Add legend if requested and we have labeled surfaces
             if show_legend and ion_plot_surfaces:
@@ -11582,7 +11709,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     individual_ax.set_zlabel('Z (Å)', fontsize=label_fontsize)
                     
                     if show_title:
-                        title = f'{ion_type} PMF Height Surfaces'
+                        title = f'{self._fmt_ion_name(ion_type)} PMF Height Surfaces'
                         individual_ax.set_title(title, fontsize=title_fontsize, fontweight='bold')
                     
                     # Set viewing angle (SAME AS MAIN)
@@ -11635,12 +11762,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 display_vmax = np.max(ion_pmf_values)
                             else:
                                 display_vmin, display_vmax = 0, 1
-                            colorbar_label_text = f'{ion_type} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
+                            colorbar_label_text = f'{self._fmt_ion_name(ion_type)} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
                         else:
                             # Use the calculated ion/unified range
                             display_vmin = ion_colorbar_vmin
                             display_vmax = ion_colorbar_vmax
-                            colorbar_label_text = f'{ion_type} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
+                            colorbar_label_text = f'{self._fmt_ion_name(ion_type)} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
                         
                         norm = plt.Normalize(vmin=display_vmin, vmax=display_vmax)
                         sm = plt.cm.ScalarMappable(norm=norm, cmap=surface_cmap)
@@ -11963,7 +12090,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     individual_ax.set_zlabel('Z (Å)', fontsize=label_fontsize)
                     
                     if show_title:
-                        title = f'{ion_type} PMF Height Surfaces'
+                        title = f'{self._fmt_ion_name(ion_type)} PMF Height Surfaces'
                         individual_ax.set_title(title, fontsize=title_fontsize, fontweight='bold')
                     
                     # Set viewing angle (SAME AS MAIN)
@@ -12016,12 +12143,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 display_vmax = np.max(ion_pmf_values)
                             else:
                                 display_vmin, display_vmax = 0, 1
-                            colorbar_label_text = f'{ion_type} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
+                            colorbar_label_text = f'{self._fmt_ion_name(ion_type)} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
                         else:
                             # Use the calculated ion/unified range
                             display_vmin = ion_colorbar_vmin
                             display_vmax = ion_colorbar_vmax
-                            colorbar_label_text = f'{ion_type} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
+                            colorbar_label_text = f'{self._fmt_ion_name(ion_type)} {colorbar_label}\n({display_vmin:.1f} - {display_vmax:.1f})'
                         
                         norm = plt.Normalize(vmin=display_vmin, vmax=display_vmax)
                         sm = plt.cm.ScalarMappable(norm=norm, cmap=surface_cmap)
@@ -12066,8 +12193,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 
                 plot_results['individual_figures'] = individual_results
             
-            # Standard behavior for single ion
-            if save_plots:
+            # Standard behavior for single ion:
+            # Only save the combined fig via save_plots if NOT also saving individual figures,
+            # to avoid double-saving with different sizes/settings (mirrors multi-ion behaviour).
+            if save_plots and not (save_individual_figures or show_individual_figures):
                 filename = f"{filename_prefix}_{visualization_mode}.png"
                 fig.savefig(filename, dpi=dpi, bbox_inches='tight', facecolor='white')
                 figures_saved.append(filename)
@@ -18310,7 +18439,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                 bootstrap_results=None,
                                                 confidence_levels=[0.68, 0.95],
                                                 save_plots=True, figsize=(12, 8),
-                                                filename='pmf_with_uncertainty_bands.png',
+                                                filename='w_with_uncertainty_bands.png',
                                                 dpi=300,
                                                 title_fontsize=16,
                                                 label_fontsize=14,
@@ -18801,11 +18930,11 @@ class ZDirectionalPlotter(PublicationExportMixin):
         
         # Formatting
         ax.set_xlabel('z (Å)', fontsize=label_fontsize)
-        ax.set_ylabel('PMF (kJ/mol)', fontsize=label_fontsize)
+        ax.set_ylabel('W(d) (kJ/mol)', fontsize=label_fontsize)
         
         # Add title only if show_title is True
         if show_title:
-            ax.set_title('PMF with Bootstrap Uncertainty Bands', fontsize=title_fontsize, fontweight='bold')
+            ax.set_title('W(d) with Bootstrap Uncertainty Bands', fontsize=title_fontsize, fontweight='bold')
         
         # Set axis limits if provided
         if x_min is not None or x_max is not None:
@@ -25275,6 +25404,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                             z_axis_limit=None,
                                             colorbar_vmin=None,
                                             colorbar_vmax=None,
+                                            show_z_axis_label=True,
                                             
                                             # Grid and styling
                                             show_grid=True,
@@ -25881,7 +26011,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Set labels for 3D
                 ax.set_xlabel('X (Å)', fontsize=label_fontsize)
                 ax.set_ylabel('Y (Å)', fontsize=label_fontsize)
-                ax.set_zlabel('Negative Potential', fontsize=label_fontsize)
+                if show_z_axis_label:
+                    ax.set_zlabel('Negative Potential', fontsize=label_fontsize)
+                else:
+                    ax.set_zlabel('')
                 
                 # Set Z-axis limit if specified
                 if z_axis_limit is not None:
@@ -25978,7 +26111,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Set labels for 3D surface
                 ax.set_xlabel('X (Å)', fontsize=label_fontsize)
                 ax.set_ylabel('Y (Å)', fontsize=label_fontsize)
-                ax.set_zlabel('Negative Potential', fontsize=label_fontsize)
+                if show_z_axis_label:
+                    ax.set_zlabel('Negative Potential', fontsize=label_fontsize)
+                else:
+                    ax.set_zlabel('')
                 
                 # Set Z-axis limit if specified
                 if z_axis_limit is not None:
@@ -28312,6 +28448,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                 z_axis_limit=None,
                                                 colorbar_vmin=None,
                                                 colorbar_vmax=None,
+                                                show_z_axis_label=True,
                                                 
                                                 # Grid and styling
                                                 show_grid=True,
@@ -28957,7 +29094,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Set labels for 3D with LARGER SPACING
                 ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
                 ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                if show_z_axis_label:
+                    ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                else:
+                    ax.set_zlabel('')
                 
                 # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
@@ -29053,7 +29193,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Set labels for 3D surface with LARGER SPACING
                 ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
                 ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)  # ✅ FIX 1: Add labelpad
-                ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                if show_z_axis_label:
+                    ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                else:
+                    ax.set_zlabel('')
                 
                 # ✅ FIX 2: ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
@@ -29435,6 +29578,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                 z_axis_limit=None,
                                                 colorbar_vmin=None,
                                                 colorbar_vmax=None,
+                                                show_z_axis_label=True,
                                                 
                                                 # Grid and styling
                                                 show_grid=True,
@@ -29453,6 +29597,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                 mg_contour_linewidth=1,
                                                 mg_texture_intensity=0.2,
                                                 clay_z_tolerance=5.0,
+                                                combine_mg_layers=True,
                                                 
                                                 # Si network and Mg atom overlay parameters
                                                 show_si_network=False,
@@ -29475,7 +29620,9 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                                 mgo_atom_alpha=0.6,
                                                 mgo_radial_fade=True,
                                                 fade_alpha_min=0.1,
-                                                fade_alpha_max=0.8):
+                                                fade_alpha_max=0.8,
+                                                transparent=False,
+                                                additional_formats=None):  # e.g. ['svg', 'pdf'] to save additional formats
         """
         Plot electrostatic potential as 3D histograms, smooth 3D surfaces, or 2D heatmaps
         with clay contours and enhanced Si/Mg atom styling
@@ -29524,6 +29671,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
             print(f"🧱 Clay contour overlay: ENABLED")
         if show_si_network or show_mgo_atoms or show_si_atoms:
             print(f"🔸 Clay atom overlays: Si network={show_si_network}, Si atoms={show_si_atoms}, Mg atoms={show_mgo_atoms}")
+        if combine_mg_layers:
+            print(f"🔗 Mg layer combination: ENABLED (showing Mg from both clay layers)")
+        else:
+            print(f"🔗 Mg layer combination: DISABLED (separating Mg by layer)")
         
         # Determine color scale from all data
         all_grids = []
@@ -29598,15 +29749,20 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 return
             
             # Filter Mg atoms by z-position and region
-            is_positive_slice = z_center >= 0
-            
-            if is_positive_slice:
-                region_mask = mgo_positions[:, 2] >= 0
+            if combine_mg_layers:
+                # ✅ Include ALL Mg atoms regardless of z-position (combine both layers)
+                final_mask = np.ones(len(mgo_positions), dtype=bool)
             else:
-                region_mask = mgo_positions[:, 2] < 0
-            
-            z_tolerance_mask = np.abs(mgo_positions[:, 2] - z_center) <= clay_z_tolerance
-            final_mask = region_mask & z_tolerance_mask
+                # ✅ Filter by z-slice (layer separation)
+                is_positive_slice = z_center >= 0
+                
+                if is_positive_slice:
+                    region_mask = mgo_positions[:, 2] >= 0
+                else:
+                    region_mask = mgo_positions[:, 2] < 0
+                
+                z_tolerance_mask = np.abs(mgo_positions[:, 2] - z_center) <= clay_z_tolerance
+                final_mask = region_mask & z_tolerance_mask
             
             if not np.any(final_mask):
                 return
@@ -30085,7 +30241,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Set labels for 3D with LARGER SPACING
                 ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)
                 ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)
-                ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                if show_z_axis_label:
+                    ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                else:
+                    ax.set_zlabel('')
                 
                 # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)
@@ -30106,6 +30265,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     azim = azimuth if azimuth is not None else ax.azim
                     ax.view_init(elev=elev, azim=azim)
                 
+                ax.grid(show_grid)
                 return None  # No colorbar for 3D mode in this implementation
             
             elif plot_mode == 'surface':
@@ -30185,7 +30345,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 # Set labels for 3D surface with LARGER SPACING
                 ax.set_xlabel('X (Å)', fontsize=label_fontsize, labelpad=15)
                 ax.set_ylabel('Y (Å)', fontsize=label_fontsize, labelpad=15)
-                ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                if show_z_axis_label:
+                    ax.set_zlabel('Negative Potential', fontsize=label_fontsize, labelpad=10)
+                else:
+                    ax.set_zlabel('')
                 
                 # ADJUST TICK LABEL PADDING FOR Y-AXIS
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)
@@ -30205,6 +30368,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 azim = azimuth if azimuth is not None else 45
                 ax.view_init(elev=elev, azim=azim)
                 
+                ax.grid(show_grid)
                 # Return surface object for colorbar
                 return surf
             
@@ -30324,8 +30488,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     if show_si_network or show_mgo_atoms or show_si_atoms:
                         atom_suffix += '_with_atoms'
                     individual_filename = f'electrostatic_potential_{plot_mode}_z{z_center:.1f}A_individual{clay_suffix}{atom_suffix}.png'
-                    plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight')
+                    plt.savefig(individual_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
                     print(f"    ✅ Saved: {individual_filename}")
+                    # Save additional formats if requested
+                    if additional_formats:
+                        import os
+                        base, _ = os.path.splitext(individual_filename)
+                        for fmt in additional_formats:
+                            fmt_filename = f"{base}.{fmt}"
+                            plt.savefig(fmt_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
+                            print(f"    ✅ Saved: {fmt_filename}")
                 
                 # Show individual figure
                 if show_individual_figures:
@@ -30436,8 +30608,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 if show_si_network or show_mgo_atoms or show_si_atoms:
                     atom_suffix += '_with_atoms'
                 combined_filename = f'electrostatic_potential_{plot_mode}_COMBINED{clay_suffix}{atom_suffix}.png'
-                plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight')
+                plt.savefig(combined_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
                 print(f"✅ Saved combined: {combined_filename}")
+                # Save additional formats if requested
+                if additional_formats:
+                    import os
+                    base, _ = os.path.splitext(combined_filename)
+                    for fmt in additional_formats:
+                        fmt_filename = f"{base}.{fmt}"
+                        plt.savefig(fmt_filename, dpi=dpi, bbox_inches='tight', transparent=transparent)
+                        print(f"✅ Saved combined: {fmt_filename}")
             
             plt.show()
         else:
@@ -30571,7 +30751,6 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                             z_axis_limit=None,
                                             colorbar_vmin=None,
                                             colorbar_vmax=None,
-                                            
                                             # Grid and styling
                                             show_grid=True,
                                             grid_alpha=0.3,
@@ -30589,6 +30768,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                             mg_contour_linewidth=1,
                                             mg_texture_intensity=0.2,
                                             clay_z_tolerance=5.0,
+                                            combine_mg_layers=True,
                                             
                                             # Si network and Mg atom overlay parameters
                                             show_si_network=False,
@@ -30615,7 +30795,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                             
                                             # Buffer control parameters
                                             buffer_2d=False,
-                                            buffer_3d=True):
+                                            buffer_3d=True,
+                                            show_zaxis=True):
         """
         Plot electrostatic potential as 3D histograms, smooth 3D surfaces, or 2D heatmaps
         with clay contours, enhanced Si/Mg atom styling, and FIXED Y-AXIS LABEL SPACING
@@ -31256,6 +31437,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
+                if not show_zaxis:
+                    ax.set_zlabel('')
+                    ax.set_zticklabels([])
+                    ax.tick_params(axis='z', which='both', length=0)
                 
                 # Set Z-axis limit if specified
                 if z_axis_limit is not None:
@@ -31369,6 +31554,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                 ax.tick_params(axis='y', which='major', pad=10, labelsize=tick_fontsize)  # Increase Y tick padding
                 ax.tick_params(axis='x', which='major', pad=8, labelsize=tick_fontsize)   # Standard X tick padding
                 ax.tick_params(axis='z', which='major', pad=5, labelsize=tick_fontsize)   # Standard Z tick padding
+                if not show_zaxis:
+                    ax.set_zlabel('')
+                    ax.set_zticklabels([])
+                    ax.tick_params(axis='z', which='both', length=0)
                 
                 # Set Z-axis limit if specified
                 if z_axis_limit is not None:
@@ -34269,6 +34458,553 @@ class ZDirectionalPlotter(PublicationExportMixin):
         print(f"        >90° indicates preferential anti-alignment")
 
 
+    def plot_dipole_density_composite(
+            self,
+            # ---- figure layout ----
+            figsize=(8, 9),
+            height_ratio_heatmap=3,
+            hspace=0.05,
+            dpi=600,
+            # ---- shared labels / ticks ----
+            label_fontsize=14,
+            tick_fontsize=12,
+            legend_fontsize=12,
+            show_title=False,
+            title_fontsize=16,
+            title_text=None,
+            # ---- heatmap ----
+            bin_size=2.0,
+            cmap='hot',
+            vmin=None,
+            vmax=None,
+            colorbar_percentile=None,
+            colorbar_width='4%',
+            colorbar_pad=0.03,
+            use_cache=True,
+            cache_filename='dipole_orientation_cache.npz',
+            show_90deg_line=True,
+            show_zero_vline=True,
+            # ---- clay annotations (applied to both panels) ----
+            fill_clay_region=True,
+            clay_fill_color='yellow',
+            clay_fill_alpha=0.15,
+            show_boundary_lines=True,
+            upper_clay_avg_color='gray',
+            upper_si_color='orange',
+            upper_mgo_color='green',
+            lower_clay_avg_color='gray',
+            lower_si_color='orange',
+            lower_mgo_color='green',
+            upper_clay_avg_linestyle='-',
+            upper_si_linestyle='--',
+            upper_mgo_linestyle='--',
+            lower_clay_avg_linestyle='-',
+            lower_si_linestyle='--',
+            lower_mgo_linestyle=':',
+            boundary_linewidth=1,
+            boundary_alpha=0.8,
+            # ---- density panel ----
+            water_density_color='blue',
+            water_linewidth=2,
+            water_fill_alpha=0.2,
+            fill_density_curves=True,
+            density_overlay_alpha=0.7,
+            ion_density_colors=None,
+            ion_linewidth=2,
+            ion_fill_alpha=0.15,
+            show_zero_density_line=True,
+            zero_line_color='black',
+            zero_line_style=':',
+            zero_line_alpha=0.5,
+            zero_line_width=1.0,
+            ylabel_density='Water Density\n(molecules/Å³)',
+            ylabel_ion='Ion Density\n(ions/Å³)',
+            show_legend_density=False,
+            legend_loc_density='upper left',
+            legend_ncol_density=2,
+            legend_frameon=True,
+            legend_framealpha=0.8,
+            # ---- symmetrization ----
+            symmetrize_densities=True,
+            symmetrize_boundaries=True,
+            symmetrize_method='average',
+            symmetry_center=0.0,
+            # ---- output ----
+            save_plots=True,
+            filename=None,
+            transparent=False,
+            show=True):
+        """
+        Composite figure: dipole orientation heatmap (top panel) stacked with
+        water/ion density profiles (bottom panel).  Both panels share the z-axis
+        (x-axis) and carry identical clay region fills and boundary lines.
+
+        Parameters
+        ----------
+        figsize : tuple
+            Figure size in inches (width, height).  Default: (8, 9).
+        height_ratio_heatmap : int or float
+            Height ratio of the heatmap panel relative to the density panel.
+            E.g. 3 means heatmap occupies 75 % of the total height.  Default: 3.
+        hspace : float
+            Vertical gap between the two panels (default: 0.05).
+        dpi : int
+            Resolution for the saved figure (default: 600).
+        label_fontsize, tick_fontsize, legend_fontsize : int
+            Font sizes for axis labels, tick labels, and legend text.
+        show_title : bool
+            Display a centred suptitle (default: False).
+        title_fontsize : int
+            Font size for the suptitle.
+        title_text : str or None
+            Custom suptitle.  None → auto-generated string.
+        bin_size : float
+            Width of z-bins for the 2-D angle histogram (Å, default: 2.0).
+        cmap : str
+            Colormap for the heatmap (default: 'hot').
+        vmin, vmax : float or None
+            Manual colorbar limits.  Override colorbar_percentile when set.
+        colorbar_percentile : tuple(float, float) or None
+            Percentile-based auto-clip, e.g. (5, 95).
+        colorbar_width : str
+            Colorbar width as a percentage string (default: '4%').
+        colorbar_pad : float
+            Gap between heatmap and its colorbar (default: 0.03).
+        use_cache : bool
+            Load dipole data from a .npz cache file when available (default: True).
+        cache_filename : str
+            Path to the dipole cache file (default: 'dipole_orientation_cache.npz').
+        show_90deg_line : bool
+            Draw a cyan dashed line at θ = 90° on the heatmap (default: True).
+        show_zero_vline : bool
+            Draw a white dashed line at z = 0 on the heatmap (default: True).
+        fill_clay_region : bool
+            Shade clay layers on both panels (default: True).
+        clay_fill_color : str
+            Fill colour for clay bands (default: 'yellow').
+        clay_fill_alpha : float
+            Opacity of the clay fill (default: 0.15).
+        show_boundary_lines : bool
+            Overlay Si / Mgo / clay-avg vertical lines on both panels (default: True).
+        upper_*/lower_* colors and linestyles
+            Colours and linestyles for individual boundary lines.
+        boundary_linewidth : float
+            Width of boundary lines (default: 1).
+        boundary_alpha : float
+            Opacity of boundary lines (default: 0.8).
+        water_density_color : str
+            Colour for the water density curve (default: 'blue').
+        water_linewidth : float
+            Line width for the water density (default: 2).
+        water_fill_alpha : float
+            Fill opacity under the water density curve (default: 0.2).
+        fill_density_curves : bool
+            Fill the area under each density curve (default: True).
+        density_overlay_alpha : float
+            Line opacity for density curves (default: 0.7).
+        ion_density_colors : dict or None
+            Mapping {ion_type: colour}.  Falls back to self.default_colors.
+        ion_linewidth : float
+            Line width for ion density curves (default: 2).
+        ion_fill_alpha : float
+            Fill opacity under ion density curves (default: 0.15).
+        show_zero_density_line : bool
+            Draw a z = 0 reference line on the density panel (default: True).
+        zero_line_color/style/alpha/width : str/float
+            Style for the z = 0 reference line.
+        ylabel_density : str
+            y-axis label for water density.
+        ylabel_ion : str
+            y-axis label for ion density (right axis).
+        show_legend_density : bool
+            Show legend on the density panel (default: False).
+        legend_loc_density : str
+            Legend anchor location (default: 'upper left').
+        legend_ncol_density : int
+            Number of legend columns (default: 2).
+        legend_frameon : bool
+            Draw legend frame (default: True).
+        legend_framealpha : float
+            Legend frame opacity (default: 0.8).
+        symmetrize_densities : bool
+            Symmetrize density profiles about symmetry_center (default: True).
+        symmetrize_boundaries : bool
+            Average upper/lower clay boundary positions (default: True).
+        symmetrize_method : str
+            One of 'average', 'mirror_positive', 'mirror_negative', 'fold'.
+        symmetry_center : float
+            z-coordinate used as the symmetry axis (default: 0.0).
+        save_plots : bool
+            Save figure to disk (default: True).
+        filename : str or None
+            Output filename; None → auto-generated.
+        transparent : bool
+            Transparent figure background when saving (default: False).
+        show : bool
+            Call plt.show() after drawing (default: True).
+
+        Returns
+        -------
+        fig : matplotlib.figure.Figure
+        axes : tuple of (ax_heatmap, ax_density)
+        """
+        import os
+        import matplotlib.gridspec as gridspec
+
+        self._validate_analysis()
+
+        # ── 1. LOAD DIPOLE CACHE ──────────────────────────────────────────
+        cache_exists = os.path.exists(cache_filename)
+        _use_cache = use_cache
+
+        if _use_cache and cache_exists:
+            print(f"📦 Loading dipole data from cache: {cache_filename}")
+            try:
+                cache_data = np.load(cache_filename)
+                z_pos  = cache_data['z_positions']
+                angles = cache_data['dipole_angles']
+                print(f"✓ Loaded {len(z_pos):,} data points from cache")
+            except Exception as e:
+                print(f"⚠ Error loading cache: {e}")
+                print("  Computing from scratch...")
+                _use_cache = False
+
+        if not _use_cache or not cache_exists:
+            if not self.analysis.results.dipole_vs_z['z_positions']:
+                print("No dipole orientation data available. This is collected during run() analysis.")
+                return
+            z_pos  = np.array(self.analysis.results.dipole_vs_z['z_positions'])
+            angles = np.array(self.analysis.results.dipole_vs_z['dipole_angles'])
+
+        # ── 2. LOAD CLAY BOUNDARY DATA ────────────────────────────────────
+        if not hasattr(self.analysis.results, 'clay_interface_boundaries'):
+            print("No clay interface data available. Running calculation...")
+            try:
+                self.analysis.calculate_clay_interface_boundaries()
+            except Exception as e:
+                print(f"Error calculating clay interface boundaries: {e}")
+                return
+
+        clay_data = self.analysis.results.clay_interface_boundaries
+        if clay_data is None:
+            print("Clay interface calculation returned None.")
+            return
+
+        # ── 3. LOAD DENSITY DATA ──────────────────────────────────────────
+        z_centers     = self.analysis.z_centers.copy()
+        water_density = self.analysis.results.water_density.copy()
+
+        ion_densities = {}
+        if hasattr(self.analysis.results, 'ion_densities_by_type'):
+            for ion_type, density in self.analysis.results.ion_densities_by_type.items():
+                ion_densities[ion_type] = density.copy()
+
+        # ── 4. SYMMETRIZATION ─────────────────────────────────────────────
+        def _symmetrize_data(z_arr, data_arr, method):
+            """Symmetrize a 1-D z-profile about symmetry_center."""
+            pos_mask = z_arr >= symmetry_center
+            neg_mask = z_arr <  symmetry_center
+            if method == 'average':
+                from scipy.interpolate import interp1d
+                pos_z    = z_arr[pos_mask]
+                pos_data = data_arr[pos_mask]
+                neg_z    = np.abs(z_arr[neg_mask])
+                neg_data = data_arr[neg_mask]
+                if len(neg_z) > 0 and len(pos_z) > 0:
+                    f_neg      = interp1d(neg_z, neg_data, kind='linear',
+                                          bounds_error=False, fill_value=np.nan)
+                    neg_interp = f_neg(pos_z)
+                    averaged   = np.where(~np.isnan(neg_interp),
+                                          (pos_data + neg_interp) / 2.0,
+                                          pos_data)
+                    sym_z    = np.concatenate([-pos_z[::-1], pos_z])
+                    sym_data = np.concatenate([averaged[::-1], averaged])
+                    return sym_z, sym_data
+                return z_arr, data_arr
+            elif method == 'mirror_positive':
+                pos_z    = z_arr[pos_mask]
+                pos_data = data_arr[pos_mask]
+                return (np.concatenate([-pos_z[::-1], pos_z]),
+                        np.concatenate([pos_data[::-1], pos_data]))
+            elif method == 'mirror_negative':
+                neg_z    = z_arr[neg_mask]
+                neg_data = data_arr[neg_mask]
+                return (np.concatenate([neg_z, -neg_z[::-1]]),
+                        np.concatenate([neg_data, neg_data[::-1]]))
+            elif method == 'fold':
+                return z_arr[pos_mask], data_arr[pos_mask]
+            return z_arr, data_arr
+
+        if symmetrize_densities:
+            z_centers, water_density = _symmetrize_data(
+                self.analysis.z_centers,
+                self.analysis.results.water_density,
+                symmetrize_method)
+            sym_ion = {}
+            for ion_type, density in ion_densities.items():
+                _, sym_d = _symmetrize_data(
+                    self.analysis.z_centers, density, symmetrize_method)
+                sym_ion[ion_type] = sym_d
+            ion_densities = sym_ion
+
+        # ── 5. SYMMETRIZE BOUNDARIES ──────────────────────────────────────
+        sym_boundaries = None
+        if symmetrize_boundaries:
+            def _avg_pair(a, b):
+                """Return symmetrized (positive) boundary from upper/lower pair."""
+                if a is None and b is None:
+                    return None
+                if a is None:
+                    a = -b
+                if b is None:
+                    b = -a
+                return (abs(a) + abs(b)) / 2.0
+
+            sym_boundaries = {
+                'clay_avg': _avg_pair(clay_data.get('clay_average_z_positive'),
+                                      clay_data.get('clay_average_z_negative')),
+                'si_avg':   _avg_pair(clay_data.get('si_average_z_positive'),
+                                      clay_data.get('si_average_z_negative')),
+                'mgo_avg':  _avg_pair(clay_data.get('mgo_average_z_positive'),
+                                      clay_data.get('mgo_average_z_negative')),
+            }
+
+        # ── helper: draw clay fills + boundary lines onto any axis ────────
+        def _draw_clay_annotations(ax):
+            if symmetrize_boundaries and sym_boundaries is not None:
+                si  = sym_boundaries['si_avg']
+                mgo = sym_boundaries['mgo_avg']
+                ca  = sym_boundaries['clay_avg']
+
+                if fill_clay_region and si is not None and mgo is not None:
+                    ax.axvspan( si,  mgo, alpha=clay_fill_alpha,
+                                color=clay_fill_color, zorder=0)
+                    ax.axvspan(-mgo, -si, alpha=clay_fill_alpha,
+                                color=clay_fill_color, zorder=0)
+
+                if show_boundary_lines:
+                    _bkw = dict(linewidth=boundary_linewidth, alpha=boundary_alpha)
+                    if ca is not None:
+                        ax.axvline( ca, color=upper_clay_avg_color,
+                                    linestyle=upper_clay_avg_linestyle, **_bkw)
+                        ax.axvline(-ca, color=lower_clay_avg_color,
+                                    linestyle=lower_clay_avg_linestyle, **_bkw)
+                    if si is not None:
+                        ax.axvline( si, color=upper_si_color,
+                                    linestyle=upper_si_linestyle, **_bkw)
+                        ax.axvline(-si, color=lower_si_color,
+                                    linestyle=lower_si_linestyle, **_bkw)
+                    if mgo is not None:
+                        ax.axvline( mgo, color=upper_mgo_color,
+                                    linestyle=upper_mgo_linestyle, **_bkw)
+                        ax.axvline(-mgo, color=lower_mgo_color,
+                                    linestyle=lower_mgo_linestyle, **_bkw)
+            else:
+                upper_si  = clay_data.get('si_average_z_positive')
+                upper_mgo = clay_data.get('mgo_average_z_positive')
+                lower_si  = clay_data.get('si_average_z_negative')
+                lower_mgo = clay_data.get('mgo_average_z_negative')
+                # periodic boundary correction
+                if upper_mgo is None and lower_mgo is not None:
+                    upper_mgo = -lower_mgo
+                elif lower_mgo is None and upper_mgo is not None:
+                    lower_mgo = -upper_mgo
+
+                if fill_clay_region:
+                    if upper_si is not None and upper_mgo is not None:
+                        ax.axvspan(upper_si, upper_mgo, alpha=clay_fill_alpha,
+                                   color=clay_fill_color, zorder=0)
+                    if lower_si is not None and lower_mgo is not None:
+                        ax.axvspan(lower_mgo, lower_si, alpha=clay_fill_alpha,
+                                   color=clay_fill_color, zorder=0)
+
+                if show_boundary_lines:
+                    _bkw = dict(linewidth=boundary_linewidth, alpha=boundary_alpha)
+                    for z_val, color, ls in [
+                        (clay_data.get('clay_average_z_positive'),
+                         upper_clay_avg_color, upper_clay_avg_linestyle),
+                        (clay_data.get('si_average_z_positive'),
+                         upper_si_color,       upper_si_linestyle),
+                        (clay_data.get('mgo_average_z_positive'),
+                         upper_mgo_color,      upper_mgo_linestyle),
+                        (clay_data.get('clay_average_z_negative'),
+                         lower_clay_avg_color, lower_clay_avg_linestyle),
+                        (clay_data.get('si_average_z_negative'),
+                         lower_si_color,       lower_si_linestyle),
+                        (clay_data.get('mgo_average_z_negative'),
+                         lower_mgo_color,      lower_mgo_linestyle),
+                    ]:
+                        if z_val is not None:
+                            ax.axvline(z_val, color=color, linestyle=ls, **_bkw)
+
+        # ── 6. BUILD FIGURE ───────────────────────────────────────────────
+        # Reserve an explicit column for the colorbar so the two data panels
+        # stay perfectly aligned regardless of colorbar size.
+        _cbar_frac  = float(colorbar_width.strip('%')) / 100
+        _cbar_ratio = max(1, int(round(1.0 / _cbar_frac)))  # e.g. 4% → 25
+
+        fig = plt.figure(figsize=figsize)
+        gs  = gridspec.GridSpec(
+            2, 2,
+            height_ratios=[height_ratio_heatmap, 1],
+            width_ratios=[_cbar_ratio, 1],
+            hspace=hspace,
+            wspace=colorbar_pad,
+            figure=fig,
+        )
+
+        ax_heat = fig.add_subplot(gs[0, 0])
+        ax_dens = fig.add_subplot(gs[1, 0], sharex=ax_heat)
+        ax_cbar = fig.add_subplot(gs[0, 1])   # dedicated colorbar axes; gs[1,1] intentionally empty
+
+        # ── 7. HEATMAP ────────────────────────────────────────────────────
+        z_bins     = np.arange(self.analysis.z_min,
+                               self.analysis.z_max + bin_size, bin_size)
+        angle_bins = np.arange(0, 181, 5)
+
+        H, xedges, yedges = np.histogram2d(z_pos, angles,
+                                           bins=[z_bins, angle_bins])
+
+        # Determine colorbar limits (same priority as plot_dipole_orientation_vs_z)
+        if vmin is None and vmax is None and colorbar_percentile is not None:
+            vmin_calc = np.percentile(H, colorbar_percentile[0])
+            vmax_calc = np.percentile(H, colorbar_percentile[1])
+            print(f"📊 Percentile colorbar clip: "
+                  f"{colorbar_percentile[0]}th={vmin_calc:.1f}, "
+                  f"{colorbar_percentile[1]}th={vmax_calc:.1f}")
+        elif vmin is not None or vmax is not None:
+            vmin_calc = vmin if vmin is not None else H.min()
+            vmax_calc = vmax if vmax is not None else H.max()
+            print(f"🎯 Manual colorbar limits: vmin={vmin_calc:.1f}, vmax={vmax_calc:.1f}")
+        else:
+            vmin_calc = H.min()
+            vmax_calc = H.max()
+            print(f"📈 Full data range: {vmin_calc:.1f} to {vmax_calc:.1f}")
+
+        n_clipped_high = np.sum(H > vmax_calc)
+        pct_clipped    = n_clipped_high / H.size * 100
+
+        im = ax_heat.imshow(
+            H.T, origin='lower', aspect='auto', cmap=cmap,
+            extent=[z_bins[0], z_bins[-1], angle_bins[0], angle_bins[-1]],
+            interpolation='gaussian',
+            vmin=vmin_calc, vmax=vmax_calc,
+        )
+
+        if show_90deg_line:
+            ax_heat.axhline(90, color='cyan', linestyle='--', linewidth=2, alpha=0.7)
+        if show_zero_vline:
+            ax_heat.axvline(0, color='white', linestyle='--', linewidth=1, alpha=0.5)
+
+        _draw_clay_annotations(ax_heat)
+
+        ax_heat.set_ylabel('Dipole Angle (degrees)', fontsize=label_fontsize)
+        ax_heat.tick_params(axis='both', which='major', labelsize=tick_fontsize)
+        plt.setp(ax_heat.get_xticklabels(), visible=False)  # shared x — hide top labels
+
+        # Colorbar in its own gridspec cell
+        _cbar_label = ('Count Density (×10³) [clipped]'
+                       if pct_clipped > 0 else 'Count Density (×10³)')
+        cbar = fig.colorbar(im, cax=ax_cbar)
+        cbar.set_label(_cbar_label, fontsize=label_fontsize)
+        _tick_locs = cbar.get_ticks()
+        cbar.ax.set_yticklabels([f'{int(v / 1000)}' for v in _tick_locs])
+        cbar.ax.tick_params(labelsize=tick_fontsize)
+
+        if show_title:
+            _title = title_text or 'Water Dipole Orientation and Density Profiles'
+            fig.suptitle(_title, fontsize=title_fontsize)
+
+        # ── 8. DENSITY PANEL ──────────────────────────────────────────────
+        ax_dens.plot(z_centers, water_density,
+                     color=water_density_color, linewidth=water_linewidth,
+                     alpha=density_overlay_alpha, label='Water')
+        if fill_density_curves:
+            ax_dens.fill_between(z_centers, 0, water_density,
+                                 color=water_density_color,
+                                 alpha=water_fill_alpha, zorder=0, linewidth=0)
+
+        ax_dens.set_ylabel(ylabel_density,
+                           color=water_density_color, fontsize=label_fontsize)
+        ax_dens.tick_params(axis='y', labelcolor=water_density_color,
+                            labelsize=tick_fontsize)
+        ax_dens.tick_params(axis='x', labelsize=tick_fontsize)
+
+        ax_ions = None
+        if ion_densities:
+            ax_ions = ax_dens.twinx()
+            _unmapped = []
+            for ion_idx, (ion_type, density) in enumerate(ion_densities.items()):
+                if ion_density_colors is not None and ion_type in ion_density_colors:
+                    lc = ion_density_colors[ion_type]
+                else:
+                    lc = self.default_colors[ion_idx % len(self.default_colors)]
+                    if ion_density_colors is not None:
+                        _unmapped.append(ion_type)
+                ax_ions.plot(z_centers, density,
+                             color=lc, linewidth=ion_linewidth,
+                             alpha=density_overlay_alpha, label=ion_type)
+                if fill_density_curves:
+                    ax_ions.fill_between(z_centers, 0, density,
+                                         color=lc, alpha=ion_fill_alpha,
+                                         zorder=0, linewidth=0)
+
+            if _unmapped:
+                print(f"⚠ Ion types using default colours: {_unmapped}")
+
+            ax_ions.set_ylabel(ylabel_ion, fontsize=label_fontsize)
+            ax_ions.tick_params(axis='y', labelsize=tick_fontsize)
+
+            if show_legend_density:
+                h1, l1 = ax_dens.get_legend_handles_labels()
+                h2, l2 = ax_ions.get_legend_handles_labels()
+                ax_dens.legend(h1 + h2, l1 + l2,
+                               loc=legend_loc_density, fontsize=legend_fontsize,
+                               ncol=legend_ncol_density,
+                               frameon=legend_frameon, framealpha=legend_framealpha)
+        elif show_legend_density:
+            ax_dens.legend(loc=legend_loc_density, fontsize=legend_fontsize,
+                           ncol=legend_ncol_density,
+                           frameon=legend_frameon, framealpha=legend_framealpha)
+
+        if show_zero_density_line:
+            ax_dens.axvline(0, color=zero_line_color, linestyle=zero_line_style,
+                            linewidth=zero_line_width, alpha=zero_line_alpha)
+
+        _draw_clay_annotations(ax_dens)
+
+        ax_dens.set_xlabel('z (Å)', fontsize=label_fontsize)
+
+        # ── 9. SAVE / SHOW ─────────────────────────────────────────────────
+        plt.tight_layout()
+
+        if save_plots:
+            if filename is None:
+                _scale = ''
+                if vmin is not None or vmax is not None:
+                    _scale = f'_vmin{vmin_calc:.0f}_vmax{vmax_calc:.0f}'
+                elif colorbar_percentile is not None:
+                    _scale = f'_p{colorbar_percentile[0]}-{colorbar_percentile[1]}'
+                _sym = '_sym' if (symmetrize_densities or symmetrize_boundaries) else ''
+                filename = (f'dipole_density_composite_dpi{dpi}'
+                            f'_cmap_{cmap}{_scale}{_sym}.png')
+            plt.savefig(filename, dpi=dpi, bbox_inches='tight',
+                        transparent=transparent)
+            print(f"✓ Composite figure saved: {filename} (dpi={dpi})")
+
+        if show:
+            plt.show()
+
+        print(f"\n=== Composite Figure Summary ===")
+        print(f"  Dipole data points : {len(angles):,}")
+        print(f"  Mean dipole angle  : {np.mean(angles):.1f}°")
+        print(f"  Colorbar clipped   : {pct_clipped:.1f}% of bins above vmax")
+        print(f"  Symmetrized        : boundaries={symmetrize_boundaries}, "
+              f"densities={symmetrize_densities}")
+
+        return fig, (ax_heat, ax_dens)
+
+
     def _add_clay_atoms_to_xy_plot(self, ax, z_center, z_tolerance=5.0):
         """Add clay atom positions to XY plot"""
         
@@ -35628,7 +36364,22 @@ class ZDirectionalPlotter(PublicationExportMixin):
                                 interpolation='bilinear', aspect='equal', show_colorbar=True, 
                                 show_grid=True, filename=None, show_title=True, 
                                 clay_analysis_func=None, clay_analysis_params=None, 
-                                show_clay_spatial=False):
+                                show_clay_spatial=False, show_clay_atoms=False, show_mgo=False,
+                                mgo_marker_size=100, mgo_atom_alpha=0.9, clay_z_tolerance=None,
+                                clay_line_alpha=0.15,
+                                si_average_positions=False,  # Average Si positions in local frame across all trajectory frames
+                                # Clay styling parameters
+                                mgo_radial_fade=True, mgo_color='darkgreen', fade_method='gaussian',
+                                mg_texture_intensity=0.8, mg_glow_effect=True, fade_alpha_min=0.1,
+                                fade_alpha_max=0.8, si_connection_style='lines', si_connection_alpha=0.5,
+                                si_connection_linewidth=1.0, si_connection_zorder=2, show_hexagonal_pattern=True,
+                                si_color='orange', mg_vdw_scaling=2.0,
+                                # Ob (bridging oxygen) connection mode
+                                ob_connection_mode='none',  # 'none' | 'add' (Si+Ob) | 'replace' (Ob only)
+                                ob_color='red',
+                                ob_marker_size=15,
+                                ob_marker_alpha=0.6,
+                                ob_connection_threshold=2.2):
         """
         Plot water dipole orientation in XY plane for different z-slices with optional clay overlay
         """
@@ -35703,50 +36454,122 @@ class ZDirectionalPlotter(PublicationExportMixin):
         si_positions = None
         mgo_positions = None
         
-        if show_clay_spatial:
+        if show_clay_spatial or show_clay_atoms or show_mgo:
             print("🧱 Loading clay atom positions for direct overlay (FIXED approach)...")
             try:
-                # Get Si atoms directly from universe
-                si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO)")
-                if len(si_atoms) > 0:
-                    si_positions = si_atoms.positions.copy()
-                    if self.analysis.center_box:
-                        box_center_z = self.analysis.universe.dimensions[2] / 2
-                        si_positions[:, 2] -= box_center_z
-                        # Apply XY centering if dipole coordinates are centered
-                        first_slice = z_slices[0]
-                        x_centers = first_slice['x_centers']
-                        y_centers = first_slice['y_centers']
-                        if (np.min(x_centers) < 0) and (np.max(x_centers) > 0):
-                            box_center_x = self.analysis.universe.dimensions[0] / 2
-                            si_positions[:, 0] -= box_center_x
-                        if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
-                            box_center_y = self.analysis.universe.dimensions[1] / 2
-                            si_positions[:, 1] -= box_center_y
-                    print(f"✓ Found {len(si_atoms)} Si atoms")
+                # Get Si atoms directly from universe (with Sit/SIT support)
+                if show_clay_atoms:
+                    si_atoms = self.analysis.universe.select_atoms("resname MMT and (name Si or name SI or name Sio or name SIO or name Sit or name SIT)")
+                    if len(si_atoms) > 0:
+                        si_positions = si_atoms.positions.copy()
+                        if self.analysis.center_box:
+                            box_center_z = self.analysis.universe.dimensions[2] / 2
+                            si_positions[:, 2] -= box_center_z
+                            # Apply XY centering if dipole coordinates are centered
+                            first_slice = z_slices[0]
+                            x_centers = first_slice['x_centers']
+                            y_centers = first_slice['y_centers']
+                            if (np.min(x_centers) < 0) and (np.max(x_centers) > 0):
+                                box_center_x = self.analysis.universe.dimensions[0] / 2
+                                si_positions[:, 0] -= box_center_x
+                            if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
+                                box_center_y = self.analysis.universe.dimensions[1] / 2
+                                si_positions[:, 1] -= box_center_y
+                        print(f"✓ Found {len(si_atoms)} Si atoms")
+                        
+                        # 🆕 AVERAGED SI POSITIONS: displacement-based average with PBC wrapping
+                        if si_average_positions and len(si_atoms) > 0:
+                            print(f"🔄 Computing averaged Si positions across {len(self.analysis.universe.trajectory)} frames...")
+                            try:
+                                # Reference = last frame (most equilibrated)
+                                self.analysis.universe.trajectory[-1]
+                                ref_xy = si_atoms.positions[:, :2].copy()   # (N, 2) raw
+                                ref_z  = si_atoms.positions[:, 2].copy()    # (N,)   raw
+                                ref_box_xy = self.analysis.universe.dimensions[:2].copy()  # (2,)
+
+                                accum_disp = np.zeros_like(ref_xy)
+                                n_frames_used = 0
+
+                                for ts in self.analysis.universe.trajectory:
+                                    pos_xy  = si_atoms.positions[:, :2].copy()
+                                    box_xy  = ts.dimensions[:2]
+                                    disp    = pos_xy - ref_xy
+                                    # PBC-wrap each displacement component to [-box/2, +box/2]
+                                    disp[:, 0] -= box_xy[0] * np.round(disp[:, 0] / box_xy[0])
+                                    disp[:, 1] -= box_xy[1] * np.round(disp[:, 1] / box_xy[1])
+                                    accum_disp += disp
+                                    n_frames_used += 1
+
+                                avg_disp = accum_disp / n_frames_used
+                                avg_xy   = ref_xy + avg_disp   # averaged XY in reference frame coords
+
+                                # Rebuild si_positions (raw, uncentered) then apply centering once
+                                si_positions = np.column_stack([avg_xy, ref_z])
+                                self.analysis.universe.trajectory[-1]   # ensure dimensions match ref
+                                if self.analysis.center_box:
+                                    box_center_z = self.analysis.universe.dimensions[2] / 2
+                                    si_positions[:, 2] -= box_center_z
+                                    first_slice = z_slices[0]
+                                    x_centers_s = first_slice['x_centers']
+                                    y_centers_s = first_slice['y_centers']
+                                    if (np.min(x_centers_s) < 0) and (np.max(x_centers_s) > 0):
+                                        si_positions[:, 0] -= ref_box_xy[0] / 2
+                                    if (np.min(y_centers_s) < 0) and (np.max(y_centers_s) > 0):
+                                        si_positions[:, 1] -= ref_box_xy[1] / 2
+
+                                print(f"✓ Averaged Si positions from {n_frames_used} frames (reference: last frame)")
+                                print(f"  XY range after centering: x=[{si_positions[:,0].min():.1f}, {si_positions[:,0].max():.1f}]"
+                                      f"  y=[{si_positions[:,1].min():.1f}, {si_positions[:,1].max():.1f}]")
+                            except Exception as e_avg:
+                                print(f"⚠️ Averaging failed ({e_avg}), falling back to single frame")
                 
                 # Get Mg atoms directly from universe
-                mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
-                if len(mgo_atoms) > 0:
-                    mgo_positions = mgo_atoms.positions.copy()
-                    if self.analysis.center_box:
-                        box_center_z = self.analysis.universe.dimensions[2] / 2
-                        mgo_positions[:, 2] -= box_center_z
-                        # Apply XY centering if dipole coordinates are centered
-                        first_slice = z_slices[0]
-                        x_centers = first_slice['x_centers']
-                        y_centers = first_slice['y_centers']
-                        if (np.min(x_centers) < 0) and (np.max(x_centers) > 0):
-                            box_center_x = self.analysis.universe.dimensions[0] / 2
-                            mgo_positions[:, 0] -= box_center_x
-                        if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
-                            box_center_y = self.analysis.universe.dimensions[1] / 2
-                            mgo_positions[:, 1] -= box_center_y
-                    print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+                if show_mgo:
+                    mgo_atoms = self.analysis.universe.select_atoms("resname MMT and (name Mgo or name MGO or name Mg or name MG)")
+                    if len(mgo_atoms) > 0:
+                        mgo_positions = mgo_atoms.positions.copy()
+                        if self.analysis.center_box:
+                            box_center_z = self.analysis.universe.dimensions[2] / 2
+                            mgo_positions[:, 2] -= box_center_z
+                            # Apply XY centering if dipole coordinates are centered
+                            first_slice = z_slices[0]
+                            x_centers = first_slice['x_centers']
+                            y_centers = first_slice['y_centers']
+                            if (np.min(x_centers) < 0) and (np.max(x_centers) > 0):
+                                box_center_x = self.analysis.universe.dimensions[0] / 2
+                                mgo_positions[:, 0] -= box_center_x
+                            if (np.min(y_centers) < 0) and (np.max(y_centers) > 0):
+                                box_center_y = self.analysis.universe.dimensions[1] / 2
+                                mgo_positions[:, 1] -= box_center_y
+                        print(f"✓ Found {len(mgo_atoms)} Mg atoms")
+
+                # Load bridging-oxygen (Ob) atoms when requested
+                ob_positions = None
+                if ob_connection_mode != 'none':
+                    ob_atoms = self.analysis.universe.select_atoms(
+                        "resname MMT and (name Ob or name OB or name ob or name Obt or name OBT "
+                        "or name Oba or name OBA or name Os or name OS)")
+                    if len(ob_atoms) > 0:
+                        ob_positions = ob_atoms.positions.copy()
+                        if self.analysis.center_box:
+                            ob_positions[:, 2] -= self.analysis.universe.dimensions[2] / 2
+                            _fs = z_slices[0]
+                            if (np.min(_fs['x_centers']) < 0) and (np.max(_fs['x_centers']) > 0):
+                                ob_positions[:, 0] -= self.analysis.universe.dimensions[0] / 2
+                            if (np.min(_fs['y_centers']) < 0) and (np.max(_fs['y_centers']) > 0):
+                                ob_positions[:, 1] -= self.analysis.universe.dimensions[1] / 2
+                        print(f"✓ Found {len(ob_atoms)} Ob atoms for ob_connection_mode")
+                    else:
+                        print("⚠️ ob_connection_mode != 'none' but no Ob atoms found — check atom name")
                     
             except Exception as e:
                 print(f"⚠️ Error loading clay atoms: {e}")
-                show_clay_spatial = False
+                show_clay_atoms = False
+                show_mgo = False
+        
+        # Set default z_tolerance if not provided
+        if clay_z_tolerance is None:
+            clay_z_tolerance = 5.0  # Default to 5 Angstroms
         
         # 🆕 CALCULATE CLAY CONTOURS IF OVERLAY IS REQUESTED
         clay_contour_data = None
@@ -35922,44 +36745,76 @@ class ZDirectionalPlotter(PublicationExportMixin):
             if len(si_array_clipped) == 0:
                 return
             
-            # Draw connections between nearby Si atoms (with clipping)
-            for i in range(len(si_array_clipped)):
-                for j in range(i+1, len(si_array_clipped)):
-                    distance = np.linalg.norm(si_array_clipped[i] - si_array_clipped[j])
+            # ── PBC IMAGE PADDING ──────────────────────────────────────────
+            # Atoms near the plot boundary are missing their periodic-image
+            # neighbours, leaving incomplete hexagons (appear as triangles).
+            # Add ghost copies just outside each edge so those bonds are drawn,
+            # then let set_clip_box clip the lines cleanly at the axis edge.
+            box_x_pbc = x_max - x_min
+            box_y_pbc = y_max - y_min
+
+            extra_images = []
+            for atom in si_array_clipped:
+                ax_, ay_ = atom[0], atom[1]
+                near_left   = ax_ - x_min < si_connection_threshold
+                near_right  = x_max - ax_ < si_connection_threshold
+                near_bottom = ay_ - y_min < si_connection_threshold
+                near_top    = y_max - ay_ < si_connection_threshold
+                if near_left:
+                    extra_images.append([ax_ + box_x_pbc, ay_])
+                if near_right:
+                    extra_images.append([ax_ - box_x_pbc, ay_])
+                if near_bottom:
+                    extra_images.append([ax_, ay_ + box_y_pbc])
+                if near_top:
+                    extra_images.append([ax_, ay_ - box_y_pbc])
+                if near_left  and near_bottom:
+                    extra_images.append([ax_ + box_x_pbc, ay_ + box_y_pbc])
+                if near_left  and near_top:
+                    extra_images.append([ax_ + box_x_pbc, ay_ - box_y_pbc])
+                if near_right and near_bottom:
+                    extra_images.append([ax_ - box_x_pbc, ay_ + box_y_pbc])
+                if near_right and near_top:
+                    extra_images.append([ax_ - box_x_pbc, ay_ - box_y_pbc])
+
+            n_real = len(si_array_clipped)
+            if extra_images:
+                si_array_extended = np.vstack([si_array_clipped, np.array(extra_images)])
+            else:
+                si_array_extended = si_array_clipped
+
+            # Draw connections between nearby Si atoms (with PBC images + axis clipping)
+            for i in range(n_real):
+                for j in range(i + 1, len(si_array_extended)):
+                    distance = np.linalg.norm(si_array_extended[i] - si_array_extended[j])
                     
                     if distance < si_connection_threshold:
-                        x_coords = [si_array_clipped[i][0], si_array_clipped[j][0]]
-                        y_coords = [si_array_clipped[i][1], si_array_clipped[j][1]]
+                        x_coords = [si_array_extended[i][0], si_array_extended[j][0]]
+                        y_coords = [si_array_extended[i][1], si_array_extended[j][1]]
                         
-                        # ✅ CHECK IF CONNECTION LINE INTERSECTS WITH PLOT AREA
-                        line_x_min, line_x_max = min(x_coords), max(x_coords)
-                        line_y_min, line_y_max = min(y_coords), max(y_coords)
+                        if si_connection_style == 'lines':
+                            line = ax.plot(x_coords, y_coords,
+                                color=si_color, alpha=si_connection_alpha,
+                                linewidth=si_connection_linewidth, zorder=3)[0]
+                        elif si_connection_style == 'dashed':
+                            line = ax.plot(x_coords, y_coords,
+                                color=si_color, alpha=si_connection_alpha,
+                                linewidth=si_connection_linewidth,
+                                linestyle='--', zorder=3)[0]
+                        elif si_connection_style == 'dotted':
+                            line = ax.plot(x_coords, y_coords,
+                                color=si_color, alpha=si_connection_alpha,
+                                linewidth=si_connection_linewidth,
+                                linestyle=':', zorder=3)[0]
+                        else:
+                            line = ax.plot(x_coords, y_coords,
+                                color=si_color, alpha=si_connection_alpha,
+                                linewidth=si_connection_linewidth, zorder=3)[0]
                         
-                        # Check if line intersects with plot boundaries
-                        line_in_bounds = (
-                            line_x_max >= x_min and line_x_min <= x_max and
-                            line_y_max >= y_min and line_y_min <= y_max
-                        )
-                        
-                        if line_in_bounds:
-                            # ✅ CREATE LINE WITH VISUAL CLIPPING
-                            if si_connection_style == 'lines':
-                                line = ax.plot(x_coords, y_coords, 
-                                    color=si_color, alpha=si_connection_alpha,
-                                    linewidth=si_connection_linewidth, zorder=3)[0]
-                            elif si_connection_style == 'dashed':
-                                line = ax.plot(x_coords, y_coords, 
-                                    color=si_color, alpha=si_connection_alpha,
-                                    linewidth=si_connection_linewidth, 
-                                    linestyle='--', zorder=3)[0]
-                            elif si_connection_style == 'dotted':
-                                line = ax.plot(x_coords, y_coords, 
-                                    color=si_color, alpha=si_connection_alpha,
-                                    linewidth=si_connection_linewidth, 
-                                    linestyle=':', zorder=3)[0]
-                            
-                            # ✅ APPLY VISUAL CLIPPING TO LINE
-                            line.set_clip_box(ax.bbox)
+                        # Clip lines to axis bounds (handles both boundary bonds
+                        # that extend slightly outside AND avoids white-space expansion)
+                        line.set_clip_box(ax.bbox)
+                        line.set_clip_on(True)
             
             # ✅ OPTIONALLY SHOW SI ATOM CENTERS WITH CLIPPING
             if show_hexagonal_pattern:
@@ -35982,6 +36837,51 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     
                     # ✅ APPLY VISUAL CLIPPING TO SCATTER POINTS
                     scatter.set_clip_box(ax.bbox)
+
+            # ── Ob (bridging-oxygen) CONNECTION MODE ─────────────────────────────
+            ob_mode    = si_params.get('ob_connection_mode', 'none')
+            ob_pos_all = si_params.get('ob_positions_all', None)
+            ob_thr     = si_params.get('ob_connection_threshold', 2.2)
+            ob_col     = si_params.get('ob_color', 'red')
+            ob_ms      = si_params.get('ob_marker_size', 15)
+            ob_ma      = si_params.get('ob_marker_alpha', 0.6)
+
+            if ob_mode != 'none' and ob_pos_all is not None and len(ob_pos_all) > 0:
+                ob_region = (ob_pos_all[:, 2] >= 0) if is_positive_slice else (ob_pos_all[:, 2] < 0)
+                ob_z_mask = np.abs(ob_pos_all[:, 2] - z_center) <= clay_z_tolerance
+                ob_xy     = ob_pos_all[ob_region & ob_z_mask, :2]
+
+                if len(ob_xy) > 0:
+                    # PBC images for Ob atoms near the boundary
+                    ob_extra = []
+                    for atom in ob_xy:
+                        ax_, ay_ = atom[0], atom[1]
+                        if ax_ - x_min < ob_thr: ob_extra.append([ax_ + box_x_pbc, ay_])
+                        if x_max - ax_ < ob_thr: ob_extra.append([ax_ - box_x_pbc, ay_])
+                        if ay_ - y_min < ob_thr: ob_extra.append([ax_, ay_ + box_y_pbc])
+                        if y_max - ay_ < ob_thr: ob_extra.append([ax_, ay_ - box_y_pbc])
+                    ob_xy_ext = np.vstack([ob_xy, np.array(ob_extra)]) if ob_extra else ob_xy
+
+                    # Draw Si–Ob segments
+                    for si_pt in si_array_extended[:n_real]:
+                        for ob_pt in ob_xy_ext:
+                            if np.linalg.norm(si_pt - ob_pt) < ob_thr:
+                                seg = ax.plot([si_pt[0], ob_pt[0]], [si_pt[1], ob_pt[1]],
+                                              color=ob_col, alpha=si_connection_alpha,
+                                              linewidth=si_connection_linewidth, zorder=3)[0]
+                                seg.set_clip_box(ax.bbox)
+                                seg.set_clip_on(True)
+
+                    # Draw small Ob dots within bounds
+                    ob_vis = (
+                        (ob_xy[:, 0] >= x_min - 0.5) & (ob_xy[:, 0] <= x_max + 0.5) &
+                        (ob_xy[:, 1] >= y_min - 0.5) & (ob_xy[:, 1] <= y_max + 0.5)
+                    )
+                    if np.any(ob_vis):
+                        sc = ax.scatter(ob_xy[ob_vis, 0], ob_xy[ob_vis, 1],
+                                        s=ob_ms, c=ob_col, alpha=ob_ma,
+                                        marker='o', edgecolors='none', zorder=4)
+                        sc.set_clip_box(ax.bbox)
         
         # 🆕 SAVE AND/OR SHOW INDIVIDUAL FIGURES
         if save_individual_figures or show_individual_figures:
@@ -36017,35 +36917,47 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             origin=origin, interpolation=interpolation, aspect=aspect,
                             extent=[x_extent[0], x_extent[1], y_extent[0], y_extent[1]])
                 
-                # ✅ FIX: EXPLICITLY SET AXIS LIMITS BEFORE CLAY OVERLAY
-                ax_single.set_xlim(x_extent[0], x_extent[1])
-                ax_single.set_ylim(y_extent[0], y_extent[1])
-                
                 # ✅ FIXED: Add clay visualization using clipping functions (same as original)
-                if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
+                if (show_clay_spatial or show_clay_atoms or show_mgo) and (si_positions is not None or mgo_positions is not None):
                     # Set default parameters if not provided
                     if clay_analysis_params is None:
-                        clay_analysis_params = {
-                            'mg_vdw_scaling': 2.0,
-                            'mgo_color': 'darkgreen',
-                            'fade_alpha_min': 0.1,
-                            'fade_alpha_max': 0.8,
-                            'mgo_radial_fade': True,
-                            'si_color': 'orange',
-                            'si_connection_threshold': 4,
-                            'si_connection_style': 'lines',
-                            'si_connection_alpha': 0.6,
-                            'si_connection_linewidth': 1.2,
-                            'show_hexagonal_pattern': True,
-                            'clay_z_tolerance': 5.0
-                        }
+                        clay_analysis_params = {}
+                    
+                    # Fill in missing defaults from method parameters
+                    clay_params_defaults = {
+                        'mg_vdw_scaling': mg_vdw_scaling,
+                        'mgo_color': mgo_color,
+                        'fade_alpha_min': fade_alpha_min,
+                        'fade_alpha_max': fade_alpha_max,
+                        'mgo_radial_fade': mgo_radial_fade,
+                        'si_color': si_color,
+                        'si_connection_threshold': 4.5,
+                        'si_connection_style': si_connection_style,
+                        'si_connection_alpha': si_connection_alpha,
+                        'si_connection_linewidth': si_connection_linewidth,
+                        'show_hexagonal_pattern': show_hexagonal_pattern,
+                        'clay_z_tolerance': clay_z_tolerance,
+                        'ob_connection_mode': ob_connection_mode,
+                        'ob_color': ob_color,
+                        'ob_marker_size': ob_marker_size,
+                        'ob_marker_alpha': ob_marker_alpha,
+                        'ob_connection_threshold': ob_connection_threshold,
+                        'ob_positions_all': ob_positions,
+                    }
+                    
+                    # Merge: clay_analysis_params takes precedence over defaults
+                    final_clay_params = {**clay_params_defaults, **clay_analysis_params}
                     
                     # Use the clay overlay functions defined above
-                    if mgo_positions is not None:
-                        add_vdw_mg_atoms_fixed(ax_single, mgo_positions, z_center, clay_analysis_params)
+                    if show_mgo and mgo_positions is not None:
+                        add_vdw_mg_atoms_fixed(ax_single, mgo_positions, z_center, final_clay_params)
                     
-                    if si_positions is not None:
-                        add_si_network_fixed(ax_single, si_positions, z_center, clay_analysis_params)
+                    if show_clay_atoms and si_positions is not None:
+                        add_si_network_fixed(ax_single, si_positions, z_center, final_clay_params)
+                    
+                    # ✅ Restore axis limits so extended bonds/atoms don't expand the plot area
+                    ax_single.set_xlim(x_extent[0], x_extent[1])
+                    ax_single.set_ylim(y_extent[0], y_extent[1])
                 
                 # 🆕 NEW: Add clay contour overlay
                 if overlay_clay_contours and clay_contour_data:
@@ -36097,7 +37009,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     ax_single.axvline(x=0, color='white', linestyle='--', alpha=0.5, linewidth=1)
                 
                 # Add legend if clay atoms are shown
-                if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
+                if (show_clay_spatial or show_clay_atoms or show_mgo) and (si_positions is not None or mgo_positions is not None):
                     handles, labels = ax_single.get_legend_handles_labels()
                     if handles:
                         ax_single.legend(loc='upper right', fontsize=legend_fontsize-2, framealpha=0.8)
@@ -36209,34 +37121,40 @@ class ZDirectionalPlotter(PublicationExportMixin):
                     _last_im = im
 
                     # ✅ FIXED: Add clay visualization using clipping functions (YOUR ORIGINAL CODE)
-                    if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
-                        # Set default parameters if not provided
+                    if (show_clay_spatial or show_clay_atoms or show_mgo) and (si_positions is not None or mgo_positions is not None):
+                        # Set default parameters if not provided  
                         if clay_analysis_params is None:
-                            clay_analysis_params = {
-                                'mg_vdw_scaling': 2.0,
-                                'mgo_color': 'darkgreen',  # Note: was 'green', using your logs
-                                'fade_alpha_min': 0.1,
-                                'fade_alpha_max': 0.8,
-                                'mgo_radial_fade': True,
-                                'si_color': 'orange',
-                                'si_connection_threshold': 4.0,  # Note: using your value from logs
-                                'si_connection_style': 'lines',
-                                'si_connection_alpha': 0.6,
-                                'si_connection_linewidth': 1.2,
-                                'show_hexagonal_pattern': True,
-                                'clay_z_tolerance': 5.0
-                            }
+                            clay_analysis_params = {}
+                        
+                        # Fill in missing defaults from method parameters
+                        clay_params_defaults = {
+                            'mg_vdw_scaling': mg_vdw_scaling,
+                            'mgo_color': mgo_color,
+                            'fade_alpha_min': fade_alpha_min,
+                            'fade_alpha_max': fade_alpha_max,
+                            'mgo_radial_fade': mgo_radial_fade,
+                            'si_color': si_color,
+                            'si_connection_threshold': 4.5,
+                            'si_connection_style': si_connection_style,
+                            'si_connection_alpha': si_connection_alpha,
+                            'si_connection_linewidth': si_connection_linewidth,
+                            'show_hexagonal_pattern': show_hexagonal_pattern,
+                            'clay_z_tolerance': clay_z_tolerance
+                        }
+                        
+                        # Merge: clay_analysis_params takes precedence over defaults
+                        final_clay_params = {**clay_params_defaults, **clay_analysis_params}
 
                         # ✅ SET EXPLICIT CLIPPING BOUNDARIES
                         clip_margin = 0.0
                         ax.set_xlim(x_extent[0] + clip_margin, x_extent[1] - clip_margin)
                         ax.set_ylim(y_extent[0] + clip_margin, y_extent[1] - clip_margin)
 
-                        if mgo_positions is not None:
-                            add_vdw_mg_atoms_fixed(ax, mgo_positions, z_center, clay_analysis_params)
+                        if show_mgo and mgo_positions is not None:
+                            add_vdw_mg_atoms_fixed(ax, mgo_positions, z_center, final_clay_params)
 
-                        if si_positions is not None:
-                            add_si_network_fixed(ax, si_positions, z_center, clay_analysis_params)
+                        if show_clay_atoms and si_positions is not None:
+                            add_si_network_fixed(ax, si_positions, z_center, final_clay_params)
 
                         # ✅ RESTORE ORIGINAL EXTENT
                         ax.set_xlim(x_extent[0], x_extent[1])
@@ -36290,7 +37208,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         ax.axvline(x=0, color='white', linestyle='--', alpha=0.5, linewidth=1)
 
                     # Add legend if clay atoms are shown
-                    if show_clay_spatial and (si_positions is not None or mgo_positions is not None):
+                    if (show_clay_spatial or show_clay_atoms or show_mgo) and (si_positions is not None or mgo_positions is not None):
                         handles, labels = ax.get_legend_handles_labels()
                         if handles:
                             # ax.legend(loc='upper right', fontsize=legend_fontsize-2, framealpha=0.8)
@@ -38057,6 +38975,7 @@ class ZDirectionalPlotter(PublicationExportMixin):
     def plot_rdf_curves_per_layer(self, ion_pair, z_layers='all', z_range=None, 
                                 plot_3d=False, plot_3d_surface=True,
                                 swap_axes_3d=False,
+                                invert_yaxis=False,
                                 elevation=30, azimuth=45,
                                 # Publication settings
                                 label_fontsize=12, tick_fontsize=10, 
@@ -38121,6 +39040,8 @@ class ZDirectionalPlotter(PublicationExportMixin):
             If True and plot_3d=True, show surface. If False, show only curves
         swap_axes_3d : bool, default=False
             If True, swap r and z axes in 3D plot (z on X-axis, r on Y-axis)
+        invert_yaxis : bool, default=False
+            If True, invert y-axis direction (e.g., -20, -10, 0, 10, 20 from top to bottom instead of 20, 10, 0, -10, -20)
         elevation : float, default=30
             3D plot elevation angle
         azimuth : float, default=45
@@ -38392,8 +39313,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                             title = f'RDF Surface: {pair}'
                         else:
-                            colors = plt.cm.viridis(np.linspace(0, 1, len(z_centers)))
-                            for i, z_val in enumerate(z_centers):
+                            # Map colors based on absolute distance from bulk (z=0)
+                            # z=0 (bulk) → bright/yellow, z=±max → dark/blue
+                            z_abs = np.abs(z_centers)
+                            z_max = np.max(z_abs) if len(z_abs) > 0 else 1.0
+                            color_values = 1 - (z_abs / z_max) if z_max > 0 else np.ones(len(z_centers))
+                            colors = plt.cm.viridis(color_values)
+                            # Reverse plotting order when axis is inverted for proper depth sorting
+                            plot_indices = range(len(z_centers)-1, -1, -1) if invert_yaxis else range(len(z_centers))
+                            for i in plot_indices:
+                                z_val = z_centers[i]
                                 ax.plot([z_val]*len(r_centers), r_centers, rdf_matrix[i, :],
                                     color=colors[i], linewidth=2, alpha=0.8,
                                     label=f'z = {z_val:.1f} Å' if i % max(1, len(z_centers)//5) == 0 else '')
@@ -38403,6 +39332,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         ax.set_ylabel('r (Å)', fontsize=label_fontsize, labelpad=10)
                         ax.set_zlabel('g(r)', fontsize=label_fontsize, labelpad=10)
                         ax.set_ylim(0, r_centers.max())
+                        if invert_yaxis:
+                            ax.set_xlim(z_centers.max(), z_centers.min())
+                        else:
+                            ax.set_xlim(z_centers.min(), z_centers.max())
                     else:
                         R, Z = np.meshgrid(r_centers, z_centers)
                         
@@ -38421,8 +39354,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                             title = f'RDF Surface: {pair}'
                         else:
-                            colors = plt.cm.viridis(np.linspace(0, 1, len(z_centers)))
-                            for i, z_val in enumerate(z_centers):
+                            # Map colors based on absolute distance from bulk (z=0)
+                            # z=0 (bulk) → bright/yellow, z=±max → dark/blue
+                            z_abs = np.abs(z_centers)
+                            z_max = np.max(z_abs) if len(z_abs) > 0 else 1.0
+                            color_values = 1 - (z_abs / z_max) if z_max > 0 else np.ones(len(z_centers))
+                            colors = plt.cm.viridis(color_values)
+                            # Reverse plotting order when axis is inverted for proper depth sorting
+                            plot_indices = range(len(z_centers)-1, -1, -1) if invert_yaxis else range(len(z_centers))
+                            for i in plot_indices:
+                                z_val = z_centers[i]
                                 ax.plot(r_centers, [z_val]*len(r_centers), rdf_matrix[i, :],
                                     color=colors[i], linewidth=2, alpha=0.8,
                                     label=f'z = {z_val:.1f} Å' if i % max(1, len(z_centers)//5) == 0 else '')
@@ -38431,6 +39372,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         ax.set_xlabel('r (Å)', fontsize=label_fontsize, labelpad=10)
                         ax.set_ylabel('z (Å)', fontsize=label_fontsize, labelpad=10)
                         ax.set_zlabel('g(r)', fontsize=label_fontsize, labelpad=10)
+                        if invert_yaxis:
+                            ax.set_ylim(z_centers.max(), z_centers.min())
+                        else:
+                            ax.set_ylim(z_centers.min(), z_centers.max())
                     
                     if show_title:
                         ax.set_title(title, fontsize=title_fontsize, pad=20, fontweight='bold')
@@ -38498,7 +39443,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if bulk_start < plot_range:
                             ax.axvspan(bulk_start, plot_range, alpha=shell_alpha, color=bulk_color, zorder=0)
                     
-                    colors = plt.cm.viridis(np.linspace(0, 1, len(z_centers)))
+                    # Map colors based on absolute distance from bulk (z=0)
+                    # z=0 (bulk) → bright/yellow, z=±max → dark/blue
+                    z_abs = np.abs(z_centers)
+                    z_max = np.max(z_abs) if len(z_abs) > 0 else 1.0
+                    color_values = 1 - (z_abs / z_max) if z_max > 0 else np.ones(len(z_centers))
+                    colors = plt.cm.viridis(color_values)
                     
                     for i, z_val in enumerate(z_centers):
                         ax.plot(r_centers, rdf_matrix[i, :], color=colors[i], 
@@ -38738,8 +39688,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                         else:
                             # 3D curves (no surface)
-                            colors = plt.cm.viridis(np.linspace(0, 1, len(z_centers)))
-                            for i, z_val in enumerate(z_centers):
+                            # Map colors based on absolute distance from bulk (z=0)
+                            # z=0 (bulk) → bright/yellow, z=±max → dark/blue
+                            z_abs = np.abs(z_centers)
+                            z_max = np.max(z_abs) if len(z_abs) > 0 else 1.0
+                            color_values = 1 - (z_abs / z_max) if z_max > 0 else np.ones(len(z_centers))
+                            colors = plt.cm.viridis(color_values)
+                            # Reverse plotting order when axis is inverted for proper depth sorting
+                            plot_indices = range(len(z_centers)-1, -1, -1) if invert_yaxis else range(len(z_centers))
+                            for i in plot_indices:
+                                z_val = z_centers[i]
                                 ax.plot([z_val]*len(r_centers), r_centers, rdf_matrix[i, :],
                                     color=colors[i], linewidth=2, alpha=0.8,
                                     label=f'z = {z_val:.1f} Å' if i % max(1, len(z_centers)//5) == 0 else '')
@@ -38748,6 +39706,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         ax.set_ylabel('r (Å)', fontsize=label_fontsize, labelpad=10)
                         ax.set_zlabel('g(r)', fontsize=label_fontsize, labelpad=10)
                         ax.set_ylim(0, r_centers.max())
+                        if invert_yaxis:
+                            ax.set_xlim(z_centers.max(), z_centers.min())
+                        else:
+                            ax.set_xlim(z_centers.min(), z_centers.max())
                     else:
                         R, Z = np.meshgrid(r_centers, z_centers)
                         
@@ -38763,8 +39725,16 @@ class ZDirectionalPlotter(PublicationExportMixin):
                             cbar.ax.tick_params(labelsize=colorbar_tick_fontsize)
                         else:
                             # 3D curves (no surface)
-                            colors = plt.cm.viridis(np.linspace(0, 1, len(z_centers)))
-                            for i, z_val in enumerate(z_centers):
+                            # Map colors based on absolute distance from bulk (z=0)
+                            # z=0 (bulk) → bright/yellow, z=±max → dark/blue
+                            z_abs = np.abs(z_centers)
+                            z_max = np.max(z_abs) if len(z_abs) > 0 else 1.0
+                            color_values = 1 - (z_abs / z_max) if z_max > 0 else np.ones(len(z_centers))
+                            colors = plt.cm.viridis(color_values)
+                            # Reverse plotting order when axis is inverted for proper depth sorting
+                            plot_indices = range(len(z_centers)-1, -1, -1) if invert_yaxis else range(len(z_centers))
+                            for i in plot_indices:
+                                z_val = z_centers[i]
                                 ax.plot(r_centers, [z_val]*len(r_centers), rdf_matrix[i, :],
                                     color=colors[i], linewidth=2, alpha=0.8,
                                     label=f'z = {z_val:.1f} Å' if i % max(1, len(z_centers)//5) == 0 else '')
@@ -38772,6 +39742,10 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         ax.set_xlabel('r (Å)', fontsize=label_fontsize, labelpad=10)
                         ax.set_ylabel('z (Å)', fontsize=label_fontsize, labelpad=10)
                         ax.set_zlabel('g(r)', fontsize=label_fontsize, labelpad=10)
+                        if invert_yaxis:
+                            ax.set_ylim(z_centers.max(), z_centers.min())
+                        else:
+                            ax.set_ylim(z_centers.min(), z_centers.max())
                     
                     if show_title:
                         ax.set_title(f'{pair}', fontsize=title_fontsize, pad=20, fontweight='bold')
@@ -38821,7 +39795,12 @@ class ZDirectionalPlotter(PublicationExportMixin):
                         if bulk_start < plot_range:
                             ax.axvspan(bulk_start, plot_range, alpha=shell_alpha, color=bulk_color, zorder=0)
                     
-                    colors = plt.cm.viridis(np.linspace(0, 1, len(z_centers)))
+                    # Map colors based on absolute distance from bulk (z=0)
+                    # z=0 (bulk) → bright/yellow, z=±max → dark/blue
+                    z_abs = np.abs(z_centers)
+                    z_max = np.max(z_abs) if len(z_abs) > 0 else 1.0
+                    color_values = 1 - (z_abs / z_max) if z_max > 0 else np.ones(len(z_centers))
+                    colors = plt.cm.viridis(color_values)
                     
                     for i, z_val in enumerate(z_centers):
                         ax.plot(r_centers, rdf_matrix[i, :], color=colors[i], 

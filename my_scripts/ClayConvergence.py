@@ -157,10 +157,18 @@ class ClayConvergence:
         tolerance=1e-6,
         max_iter=50000,
         bulk_fraction=0.2,
+        pull_selection='both',
+        skip_first_windows=0,
     ):
         self.umbrella_dir  = os.path.abspath(umbrella_dir)
         self.n_windows     = int(n_windows)
-        self.k             = float(k)
+        # k can be float, 'auto', '', or None — same convention as ClayPMF
+        if isinstance(k, (list,)) or (isinstance(k, str) and k not in ('auto', '', None)):
+            self.k = float(k)
+        elif k in ('auto', '', None):
+            self.k = 'auto'
+        else:
+            self.k = float(k) if k is not None else 'auto'
         self.T             = float(T)
         self.equil_skip_ps = float(equil_skip_ps)
         self.n_bins        = int(n_bins)
@@ -170,6 +178,8 @@ class ClayConvergence:
         self.tolerance     = float(tolerance)
         self.max_iter      = int(max_iter)
         self.bulk_fraction = float(bulk_fraction)
+        self.pull_selection     = pull_selection
+        self.skip_first_windows = max(0, int(skip_first_windows))
 
         # Populated by run_full_wham()
         self._master        = None   # ClayPMF instance (full production data)
@@ -208,6 +218,8 @@ class ClayConvergence:
             pullx_prefix=self.pullx_prefix,
             tolerance=self.tolerance,
             max_iter=self.max_iter,
+            pull_selection=self.pull_selection,
+            skip_first_windows=self.skip_first_windows,
             verbose=False,
         )
 
@@ -229,6 +241,7 @@ class ClayConvergence:
         tmp = self._make_pmf_instance()
         tmp.z_data         = z_data_subset
         tmp.window_centers = self._master.window_centers   # shared centres
+        tmp.k_values       = self._master.k_values         # required by _build_histograms
         tmp._build_histograms()
         tmp.run_wham()
         return (
@@ -298,6 +311,8 @@ class ClayConvergence:
             pullx_prefix=self.pullx_prefix,
             tolerance=self.tolerance,
             max_iter=self.max_iter,
+            pull_selection=self.pull_selection,
+            skip_first_windows=self.skip_first_windows,
             verbose=verbose,
         )
         pmf_obj.load_data()

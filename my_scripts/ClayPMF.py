@@ -102,10 +102,11 @@ class ClayPMF:
         tolerance=1e-6,
         max_iter=50000,
         verbose=True,
+        pull_selection='both',
+        skip_first_windows=0,
     ):
         self.umbrella_dir  = os.path.abspath(umbrella_dir)
         self.n_windows     = n_windows
-        self.k             = float(k)
         self.T             = float(T)
         self.equil_skip_ps = float(equil_skip_ps)
         self.n_bins        = int(n_bins)
@@ -115,6 +116,28 @@ class ClayPMF:
         self.tolerance     = tolerance
         self.max_iter      = int(max_iter)
         self.verbose       = verbose
+
+        # k can be: float (uniform), 'auto'/'' (read from MDP), or list/array (per-window)
+        if isinstance(k, (list, np.ndarray)):
+            self.k          = None       # per-window; stored in k_values after load_data
+            self._k_input   = np.asarray(k, dtype=float)
+        elif k in ('auto', '', None):
+            self.k          = None       # will be read from umbrella*.mdp files
+            self._k_input   = 'auto'
+        else:
+            self.k          = float(k)
+            self._k_input   = float(k)
+        # k_values is set by load_data(); shape (n_loaded_windows,)
+        self.k_values = None
+
+        _valid = {'both', 'pull1', 'pull2', 'cip1', 'cip2'}
+        pull_selection = str(pull_selection).lower()
+        if pull_selection == 'cip1': pull_selection = 'pull1'
+        if pull_selection == 'cip2': pull_selection = 'pull2'
+        if pull_selection not in _valid:
+            raise ValueError(f"pull_selection must be one of {_valid}")
+        self.pull_selection = pull_selection
+        self.skip_first_windows = max(0, int(skip_first_windows))
 
         self.beta = 1.0 / (self.K_B * self.T)   # mol / kJ
 
@@ -152,6 +175,69 @@ class ClayPMF:
 
         # --- set by detect_clay_surface() ---
         self.z_clay_surface = None   # z-coordinate of outermost clay layer (nm)
+
+    # ------------------------------------------------------------------
+    # Spring-constant helpers
+    # ------------------------------------------------------------------
+
+    def _read_k_from_mdp(self, window_idx):
+        """Read pull_coord1_k from umbrella{window_idx}.mdp; return None if not found."""
+        mdp = os.path.join(self.umbrella_dir, f'umbrella{window_idx}.mdp')
+        if not os.path.isfile(mdp):
+            return None
+        import re
+        with open(mdp) as f:
+            for line in f:
+                m = re.match(r'pull[_-]coord1[_-]k\s*=\s*([\d.eE+\-]+)', line)
+                if m:
+                    return float(m.group(1))
+        return None
+
+    def _resolve_k_values(self, window_indices):
+        """
+        Build per-window k array for the loaded windows.
+        window_indices: list of 1-based pullx file numbers actually loaded.
+        """
+        if isinstance(self._k_input, np.ndarray):
+            # user supplied explicit list — map by position
+            k_arr = self._k_input
+            if len(k_arr) != len(window_indices):
+                raise ValueError(
+                    f"k_per_window length ({len(k_arr)}) != "
+                    f"number of loaded windows ({len(window_indices)})"
+                )
+            self.k_values = k_arr.copy()
+            self.k = float(k_arr[0])   # representative value for logging
+            self._log(
+                f"k values: per-window list  "
+                f"(min={k_arr.min():.0f}, max={k_arr.max():.0f} kJ/mol/nm²)"
+            )
+        elif self._k_input == 'auto':
+            k_arr = []
+            missing = []
+            for idx in window_indices:
+                kv = self._read_k_from_mdp(idx)
+                if kv is None:
+                    missing.append(idx)
+                    kv = 1000.0   # fallback
+                k_arr.append(kv)
+            k_arr = np.array(k_arr, dtype=float)
+            self.k_values = k_arr
+            self.k = float(k_arr[0])
+            unique_k = sorted(set(k_arr.tolist()))
+            if missing:
+                self._log(
+                    f"WARNING: MDP not found for windows {missing} — "
+                    f"fell back to k=1000 for those."
+                )
+            self._log(
+                f"k values read from MDP: unique values = {unique_k} kJ/mol/nm²"
+            )
+        else:
+            # uniform float
+            k_uniform = float(self._k_input)
+            self.k_values = np.full(len(window_indices), k_uniform, dtype=float)
+            self.k = k_uniform
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -198,14 +284,17 @@ class ClayPMF:
         -------
         self
         """
+        _start = 1 + self.skip_first_windows
+        _total = self.n_windows - self.skip_first_windows
         self._log(
-            f"Loading {self.n_windows} pullx files from:\n  {self.umbrella_dir}"
+            f"Loading {_total} pullx files from:\n  {self.umbrella_dir}"
+            + (f"  (skipping first {self.skip_first_windows} windows)" if self.skip_first_windows else "")
         )
 
         self.z_data         = []
         self.window_centers = []
 
-        for i in range(1, self.n_windows + 1):
+        for i in range(_start, self.n_windows + 1):
             fpath = os.path.join(
                 self.umbrella_dir, f'{self.pullx_prefix}{i}.xvg'
             )
@@ -214,11 +303,9 @@ class ClayPMF:
 
             time, z1, z2 = self._read_pullx(fpath)
 
-            # Window centre from mean of first 25 frames (pull_coord_start=yes
-            # → restraint origin = initial position)
-            n_cf = min(25, len(z1))
-            c1 = float(np.mean(z1[:n_cf]))
-            c2 = float(np.mean(z2[:n_cf]))
+            # pull_coord_start=yes → restraint origin = position at t=0 (frame 0)
+            c1 = float(z1[0])
+            c2 = float(z2[0])
 
             # Discard equilibration
             mask = time >= self.equil_skip_ps
@@ -244,10 +331,21 @@ class ClayPMF:
                     f"n_frames={len(z1_prod):,}"
                 )
 
-        self._log(
-            f"Done — {self.n_windows} windows × 2 CIPs = "
-            f"{2 * self.n_windows} pseudo-windows total."
-        )
+        # Resolve per-window k values now that we know which windows loaded
+        _loaded_indices = list(range(_start, self.n_windows + 1))
+        # Trim to actually loaded count (some may have been skipped)
+        _loaded_indices = _loaded_indices[:len(self.z_data)]
+        self._resolve_k_values(_loaded_indices)
+
+        if self.pull_selection == 'both':
+            self._log(
+                f"Done — {self.n_windows} windows × 2 CIPs = "
+                f"{2 * self.n_windows} pseudo-windows total."
+            )
+        else:
+            self._log(
+                f"Done — {self.n_windows} windows ({self.pull_selection.upper()} only)."
+            )
         return self
 
     # ------------------------------------------------------------------
@@ -259,6 +357,7 @@ class ClayPMF:
         structure_file,
         clay_selection='resname MMT',
         surface_pct=95,
+        clay_ref='Si',
     ):
         """
         Detect the outermost clay layer z-position using MDAnalysis.
@@ -280,6 +379,14 @@ class ClayPMF:
             Percentile of |z| clay-atom positions used to define the
             surface, e.g. 95 uses the 95th percentile to avoid outliers.
             Default 95.
+        clay_ref : str
+            Atom type to use as clay surface reference. Common options:
+            - ``'Si'`` : Silicon atoms (tetrahedral layer)
+            - ``'Ob'`` : Basal oxygen atoms (clay surface)
+            - ``'Mgo'``: Octahedral magnesium
+            Or specify any custom atom name (e.g., ``'Sit'``, ``'Sio'``).
+            The method will search for case-insensitive variants.
+            Default ``'Si'``.
 
         Returns
         -------
@@ -323,29 +430,47 @@ class ClayPMF:
         # system — no z-folding needed.
         z_centered = z_ang - Lz_ang / 2.0
 
-        # Use Si atoms (primary structural reference, always split between the
-        # two clay layers) to locate the surface — same as ZDirectionalAnalysis
-        # calculate_clay_interface_boundaries().
-        si_sel = u.select_atoms(
-            f"({clay_selection}) and "
-            "(name Si or name SI or name Sio or name SIO)"
-        )
+        # Build flexible atom selection based on clay_ref parameter.
+        # Generate case-insensitive variants: Si → Si, SI, si, Sio, SIO, etc.
+        ref_base = clay_ref.strip()
+        
+        # Common forcefield variants for typical clay atoms
+        ref_variants = {
+            'Si':  ['Si', 'SI', 'si', 'Sio', 'SIO', 'sio', 'Sit', 'SIT', 'sit'],
+            'Ob':  ['Ob', 'OB', 'ob', 'Obt', 'OBT', 'obt'],
+            'Mgo': ['Mgo', 'MGO', 'mgo', 'Mg', 'MG', 'mg'],
+            'Al':  ['Al', 'AL', 'al', 'Alo', 'ALO', 'alo', 'Alt', 'ALT', 'alt'],
+        }
+        
+        # Use predefined variants if available, otherwise generate basic variants
+        if ref_base in ref_variants:
+            variants = ref_variants[ref_base]
+        else:
+            # Generate basic upper/lower/title case variants for custom names
+            variants = [ref_base, ref_base.upper(), ref_base.lower(), ref_base.title()]
+            variants = list(set(variants))  # Remove duplicates
+        
+        # Build selection string: "name X or name Y or name Z ..."
+        name_selection = " or ".join([f"name {v}" for v in variants])
+        full_selection = f"({clay_selection}) and ({name_selection})"
+        
+        ref_sel = u.select_atoms(full_selection)
 
-        if len(si_sel) > 0:
-            si_z = si_sel.positions[:, 2] - Lz_ang / 2.0
-            upper_si = si_z[si_z > 0]
-            if len(upper_si) == 0:
-                # Fallback: all Si (should not happen for a split clay)
-                upper_si = np.abs(si_z)
-            z_surface = float(np.mean(upper_si)) / 10.0   # Å → nm
-            method = f"mean of {len(upper_si)} upper Si atoms (z>0)"
+        if len(ref_sel) > 0:
+            ref_z = ref_sel.positions[:, 2] - Lz_ang / 2.0
+            upper_ref = ref_z[ref_z > 0]
+            if len(upper_ref) == 0:
+                # Fallback: all ref atoms (should not happen for a split clay)
+                upper_ref = np.abs(ref_z)
+            z_surface = float(np.mean(upper_ref)) / 10.0   # Å → nm
+            method = f"mean of {len(upper_ref)} upper {clay_ref} atoms (z>0)"
         else:
             # Fallback: all clay atoms, take mean of upper half
             upper = z_centered[z_centered > 0]
             if len(upper) == 0:
                 upper = np.abs(z_centered)
             z_surface = float(np.mean(upper)) / 10.0
-            method = f"mean of {len(upper)} upper clay atoms (no Si found)"
+            method = f"mean of {len(upper)} upper clay atoms (no {clay_ref} found; tried: {', '.join(variants)})"
 
         self.z_clay_surface = z_surface
 
@@ -396,41 +521,50 @@ class ClayPMF:
         else:
             r_max = float(self.xi_max)
 
-        r_min = 0.0   # |z| ≥ 0 always
+        r_min = float(self.xi_min) if self.xi_min is not None else 0.001  # match gmx wham default
 
         self.bins        = np.linspace(r_min, r_max, self.n_bins + 1)
         self.bin_centers = 0.5 * (self.bins[:-1] + self.bins[1:])
         self.bin_width   = float(self.bins[1] - self.bins[0])
 
-        # Allocate arrays --------------------------------------------------
-        R    = 2 * self.n_windows
+        # Allocate arrays — size driven by actually loaded windows, not n_windows
+        _use_pull1 = self.pull_selection in ('both', 'pull1')
+        _use_pull2 = self.pull_selection in ('both', 'pull2')
+        n_loaded = len(self.z_data)
+        R = n_loaded * (2 if self.pull_selection == 'both' else 1)
         hists = np.zeros((R, self.n_bins), dtype=float)
         bias  = np.zeros((R, self.n_bins), dtype=float)
         nsn   = np.zeros(R, dtype=float)
 
+        pseudo_idx = 0
         for i, ((z1, z2), (c1, c2)) in enumerate(
             zip(self.z_data, self.window_centers)
         ):
-            idx1 = 2 * i       # CIP1 pseudo-window
-            idx2 = 2 * i + 1   # CIP2 pseudo-window
+            k_i = self.k_values[i]   # per-window spring constant
+            if _use_pull1:
+                # Only use frames where z1 < 0 (PULL1 is on the negative side)
+                # abs() folding of positive fluctuations creates fake counts near r=0
+                mask1 = z1 < 0.0
+                r1  = np.abs(z1[mask1])
+                rc1 = abs(c1)
+                h1, _ = np.histogram(r1, bins=self.bins)
+                hists[pseudo_idx] = h1.astype(float)
+                bias[pseudo_idx]  = 0.5 * k_i * (self.bin_centers - rc1) ** 2
+                nsn[pseudo_idx]   = float(np.sum(mask1))
+                pseudo_idx += 1
 
-            # Reflect to positive half-space
-            r1  = np.abs(z1)
-            r2  = np.abs(z2)
-            rc1 = abs(c1)
-            rc2 = abs(c2)
-
-            h1, _ = np.histogram(r1, bins=self.bins)
-            h2, _ = np.histogram(r2, bins=self.bins)
-            hists[idx1] = h1.astype(float)
-            hists[idx2] = h2.astype(float)
-
-            # Harmonic bias: V_i(r) = ½ k (r − |ξ₀|)²
-            bias[idx1] = 0.5 * self.k * (self.bin_centers - rc1) ** 2
-            bias[idx2] = 0.5 * self.k * (self.bin_centers - rc2) ** 2
-
-            nsn[idx1] = len(z1)
-            nsn[idx2] = len(z2)
+            if _use_pull2:
+                # Only use frames where z2 > 0 (PULL2 is on the positive side)
+                # abs() folding of negative fluctuations creates fake counts near r=0
+                mask2 = z2 > 0.0
+                r2  = z2[mask2]   # z2 > 0, so abs() is trivial
+                rc2 = c2          # signed — NOT abs(). Windows where c2<0 get correct
+                                  # large bias, down-weighting their z2>0 tail frames.
+                h2, _ = np.histogram(r2, bins=self.bins)
+                hists[pseudo_idx] = h2.astype(float)
+                bias[pseudo_idx]  = 0.5 * k_i * (self.bin_centers - rc2) ** 2
+                nsn[pseudo_idx]   = float(np.sum(mask2))
+                pseudo_idx += 1
 
         self.histograms  = hists
         self.biases      = bias
@@ -484,7 +618,7 @@ class ClayPMF:
         if self.histograms is None:
             self._build_histograms()
 
-        R       = 2 * self.n_windows
+        R       = self.histograms.shape[0]  # 2*n_windows or n_windows depending on pull_selection
         H_total = np.sum(self.histograms, axis=0)   # (n_bins,) total counts
 
         # Warm start from previous solution (useful in bootstrap)

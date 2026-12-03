@@ -1,3 +1,7 @@
+# Parts of this module are adapted from solvation_shells by Nate Schwindt,
+# https://github.com/schwinns/solvation_shells (commit 5df5452), file solvation_shells/equilibrium_analysis.py.
+# See CREDITS.md in the repository root.
+
 # Optimized EquilibriumAnalysis class with performance improvements
 import signal
 from datetime import datetime  
@@ -27,6 +31,7 @@ from tqdm import tqdm
 
 import MDAnalysis as mda
 from MDAnalysis.analysis import distances
+from MDAnalysis.lib.distances import distance_array
 from MDAnalysis.analysis.base import Results
 
 import multiprocessing
@@ -35,7 +40,6 @@ from functools import partial
 
 # Fix the scipy imports
 from scipy.spatial import ConvexHull, cKDTree
-from scipy.spatial.distance import cdist  # Correct import location
 from scipy.signal import find_peaks
 from sklearn.decomposition import PCA
 
@@ -43,11 +47,16 @@ import psutil
 import warnings
 import gc
 
-# Fix the import path
 import sys
 import os
-sys.path.append('/Users/roev0007/Documents/solvation_shells/solvation_shells')
-sys.path.append('/Users/roev0007/Documents/solvation_shells')
+# The solvation_shells package (equilibrium_analysis, utils) sits next to my_scripts/ in this
+# repository; find it relative to this file so no machine-specific path is needed.
+import sys as _sys, os as _os
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_PKG_DIR = _os.path.join(_REPO_ROOT, "solvation_shells")
+for _p in (_PKG_DIR, _REPO_ROOT):
+    if _p not in _sys.path:
+        _sys.path.append(_p)
 
 from solvation_analysis.solute import Solute
 from utils.linear_algebra import *
@@ -2876,7 +2885,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                                         desc=f"Calculating {cation_name} CNs", leave=False)):
                     
                     # Vectorized distance calculation for this cation type
-                    d_cat = cdist(cation_group.positions, self.waters.positions)
+                    d_cat = distance_array(cation_group.positions, self.waters.positions, box=self.universe.dimensions)
                     n_coordinating = (d_cat <= cutoff).sum()
                     cn_data[i] = n_coordinating / len(cation_group)
                 
@@ -2906,7 +2915,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                                         desc=f"Calculating {anion_name} CNs", leave=False)):
                     
                     # Vectorized distance calculation for this anion type
-                    d_an = cdist(anion_group.positions, self.waters.positions)
+                    d_an = distance_array(anion_group.positions, self.waters.positions, box=self.universe.dimensions)
                     n_coordinating = (d_an <= cutoff).sum()
                     cn_data[i] = n_coordinating / len(anion_group)
                 
@@ -3157,7 +3166,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         print(f'  Ion types to process: {n_tasks}')
         print(f'  Available CPUs: {available_cpus}')
         print(f'  CPUs to use: {actual_cpus}')
-        print(f'  Method: {"KDTree" if use_kdtree else "vectorized distance matrices"}')
+        print(f'  Method: vectorized distance matrices with PBC')
         print(f'  Step size: {step}')
         print(f'  Strategy: Parallel ion types (much faster than frame parallelization)')
         
@@ -3249,29 +3258,13 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             for i, frame_idx in enumerate(frame_indices):
                 self.universe.trajectory[frame_idx]
                 
-                if use_kdtree:
-                    water_tree = cKDTree(self.waters.positions)
-                    
-                    for shell_name, shell_info in shell_data.items():
-                        start_r, end_r = shell_info['bounds']
-                        n_waters_in_shell = 0
-                        
-                        for ion_atom in ion_group:
-                            indices_in_range = water_tree.query_ball_point(ion_atom.position, end_r)
-                            for idx in indices_in_range:
-                                dist = np.linalg.norm(self.waters.positions[idx] - ion_atom.position)
-                                if start_r <= dist < end_r:
-                                    n_waters_in_shell += 1
-                        
-                        shell_info['coordination_numbers'][i] = n_waters_in_shell / len(ion_group)
-                else:
-                    d = cdist(ion_group.positions, self.waters.positions)
-                    
-                    for shell_name, shell_info in shell_data.items():
-                        start_r, end_r = shell_info['bounds']
-                        in_shell = (d >= start_r) & (d < end_r)
-                        n_waters_in_shell = in_shell.sum()
-                        shell_info['coordination_numbers'][i] = n_waters_in_shell / len(ion_group)
+                d = distance_array(ion_group.positions, self.waters.positions, box=self.universe.dimensions)
+                
+                for shell_name, shell_info in shell_data.items():
+                    start_r, end_r = shell_info['bounds']
+                    in_shell = (d >= start_r) & (d < end_r)
+                    n_waters_in_shell = in_shell.sum()
+                    shell_info['coordination_numbers'][i] = n_waters_in_shell / len(ion_group)
             
             # Calculate statistics
             for shell_name, shell_info in shell_data.items():
@@ -3327,7 +3320,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     
                     chunk_results[shell_name].append(n_waters_in_shell / len(ion_group))
             else:
-                d = cdist(ion_group.positions, self.waters.positions)
+                d = distance_array(ion_group.positions, self.waters.positions, box=self.universe.dimensions)
                 
                 for shell_name, shell_info in shell_data_template.items():
                     start_r, end_r = shell_info['bounds']
@@ -3430,7 +3423,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 
                 else:
                     # Use vectorized distance matrix
-                    d = cdist(ion_group.positions, self.waters.positions)
+                    d = distance_array(ion_group.positions, self.waters.positions, box=self.universe.dimensions)
                     
                     for shell_name, shell_info in shell_data.items():
                         start_r, end_r = shell_info['bounds']
@@ -7692,7 +7685,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     water_id = water.index
                     
                     # Calculate distances to all ions of this type
-                    distances = cdist([water.position], ion_group.positions)[0]
+                    distances = distance_array([water.position], ion_group.positions, box=self.universe.dimensions)[0]
                     min_dist = distances.min()
                     
                     # Determine which shell (if any) the water is in
@@ -8143,7 +8136,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     ion_id = ion.index
                     
                     # Find closest counterion
-                    distances = cdist([ion.position], counterions.positions)[0]
+                    distances = distance_array([ion.position], counterions.positions, box=self.universe.dimensions)[0]
                     min_dist = distances.min()
                     
                     # Determine which pairing region
@@ -8264,6 +8257,722 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         
         print(f"{'='*80}")
 
+
+
+    # ════════════════════════════════════════════════════════════════════════════
+    # CN-conditioned water residence times
+    # ════════════════════════════════════════════════════════════════════════════
+
+    def calculate_cn_conditioned_water_residence(
+            self,
+            ion_type=None,
+            shell=1,
+            step=None,
+            min_residence=1,
+            min_events=50,
+            cn_type='water'):
+        '''
+        Calculate water residence times in a coordination shell conditioned on
+        the coordination number (CN) of the host ion at the moment the water
+        enters the shell.
+
+        Produces two analyses from a single trajectory pass:
+
+        Analysis A  (per water–ion pair)
+            For every consecutive run of frames in which *water_i* remains
+            continuously in *ion_j*'s shell (ion_j = nearest ion of that type
+            AND dist(water_i, ion_j) < shell_cutoff), the duration is recorded
+            together with the **entry CN** — the CN of ion_j at the first frame
+            of that run.  Durations are grouped by entry CN in ``by_cn``.
+
+        Analysis B  (per ion)
+            The same residence events grouped by ion index in ``by_ion``,
+            letting you ask: "when this Mg had CN=5, how long did each of its
+            shell waters stay?"
+
+        Leaving criterion
+            Identical to ``calculate_water_residence_times_in_shells``:
+            a single frame where the water is assigned to a different ion OR
+            is outside the shell cutoff ends the current residence event.
+            No gap tolerance.
+
+        Parameters
+        ----------
+        ion_type : str, list, or None
+            Ion type(s) to analyse. None → all available.
+        shell : int
+            Coordination shell number to monitor (default 1).
+        step : int or None
+            Trajectory stride (None → self.default_step).
+        min_residence : int
+            Minimum consecutive frames to count as a residence event.
+            Default 1 (matches existing methods).
+        min_events : int
+            Minimum number of residence events for a CN bin to appear in
+            the ``by_cn`` dict (default 50).
+        cn_type : {\'water\', \'all\'}
+            \'water\' — CN = number of water oxygens within the shell cutoff
+                       of the host ion at the entry frame.
+            \'all\'   — CN = waters + counterions within the shell cutoff.
+
+        Returns
+        -------
+        results : dict
+            results[ion_name] keys:
+              \'ion_type\', \'ion_category\', \'n_ions\', \'n_frames_analyzed\',
+              \'step\', \'shell\', \'shell_bounds\', \'cn_type\',
+              \'residence_events\'  — list of dicts (Analysis A raw data),
+              \'by_cn\'            — {cn_val: {\'residence_times\', \'n_events\',
+                                             \'mean\', \'median\', \'std\'}},
+              \'by_ion\'           — {ion_idx: {cn_val: { … same keys … }}}
+        '''
+        from collections import defaultdict
+
+        if step is None:
+            step = self.default_step
+
+        if cn_type not in ('water', 'all'):
+            raise ValueError("cn_type must be 'water' or 'all'")
+
+        # ── shell definitions ─────────────────────────────────────────────
+        if not (hasattr(self, 'cation_shells_by_type') and
+                hasattr(self, 'anion_shells_by_type')):
+            print("Shell data not found. Run determine_ion_solvation_shells_by_type() first.")
+            return None
+
+        # ── resolve ion(s) to process ─────────────────────────────────────
+        cation_types = self._get_unique_ion_types(self.cations)
+        anion_types  = self._get_unique_ion_types(self.anions)
+
+        if ion_type is not None:
+            if isinstance(ion_type, str):
+                ion_type = [ion_type]
+            ions_to_process = []
+            for ion in ion_type:
+                if ion in cation_types:
+                    ions_to_process.append((ion, 'cation', cation_types[ion]))
+                elif ion in anion_types:
+                    ions_to_process.append((ion, 'anion', anion_types[ion]))
+                else:
+                    print(f"Warning: ion type '{ion}' not found in system")
+            if not ions_to_process:
+                return None
+        else:
+            ions_to_process  = [(n, 'cation', g) for n, g in cation_types.items()]
+            ions_to_process += [(n, 'anion',  g) for n, g in anion_types.items()]
+
+        # ── frame indices ─────────────────────────────────────────────────
+        if hasattr(self, '_debug_frame_indices') and self._debug_frame_indices is not None:
+            frame_indices = list(self._debug_frame_indices[::step])
+        else:
+            frame_indices = list(range(0, len(self.universe.trajectory), step))
+
+        print(f"CN-conditioned water residence analysis")
+        print(f"  Shell: {shell}  |  cn_type: {cn_type!r}  |  step: {step}  "
+              f"|  min_residence: {min_residence}  |  min_events: {min_events}")
+
+        results = {}
+
+        for ion_name, ion_category, ion_group in ions_to_process:
+            print(f"\nAnalysing {ion_name} ({ion_category}) …")
+
+            # get shell bounds
+            if ion_category == 'cation':
+                shell_obj = self.cation_shells_by_type.get(ion_name)
+            else:
+                shell_obj = self.anion_shells_by_type.get(ion_name)
+
+            if shell_obj is None:
+                print(f"  No shell data for {ion_name}, skipping")
+                continue
+
+            shell_key = f'shell_{shell}'
+            if shell_key not in shell_obj.data:
+                print(f"  {shell_key} not found for {ion_name}, skipping")
+                continue
+
+            s_start, s_end = shell_obj.data[shell_key]
+            print(f"  {shell_key}: {s_start:.2f}–{s_end:.2f} Å")
+
+            # counterion group for cn_type='all'
+            if cn_type == 'all':
+                counterions = self.anions if ion_category == 'cation' else self.cations
+
+            n_ions   = len(ion_group)
+            n_waters = len(self.waters)
+
+            # per-water per-frame: host ion local index (None if outside shell)
+            # and CN of host ion at that frame
+            water_host  = {}   # {water_id: {frame_idx: local_ion_idx or None}}
+            water_cn_at = {}   # {water_id: {frame_idx: int or None}}
+
+            print(f"  Tracking {n_waters} waters × {n_ions} {ion_name} ions "
+                  f"across {len(frame_indices)} frames …")
+
+            for frame_idx in tqdm(frame_indices,
+                                  desc=f"CN-residence {ion_name}", leave=False):
+                self.universe.trajectory[frame_idx]
+
+                # full distance matrix: rows=waters, cols=ions
+                D = distance_array(self.waters.positions, ion_group.positions, box=self.universe.dimensions)  # (N_w, N_ion)
+
+                # water-only CN per ion
+                water_cn = (D < s_end).sum(axis=0).astype(int)  # (N_ion,)
+
+                if cn_type == 'all':
+                    D_ci = distance_array(counterions.positions, ion_group.positions, box=self.universe.dimensions)
+                    cn_arr = water_cn + (D_ci < s_end).sum(axis=0).astype(int)
+                else:
+                    cn_arr = water_cn
+
+                nearest_ion = D.argmin(axis=1)   # (N_w,) local index
+                min_dist    = D[np.arange(n_waters), nearest_ion]  # (N_w,)
+
+                for w_local, water in enumerate(self.waters):
+                    wid  = water.index
+                    dist = min_dist[w_local]
+
+                    if s_start <= dist < s_end:
+                        host = int(nearest_ion[w_local])
+                        cn   = int(cn_arr[host])
+                    else:
+                        host = None
+                        cn   = None
+
+                    if wid not in water_host:
+                        water_host[wid]  = {}
+                        water_cn_at[wid] = {}
+
+                    water_host[wid][frame_idx]  = host
+                    water_cn_at[wid][frame_idx] = cn
+
+            # ── post-process: build residence events ──────────────────────
+            print(f"  Building residence events …")
+            all_events = []  # list of dicts
+
+            for wid in water_host:
+                fh   = water_host[wid]
+                cn_h = water_cn_at[wid]
+
+                if not fh:
+                    continue
+
+                sorted_frames = sorted(fh.keys())
+                cur_host  = fh[sorted_frames[0]]
+                cur_start = sorted_frames[0]
+                cur_cn    = cn_h[sorted_frames[0]]  # entry CN at start of run
+
+                for fi in range(1, len(sorted_frames)):
+                    frame    = sorted_frames[fi]
+                    new_host = fh[frame]
+
+                    if new_host != cur_host:
+                        # end of a residence event
+                        if cur_host is not None:
+                            duration = frame - cur_start
+                            if duration >= min_residence:
+                                all_events.append({
+                                    'water_idx': wid,
+                                    'ion_idx':   cur_host,
+                                    'entry_cn':  cur_cn,
+                                    'duration':  duration,
+                                })
+                        cur_host  = new_host
+                        cur_start = frame
+                        cur_cn    = cn_h[frame]
+
+                # final open-ended residence event
+                if cur_host is not None:
+                    duration = sorted_frames[-1] - cur_start + 1
+                    if duration >= min_residence:
+                        all_events.append({
+                            'water_idx': wid,
+                            'ion_idx':   cur_host,
+                            'entry_cn':  cur_cn,
+                            'duration':  duration,
+                        })
+
+            print(f"  Total residence events: {len(all_events)}")
+
+            # ── Analysis A: group by entry CN ─────────────────────────────
+            cn_buckets = defaultdict(list)
+            for ev in all_events:
+                cn_buckets[ev['entry_cn']].append(ev['duration'])
+
+            by_cn = {}
+            for cn_val in sorted(cn_buckets.keys()):
+                times = np.array(cn_buckets[cn_val])
+                if len(times) < min_events:
+                    print(f"    CN={cn_val}: {len(times)} events < min_events={min_events}, skipped")
+                    continue
+                by_cn[cn_val] = {
+                    'residence_times': times,
+                    'n_events':        int(len(times)),
+                    'mean':            float(times.mean()),
+                    'median':          float(np.median(times)),
+                    'std':             float(times.std()),
+                    'p25':             float(np.percentile(times, 25)),
+                    'p75':             float(np.percentile(times, 75)),
+                }
+
+            # ── Analysis B: group by ion then CN ─────────────────────────
+            ion_cn_buckets = defaultdict(lambda: defaultdict(list))
+            for ev in all_events:
+                ion_cn_buckets[ev['ion_idx']][ev['entry_cn']].append(ev['duration'])
+
+            by_ion = {}
+            for ion_idx in sorted(ion_cn_buckets.keys()):
+                by_ion[ion_idx] = {}
+                for cn_val in sorted(ion_cn_buckets[ion_idx].keys()):
+                    times = np.array(ion_cn_buckets[ion_idx][cn_val])
+                    by_ion[ion_idx][cn_val] = {
+                        'residence_times': times,
+                        'n_events':        int(len(times)),
+                        'mean':            float(times.mean()),
+                        'median':          float(np.median(times)),
+                        'std':             float(times.std()),
+                    }
+
+            results[ion_name] = {
+                'ion_type':          ion_name,
+                'ion_category':      ion_category,
+                'n_ions':            n_ions,
+                'n_frames_analyzed': len(frame_indices),
+                'step':              step,
+                'shell':             shell,
+                'shell_bounds':      (float(s_start), float(s_end)),
+                'cn_type':           cn_type,
+                'residence_events':  all_events,
+                'by_cn':             by_cn,
+                'by_ion':            by_ion,
+            }
+
+            self._print_cn_residence_summary(results[ion_name])
+
+        self.water_residence_by_cn = results
+        return results
+
+
+    def _print_cn_residence_summary(self, ion_result):
+        '''Print summary table of CN-conditioned residence times for one ion type.'''
+        ion  = ion_result['ion_type']
+        cat  = ion_result['ion_category']
+        s_lo, s_hi = ion_result['shell_bounds']
+
+        print(f"\n{'─'*70}")
+        print(f"  {ion.upper()} ({cat})  —  shell_{ion_result['shell']} "
+              f"({s_lo:.2f}–{s_hi:.2f} Å)  |  cn_type={ion_result['cn_type']!r}")
+        print(f"  Ions: {ion_result['n_ions']}  |  "
+              f"Frames: {ion_result['n_frames_analyzed']}  |  "
+              f"step={ion_result['step']}")
+        print(f"  Total residence events: {len(ion_result['residence_events'])}")
+        by_cn = ion_result['by_cn']
+        if not by_cn:
+            print("  No CN bins passed the min_events threshold.")
+        else:
+            print(f"\n  {'CN':>4}  {'N events':>10}  {'Mean':>8}  "
+                  f"{'Median':>8}  {'Std':>8}  {'P25':>8}  {'P75':>8}")
+            print(f"  {'─'*60}")
+            for cn_val in sorted(by_cn.keys()):
+                d = by_cn[cn_val]
+                print(f"  {cn_val:>4}  {d['n_events']:>10}  {d['mean']:>8.2f}  "
+                      f"{d['median']:>8.2f}  {d['std']:>8.2f}  "
+                      f"{d['p25']:>8.2f}  {d['p75']:>8.2f}")
+        print(f"{'─'*70}")
+
+
+    def plot_cn_conditioned_water_residence(
+            self,
+            results=None,
+            ion_types=None,
+            # ── figure layout ──
+            figsize=None,
+            dpi=150,
+            # ── plot style ──
+            plot_type='box',          # 'box', 'violin', or 'mean'
+            # ── box / violin body ──
+            box_color='#5B9BD5',
+            box_alpha=0.55,
+            box_width=0.55,
+            violin_color='#5B9BD5',
+            violin_alpha=0.6,
+            median_color='#1a1a1a',
+            median_lw=1.5,
+            # ── strip points ──
+            show_points=True,
+            max_strip=2000,
+            point_alpha=0.25,
+            point_size=2,
+            point_color='#333333',
+            # ── mean line ──
+            show_mean=True,
+            mean_color='crimson',
+            mean_lw=2.0,
+            mean_marker='o',
+            mean_markersize=6,
+            # ── analysis B ──
+            show_analysis_b=True,
+            b_color='#5B9BD5',
+            b_alpha=0.5,
+            b_markersize=5,
+            # ── axes limits ──
+            ylim=None,
+            ylim_b=None,
+            # ── axes labels ──
+            ylabel_frames=True,
+            dt_ps=None,
+            label_font_size=12,
+            label_font_weight='normal',
+            # ── tick labels ──
+            tick_font_size=10,
+            tick_font_weight='normal',
+            # ── titles ──
+            show_title=True,
+            title_font_size=11,
+            title_font_weight='normal',
+            suptitle=None,
+            suptitle_font_size=12,
+            suptitle_font_weight='normal',
+            # ── legend ──
+            show_legend=True,
+            legend_loc='upper right',
+            legend_font_size=9.5,
+            legend_bbox_to_anchor=None,
+            legend_frame_alpha=0.0,
+            # ── output ──
+            save_fig=None,
+            save_combined=True,
+            save_individual=False,
+            transparent=False,
+            show=True):
+        '''
+        Visualise the output of ``calculate_cn_conditioned_water_residence``.
+
+        Two panels per ion type:
+          Left  — Analysis A: residence time distribution per entry CN.
+                  Style controlled by ``plot_type`` (\'box\', \'violin\', \'mean\').
+          Right — Analysis B: each ion\'s mean residence time vs its most
+                  common entry CN.  Shows ion-level variability.
+
+        Parameters
+        ----------
+        results : dict or None
+            Output of ``calculate_cn_conditioned_water_residence``.
+            None → use ``self.water_residence_by_cn``.
+        ion_types : str, list, or None
+            Which ion types to plot.  None → all keys in results.
+        figsize : tuple or None
+            Figure size.  None → auto (6.5 per panel wide, 4.8 tall).
+        dpi : int
+            Resolution (default 150).
+        plot_type : {\'box\', \'violin\', \'mean\'}
+            \'box\'    — standard box-and-whisker per CN bin.
+            \'violin\' — violin plots.
+            \'mean\'   — mean ± std error bars only (lightweight).
+        box_color : str
+            Facecolor for box bodies (default ``\'#5B9BD5\'``).
+        box_alpha : float
+            Opacity of box bodies (default 0.55).
+        box_width : float
+            Width of each box (default 0.55).
+        violin_color : str
+            Facecolor for violin bodies (default ``\'#5B9BD5\'``).
+        violin_alpha : float
+            Opacity of violin bodies (default 0.6).
+        median_color : str
+            Color of the median line inside box/violin (default ``\'#1a1a1a\'``).
+        median_lw : float
+            Line width of the median line (default 1.5).
+        show_points : bool
+            Overlay jittered raw points when the bin has ≤ max_strip events.
+        max_strip : int
+            Maximum events per CN bin to draw as strip points.
+        point_alpha : float
+            Opacity of strip points (default 0.25).
+        point_size : float
+            Marker size of strip points (default 2).
+        point_color : str
+            Color of strip points (default ``\'#333333\'``).
+        show_mean : bool
+            Connect bin means with a line on box/violin plots.
+        mean_color : str
+            Color for the mean line and markers (default ``\'crimson\'``).
+        mean_lw : float
+        mean_marker : str
+        mean_markersize : float
+        show_analysis_b : bool
+            Add a second panel showing per-ion mean residence vs CN.
+        b_color : str
+            Color for per-ion scatter points in Analysis B (default ``\'#5B9BD5\'``).
+        b_alpha : float
+            Opacity of per-ion scatter points (default 0.5).
+        b_markersize : float
+        ylim : tuple or None
+            y-axis limits for Analysis A panels.  None → auto.
+        ylim_b : tuple or None
+            y-axis limits for Analysis B panels.  None → auto.
+        ylabel_frames : bool
+            True → y-axis in frames.  False → multiply by dt_ps for ps.
+        dt_ps : float or None
+            Timestep per frame in ps.  Required when ylabel_frames=False.
+        label_font_size : int
+            Font size for axis labels (default 12).
+        label_font_weight : str
+            Font weight for axis labels (default ``\'normal\'``).
+        tick_font_size : int
+            Font size for tick labels (default 10).
+        tick_font_weight : str
+            Font weight for tick labels (default ``\'normal\'``).
+        show_title : bool
+            Whether to display panel titles and the suptitle (default True).
+        title_font_size : int
+            Font size for panel titles (default 11).
+        title_font_weight : str
+            Font weight for panel titles (default ``\'normal\'``).
+        suptitle : str or None
+            Overall figure suptitle.  None → no suptitle.
+        suptitle_font_size : int
+            Font size for the suptitle (default 12).
+        suptitle_font_weight : str
+            Font weight for the suptitle (default ``\'normal\'``).
+        show_legend : bool
+            Whether to draw the legend (default True).
+        legend_loc : str
+            Matplotlib legend location string (default ``\'upper right\'``).
+        legend_font_size : float
+            Font size for legend entries (default 9.5).
+        legend_bbox_to_anchor : tuple or None
+            ``bbox_to_anchor`` passed to ``ax.legend()``  (default None).
+        legend_frame_alpha : float
+            Legend box background opacity; 0.0 = transparent (default 0.0).
+        save_fig : str or None
+            Base file path for saving (e.g. ``\'cn_residence.png\'``).
+        save_combined : bool
+            Save the full multi-ion figure when ``save_fig`` is set (default True).
+        save_individual : bool
+            Save one figure per ion type when ``save_fig`` is set (default False).
+            Filenames are derived as ``<base>_<IonName><ext>``.
+        transparent : bool
+            Transparent background when saving (default False).
+        show : bool
+        '''
+        if results is None:
+            if not hasattr(self, 'water_residence_by_cn'):
+                print("No CN-conditioned residence data found. "
+                      "Run calculate_cn_conditioned_water_residence() first.")
+                return None, None
+            results = self.water_residence_by_cn
+
+        # ── filter ion types ──────────────────────────────────────────────
+        if ion_types is not None:
+            if isinstance(ion_types, str):
+                ion_types = [ion_types]
+            plot_ions = [k for k in ion_types if k in results]
+        else:
+            plot_ions = list(results.keys())
+
+        if not plot_ions:
+            print("No ion types to plot.")
+            return None, None
+
+        n_panels_right = 2 if show_analysis_b else 1
+        n_cols = n_panels_right * len(plot_ions)
+
+        if figsize is None:
+            figsize = (6.5 * n_cols, 4.8)
+
+        fig, axes = plt.subplots(1, n_cols, figsize=figsize, dpi=dpi,
+                                 squeeze=False)
+        axes = axes[0]   # shape (n_cols,)
+
+        # ── shared legend kwargs ──────────────────────────────────────────
+        _leg_kw = dict(fontsize=legend_font_size, loc=legend_loc,
+                       framealpha=legend_frame_alpha)
+        if legend_bbox_to_anchor is not None:
+            _leg_kw['bbox_to_anchor'] = legend_bbox_to_anchor
+
+        y_unit = 'frames'
+        y_scale = 1.0
+        if not ylabel_frames:
+            if dt_ps is None:
+                print("Warning: dt_ps not provided; showing frames.")
+            else:
+                y_scale = dt_ps
+                y_unit  = 'ps'
+
+        col = 0
+        for ion_name in plot_ions:
+            ion_data = results[ion_name]
+            by_cn    = ion_data['by_cn']
+            by_ion   = ion_data['by_ion']
+            s_lo, s_hi = ion_data['shell_bounds']
+
+            if not by_cn:
+                print(f"  {ion_name}: no CN bins passed min_events threshold, skipping plot.")
+                col += n_panels_right
+                continue
+
+            sorted_cns = sorted(by_cn.keys())
+            positions  = list(range(len(sorted_cns)))
+            means      = [by_cn[cn]['mean'] * y_scale for cn in sorted_cns]
+            cn_label   = 'water CN' if ion_data['cn_type'] == 'water' else 'total CN'
+
+            # ── Panel A ───────────────────────────────────────────────────
+            ax = axes[col]
+            col += 1
+
+            if plot_type == 'violin':
+                data_list = [by_cn[cn]['residence_times'] * y_scale for cn in sorted_cns]
+                parts = ax.violinplot(data_list, positions=positions,
+                                      showmedians=True, showextrema=False)
+                for pc in parts['bodies']:
+                    pc.set_facecolor(violin_color)
+                    pc.set_alpha(violin_alpha)
+                if 'cmedians' in parts:
+                    parts['cmedians'].set_color(median_color)
+                    parts['cmedians'].set_linewidth(median_lw)
+
+            elif plot_type == 'box':
+                data_list = [by_cn[cn]['residence_times'] * y_scale for cn in sorted_cns]
+                ax.boxplot(data_list, positions=positions,
+                           patch_artist=True,
+                           widths=box_width,
+                           showfliers=False,
+                           medianprops=dict(color=median_color, lw=median_lw),
+                           boxprops=dict(facecolor=box_color, alpha=box_alpha),
+                           whiskerprops=dict(lw=1.0),
+                           capprops=dict(lw=1.0))
+
+            else:  # 'mean'
+                stds = [by_cn[cn]['std'] * y_scale for cn in sorted_cns]
+                ax.errorbar(positions, means, yerr=stds,
+                            fmt=mean_marker, color=mean_color,
+                            lw=mean_lw, markersize=mean_markersize,
+                            capsize=4, label='mean ± std')
+
+            # strip points
+            if show_points and plot_type in ('box', 'violin'):
+                rng = np.random.default_rng(42)
+                for p, cn in zip(positions, sorted_cns):
+                    times = by_cn[cn]['residence_times'] * y_scale
+                    n_show = min(len(times), max_strip)
+                    idx = rng.choice(len(times), n_show, replace=False)
+                    jitter = rng.uniform(-0.15, 0.15, n_show)
+                    ax.scatter(p + jitter, times[idx],
+                               s=point_size, alpha=point_alpha,
+                               color=point_color, zorder=2)
+
+            # mean overlay line
+            if show_mean and plot_type in ('box', 'violin'):
+                ax.plot(positions, means,
+                        color=mean_color, lw=mean_lw,
+                        marker=mean_marker, markersize=mean_markersize,
+                        zorder=5, label='mean')
+
+            ax.set_xticks(positions)
+            ax.set_xticklabels([str(cn) for cn in sorted_cns],
+                               fontsize=tick_font_size,
+                               fontweight=tick_font_weight)
+            ax.set_xlabel(f'Entry CN  ({ion_data["cn_type"]})',
+                          fontsize=label_font_size,
+                          fontweight=label_font_weight)
+            ax.set_ylabel(f'Residence time  ({y_unit})',
+                          fontsize=label_font_size,
+                          fontweight=label_font_weight)
+            ax.tick_params(labelsize=tick_font_size)
+            for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+                lbl.set_fontweight(tick_font_weight)
+            if show_title:
+                ax.set_title(
+                    f'{ion_name} — shell_{ion_data["shell"]} '
+                    f'({s_lo:.2f}–{s_hi:.2f} Å)\n'
+                    f'Analysis A: residence time vs {cn_label} at entry',
+                    fontsize=title_font_size,
+                    fontweight=title_font_weight)
+            if ylim is not None:
+                ax.set_ylim(*ylim)
+            if show_legend and (show_mean or plot_type == 'mean'):
+                ax.legend(**_leg_kw)
+
+            # ── Panel B ───────────────────────────────────────────────────
+            if show_analysis_b:
+                ax2 = axes[col]
+                col += 1
+
+                for ion_idx, cn_dict in by_ion.items():
+                    if not cn_dict:
+                        continue
+                    xs = sorted(cn_dict.keys())
+                    ys = [cn_dict[cn]['mean'] * y_scale for cn in xs]
+                    ax2.scatter(xs, ys,
+                                s=b_markersize**2,
+                                alpha=b_alpha,
+                                color=b_color,
+                                edgecolors='none')
+
+                # overlay aggregate mean
+                ax2.plot(sorted_cns, means,
+                         color=mean_color, lw=mean_lw,
+                         marker=mean_marker, markersize=mean_markersize,
+                         zorder=5, label='aggregate mean')
+
+                ax2.set_xlabel(f'Entry CN  ({ion_data["cn_type"]})',
+                               fontsize=label_font_size,
+                               fontweight=label_font_weight)
+                ax2.set_ylabel(f'Mean residence time  ({y_unit})',
+                               fontsize=label_font_size,
+                               fontweight=label_font_weight)
+                ax2.tick_params(labelsize=tick_font_size)
+                for lbl in ax2.get_xticklabels() + ax2.get_yticklabels():
+                    lbl.set_fontweight(tick_font_weight)
+                if show_title:
+                    ax2.set_title(
+                        f'{ion_name} — shell_{ion_data["shell"]}\n'
+                        f'Analysis B: per-ion mean residence vs {cn_label}',
+                        fontsize=title_font_size,
+                        fontweight=title_font_weight)
+                if ylim_b is not None:
+                    ax2.set_ylim(*ylim_b)
+                if show_legend:
+                    ax2.legend(**_leg_kw)
+
+        if suptitle is not None:
+            fig.suptitle(suptitle,
+                         fontsize=suptitle_font_size,
+                         fontweight=suptitle_font_weight)
+
+        plt.tight_layout()
+
+        if save_fig:
+            import os
+            from matplotlib.transforms import Bbox
+            base, ext = os.path.splitext(save_fig)
+            ext = ext if ext else '.png'
+            if save_combined:
+                fig.savefig(save_fig, dpi=dpi, bbox_inches='tight',
+                            transparent=transparent)
+                print(f"Saved combined: {save_fig}")
+            if save_individual:
+                fig.canvas.draw()
+                renderer = fig.canvas.get_renderer()
+                for i, _ion in enumerate(plot_ions):
+                    c0 = i * n_panels_right
+                    c1 = c0 + n_panels_right
+                    _ion_axes = list(axes[c0:c1])
+                    _bboxes = [a.get_tightbbox(renderer) for a in _ion_axes
+                               if a.get_tightbbox(renderer) is not None]
+                    if _bboxes:
+                        _bbox = Bbox.union(_bboxes).transformed(
+                            fig.dpi_scale_trans.inverted())
+                        _ind_fname = f'{base}_{_ion}{ext}'
+                        fig.savefig(_ind_fname, dpi=dpi, bbox_inches=_bbox,
+                                    transparent=transparent)
+                        print(f"Saved individual: {_ind_fname}")
+
+        if show:
+            plt.show()
+
+        return fig, axes
 
 
     def _plot_residence_distributions_by_category(self, data, category, save_plots):
@@ -9254,7 +9963,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     
                     else:
                         # Use vectorized distance matrix
-                        d_cat = cdist(cation_group.positions, self.waters.positions)
+                        d_cat = distance_array(cation_group.positions, self.waters.positions, box=self.universe.dimensions)
                         
                         for ion_idx in range(len(cation_group)):
                             ion_distances = d_cat[ion_idx]
@@ -9307,7 +10016,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                     
                     else:
                         # Use vectorized distance matrix
-                        d_an = cdist(anion_group.positions, self.waters.positions)
+                        d_an = distance_array(anion_group.positions, self.waters.positions, box=self.universe.dimensions)
                         
                         for ion_idx in range(len(anion_group)):
                             ion_distances = d_an[ion_idx]
@@ -11322,14 +12031,14 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             # Shell_1: Full coordination environment analysis (coions + waters)
                             
                             # Count waters in shell_1
-                            water_distances = cdist([ion_atom.position], self.waters.positions)[0]
+                            water_distances = distance_array(ion_atom.position[np.newaxis, :], self.waters.positions, box=self.universe.dimensions)[0]
                             waters_in_shell = np.sum((water_distances >= start_r) & (water_distances < end_r))
                             
                             # Count coions in shell_1 (all other ions combined)
                             coions_in_shell = 0
                             for other_ion_name, other_ion_group in all_ion_types.items():
                                 if other_ion_name != ion_name:
-                                    other_distances = cdist([ion_atom.position], other_ion_group.positions)[0]
+                                    other_distances = distance_array(ion_atom.position[np.newaxis, :], other_ion_group.positions, box=self.universe.dimensions)[0]
                                     coions_in_shell += np.sum((other_distances >= start_r) & (other_distances < end_r))
                             
                             # Create coordination environment string: "coions-waters"
@@ -11342,7 +12051,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                             ion_counts = []
                             for other_ion_name, other_ion_group in all_ion_types.items():
                                 if other_ion_name != ion_name:
-                                    other_distances = cdist([ion_atom.position], other_ion_group.positions)[0]
+                                    other_distances = distance_array(ion_atom.position[np.newaxis, :], other_ion_group.positions, box=self.universe.dimensions)[0]
                                     count = np.sum((other_distances >= start_r) & (other_distances < end_r))
                                     ion_counts.append(f"{other_ion_name}:{count}")
                             
@@ -12213,7 +12922,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
                 coordination_number = len(coordinating_waters)
                 
                 # Find closest partner ion and classify pairing
-                ion_distances = cdist([ion.position], partner_ions.positions)[0]
+                ion_distances = distance_array([ion.position], partner_ions.positions, box=self.universe.dimensions)[0]
                 closest_distance = ion_distances.min()
                 
                 # Classify ion pairing based on closest partner distance
@@ -17998,7 +18707,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
         except ImportError:
             # Try alternative import path for optimized class
             import sys
-            sys.path.append('/Users/roev0007/Documents/solvation_shells')
+            sys.path.append(_PKG_DIR)
             from utils.linear_algebra import create_plane_from_point_and_normal, line_plane_intersection, project_to_plane
         
         # Handle both broad categories and specific ion types
@@ -18486,7 +19195,7 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             from utils.linear_algebra import create_plane_from_point_and_normal, line_plane_intersection, project_to_plane
         except ImportError:
             # Try alternative import path for optimized class
-            sys.path.append('/Users/roev0007/Documents/solvation_shells')
+            sys.path.append(_PKG_DIR)
             from utils.linear_algebra import create_plane_from_point_and_normal, line_plane_intersection, project_to_plane
         
         # CRITICAL FIX: Set trajectory frame FIRST and ensure it's properly set
@@ -20264,4 +20973,1591 @@ class EquilibriumAnalysisOptimized(EquilibriumAnalysis):
             else:
                 print("✗ Cache saving failed, but shells are available in memory")
         
-        return cation_shells, anion_shells    
+        return cation_shells, anion_shells
+
+    # ------------------------------------------------------------------ #
+    #  Helpers for conditional dipole–distance analysis                   #
+    # ------------------------------------------------------------------ #
+
+    def _resolve_ion_atoms_and_radius(self, ion_name):
+        """
+        Return ``(AtomGroup, r0, is_cation)`` for *ion_name*.
+
+        Searches ``self.cations`` / ``self.anions`` and the corresponding
+        ``solutes_ci`` / ``solutes_ai`` dicts.
+
+        Raises
+        ------
+        ValueError
+            If *ion_name* is not found in the trajectory.
+        """
+        cation_types = self._get_unique_ion_types(self.cations)
+        anion_types  = self._get_unique_ion_types(self.anions)
+
+        if ion_name in cation_types:
+            grp = cation_types[ion_name]
+            r0  = None
+            # try solutes_ci dict first (multi-ion case)
+            if hasattr(self, 'solutes_ci') and ion_name in self.solutes_ci:
+                sol = self.solutes_ci[ion_name]
+                if sol is not None:
+                    r0 = sol.radii.get('water')
+            # fall back to the singular solute_ci attribute
+            if r0 is None and hasattr(self, 'solute_ci') and self.solute_ci is not None:
+                r0 = self.solute_ci.radii.get('water')
+            return grp, r0, True
+        elif ion_name in anion_types:
+            grp = anion_types[ion_name]
+            r0  = None
+            # try solutes_ai dict first (multi-ion case)
+            if hasattr(self, 'solutes_ai') and ion_name in self.solutes_ai:
+                sol = self.solutes_ai[ion_name]
+                if sol is not None:
+                    r0 = sol.radii.get('water')
+            # fall back to the singular solute_ai attribute
+            if r0 is None and hasattr(self, 'solute_ai') and self.solute_ai is not None:
+                r0 = self.solute_ai.radii.get('water')
+            return grp, r0, False
+        else:
+            raise ValueError(
+                f"Ion '{ion_name}' not found in trajectory.  "
+                f"Available cations: {list(cation_types.keys())}, "
+                f"anions: {list(anion_types.keys())}"
+            )
+
+    def _get_rdf_shell_bounds(self, ion_name):
+        """
+        Return the ``shells.data`` dict for *ion_name* from
+        ``cation_shells_by_type`` / ``anion_shells_by_type``.
+
+        Returns ``None`` if the shells have not been loaded yet or the ion
+        is not present.
+        """
+        cation_src = getattr(self, 'cation_shells_by_type', {}).get(ion_name)
+        anion_src  = getattr(self, 'anion_shells_by_type',  {}).get(ion_name)
+        src = cation_src or anion_src
+        return src.data if src is not None else None
+
+    def _get_rdf_curve(self, ion_name):
+        """
+        Return ``(rdf_r, rdf_g_r)`` arrays for *ion_name*, or ``(None, None)``.
+
+        Lookup order
+        ------------
+        1. ``rdf_r`` / ``rdf_g_r`` attributes on the solvation-shell object in
+           ``cation_shells_by_type`` / ``anion_shells_by_type`` (set when shells
+           are freshly computed; may be absent in older pickles).
+        2. ``self.rdfs[rdf_key]`` via ``self.ion_pairs_by_type[ion_name]['rdf_key']``
+           — the same source used by ``replot_ion_pairing_after_modification``.
+           Returns ``.bins`` as *r* and ``.rdf`` as *g(r)*.
+        """
+        # ── 1. Shell-object attributes ──────────────────────────────────
+        cation_src = getattr(self, 'cation_shells_by_type', {}).get(ion_name)
+        anion_src  = getattr(self, 'anion_shells_by_type',  {}).get(ion_name)
+        src = cation_src or anion_src
+        if src is not None:
+            r = getattr(src, 'rdf_r', None)
+            g = getattr(src, 'rdf_g_r', None)
+            if r is not None and g is not None:
+                return r, g
+
+        # ── 2. self.rdfs via ion_pairs_by_type ──────────────────────────
+        if (hasattr(self, 'ion_pairs_by_type') and
+                ion_name in self.ion_pairs_by_type and
+                hasattr(self, 'rdfs')):
+            rdf_key = self.ion_pairs_by_type[ion_name].get('rdf_key')
+            if rdf_key and rdf_key in self.rdfs:
+                rdf_obj = self.rdfs[rdf_key]
+                return rdf_obj.bins, rdf_obj.rdf
+
+        return None, None
+
+    def _resolve_rdf_overlays(self, ion_name, rdf_type='ow'):
+        """
+        Return a list of ``(r_array, g_r_array, label, linestyle)`` tuples
+        for the requested g(r) overlay type.
+
+        rdf_type
+        --------
+        ``'ow'``         Ion–water-oxygen g(r)  (key ``{ion}-w``).  Solid line.
+        ``'counterion'`` Ion–counterion g(r)    (key from ``ion_pairs_by_type``).
+                         Solid line.
+        ``'both'``       Both of the above.  Ow uses a solid line, counterion
+                         uses a dashed line.
+
+        Falls back to shell-object ``rdf_r`` / ``rdf_g_r`` attributes for
+        the Ow curve when those are available (freshly-computed shells only).
+        """
+        rdfs = getattr(self, 'rdfs', {})
+        results = []
+
+        def _fetch(key, label, ls):
+            if key and key in rdfs:
+                obj = rdfs[key]
+                return (obj.bins, obj.rdf, label, ls)
+            return None
+
+        # ── Ow curve ──────────────────────────────────────────────────────
+        if rdf_type in ('ow', 'both'):
+            # prefer freshly-computed shell-object attributes
+            cation_src = getattr(self, 'cation_shells_by_type', {}).get(ion_name)
+            anion_src  = getattr(self, 'anion_shells_by_type',  {}).get(ion_name)
+            src = cation_src or anion_src
+            added_ow = False
+            if src is not None:
+                _r = getattr(src, 'rdf_r', None)
+                _g = getattr(src, 'rdf_g_r', None)
+                if _r is not None and _g is not None:
+                    results.append((_r, _g, f'g(r)  ({ion_name}\u2013Ow)', '-'))
+                    added_ow = True
+            if not added_ow:
+                entry = _fetch(f'{ion_name}-w',
+                               f'g(r)  ({ion_name}\u2013Ow)', '-')
+                if entry:
+                    results.append(entry)
+
+        # ── Counterion curve(s) ───────────────────────────────────────────
+        # Scan self.rdfs for every key that contains ion_name as one of the
+        # pair members (e.g. 'Mg-Cl' and 'Na-Cl' for Cl, 'Mg-Cl' for Mg).
+        # This handles cases where ion_pairs_by_type has no entry for an ion
+        # and where multiple counterion types are present.
+        if rdf_type in ('counterion', 'both'):
+            # When overlaying multiple counterions use alternating styles so
+            # they are visually distinct: first → dashed, second → dotted,
+            # third → dash-dot, etc.  Single counterion in 'counterion' mode
+            # uses a plain solid line.
+            _ci_ls_cycle = ['--', ':', '-.'] if rdf_type == 'both' else ['-']
+            water_key = f'{ion_name}-w'
+            ci_keys = sorted(
+                k for k in rdfs
+                if ion_name in k.split('-') and k != water_key
+            )
+            for idx, ci_key in enumerate(ci_keys):
+                ls = _ci_ls_cycle[idx % len(_ci_ls_cycle)]
+                entry = _fetch(ci_key, f'g(r)  ({ci_key})', ls)
+                if entry:
+                    results.append(entry)
+
+        return results
+
+    # ------------------------------------------------------------------ #
+    #  Conditional dipole–distance: compute                               #
+    # ------------------------------------------------------------------ #
+
+    def compute_conditional_dipole_distances(
+            self,
+            shell_ion='Cl',
+            target_ion='Mg',
+            cutoff=None,
+            r_shell=None,
+            angle_inverted_range=(30, 75),
+            angle_normal_range=(100, 160),
+            step=None,
+            save_cache=True,
+            cache_filename=None,
+            force_rerun=False):
+        """
+        For every water in *shell_ion*'s first solvation shell, compute
+        the water's dipole angle θ (w.r.t. the shell_ion→O vector) and the
+        distance from the water O to the nearest *target_ion*.
+
+        Waters are partitioned into two populations:
+
+        * **inverted**  – θ in *angle_inverted_range*  (default 30–75 °,
+          cation-like / 2SIP geometry)
+        * **normal**    – θ in *angle_normal_range*     (default 100–160 °,
+          canonical H-bond donor)
+
+        *cutoff* retains only waters within that distance of a *target_ion*.
+        If *cutoff* is ``None`` the RDF-derived upper boundary of the target
+        ion's 2nd hydration shell is used.  If no RDF data are available the
+        analysis runs without a distance cutoff.
+
+        When *shell_ion* == *target_ion* the current reference ion is
+        excluded from the target set (distance to the *nearest other* ion of
+        the same species).
+
+        Parameters
+        ----------
+        shell_ion : str
+            Ion whose first-shell waters are examined.  Default ``'Cl'``.
+        target_ion : str
+            Ion whose distance is measured from each water O.  Default ``'Mg'``.
+        cutoff : float or None
+            Distance cutoff (Å).  ``None`` → auto-derive from RDF S2.
+        angle_inverted_range : tuple of float
+            ``(low, high)`` in degrees for the inverted population.
+        angle_normal_range : tuple of float
+            ``(low, high)`` in degrees for the normal H-bond population.
+        step : int or None
+            Frame stride.  ``None`` → ``self.default_step``.
+        save_cache : bool
+            Pickle the result to disk after computation (default ``True``).
+        cache_filename : str or None
+            Cache path.  Auto-generated from ion names if ``None``.
+        force_rerun : bool
+            Ignore an existing cache and recompute (default ``False``).
+
+        Returns
+        -------
+        result : dict
+            Keys: ``d_inverted``, ``d_normal``, ``n_excl_inverted``,
+            ``n_excl_normal``, ``cutoff``, ``shell_ion``, ``target_ion``,
+            ``angle_inverted_range``, ``angle_normal_range``, ``step``.
+        """
+        import MDAnalysis.lib.distances as mdalib
+
+        if step is None:
+            step = self.default_step
+
+        # ---- cache filename ----
+        if cache_filename is None:
+            cache_filename = (
+                f'conditional_dipole_dist_{shell_ion}_shell_{target_ion}_target.pkl'
+            )
+        cache_abs = os.path.abspath(cache_filename)
+
+        # ---- in-memory cache key ----
+        _mem_key = (
+            shell_ion, target_ion,
+            tuple(angle_inverted_range), tuple(angle_normal_range),
+        )
+
+        if (not force_rerun
+                and hasattr(self, '_cond_dipole_dist_cache')
+                and _mem_key in self._cond_dipole_dist_cache):
+            print(f"[cache] Using in-memory result for "
+                  f"{shell_ion}-shell / {target_ion}-target  "
+                  f"(pass force_rerun=True to recompute).")
+            return self._cond_dipole_dist_cache[_mem_key]
+
+        # ---- disk cache ----
+        if not force_rerun and os.path.exists(cache_abs):
+            print(f"[cache] Loading from {cache_abs} …")
+            try:
+                with open(cache_abs, 'rb') as fh:
+                    result = pickle.load(fh)
+                print(f"[cache] ✓ Loaded  "
+                      f"({len(result['d_inverted']):,} inverted, "
+                      f"{len(result['d_normal']):,} normal).")
+                if not hasattr(self, '_cond_dipole_dist_cache'):
+                    self._cond_dipole_dist_cache = {}
+                self._cond_dipole_dist_cache[_mem_key] = result
+                return result
+            except Exception as exc:
+                print(f"[cache] ✗ Load failed ({exc}) — recomputing.")
+
+        # ---- resolve shell ion ----
+        try:
+            shell_ion_grp, _r_shell_solute, _ = self._resolve_ion_atoms_and_radius(shell_ion)
+        except ValueError as exc:
+            print(exc)
+            return None
+
+        # r_shell priority: explicit param > solute radius > RDF S1 > hard-coded default
+        if r_shell is None:
+            r_shell = _r_shell_solute
+        if r_shell is None:
+            # try RDF shell_1 upper boundary for shell_ion as fallback
+            if not (hasattr(self, 'cation_shells_by_type') and
+                    hasattr(self, 'anion_shells_by_type')):
+                self.load_ion_solvation_shells_by_type_from_file()
+            _sh_bounds = self._get_rdf_shell_bounds(shell_ion)
+            if _sh_bounds is not None and 'shell_1' in _sh_bounds:
+                r_shell = _sh_bounds['shell_1'][1]
+                print(f"[r_shell] No solute radius for '{shell_ion}'; "
+                      f"using RDF S1 upper boundary: {r_shell:.2f} Å")
+            else:
+                # species-agnostic hard-coded defaults as last resort
+                _defaults = {'Cl': 3.82, 'Br': 3.90, 'F': 3.50, 'I': 4.10,
+                             'Na': 3.20, 'K': 3.40, 'Li': 2.60, 'Ca': 3.10,
+                             'Mg': 2.60, 'Zn': 2.50}
+                r_shell = _defaults.get(shell_ion)
+                if r_shell is not None:
+                    print(f"[r_shell] Using hard-coded default for '{shell_ion}': "
+                          f"{r_shell:.2f} Å  (pass r_shell= to override)")
+                else:
+                    print(f"No coordination radius for '{shell_ion}' — "
+                          f"cannot define first shell.  "
+                          f"Pass r_shell=<float> as an argument to override.")
+                    return None
+
+        # ---- resolve target ion ----
+        try:
+            target_ion_grp, _, _ = self._resolve_ion_atoms_and_radius(target_ion)
+        except ValueError as exc:
+            print(exc)
+            return None
+
+        # ---- ensure shell boundaries are loaded ----
+        if not (hasattr(self, 'cation_shells_by_type') and
+                hasattr(self, 'anion_shells_by_type')):
+            self.load_ion_solvation_shells_by_type_from_file()
+
+        # ---- determine cutoff ----
+        if cutoff is None:
+            bounds = self._get_rdf_shell_bounds(target_ion)
+            if bounds is not None and 'shell_2' in bounds:
+                cutoff = bounds['shell_2'][1]
+                print(f"[cutoff] RDF-derived S2 upper boundary for "
+                      f"{target_ion}: {cutoff:.2f} Å")
+            elif bounds is not None and 'shell_1' in bounds:
+                cutoff = bounds['shell_1'][1]
+                print(f"[cutoff] S2 not available; using S1 upper boundary "
+                      f"for {target_ion}: {cutoff:.2f} Å")
+            else:
+                cutoff = 1e9
+                print(f"[cutoff] No RDF shells found for '{target_ion}' — "
+                      f"no distance cutoff applied.")
+        else:
+            print(f"[cutoff] User-supplied: {cutoff:.2f} Å")
+
+        print(f"\nShell-defining ion : {shell_ion}  (r_shell = {r_shell:.2f} Å)")
+        print(f"Target ion         : {target_ion}")
+        print(f"Dipole ranges      : inverted {angle_inverted_range}°, "
+              f"normal {angle_normal_range}°")
+        print(f"Frame stride       : {step}")
+
+        same_ion         = (shell_ion == target_ion)
+        d_inverted       = []
+        d_normal         = []
+        n_excl_inverted  = 0
+        n_excl_normal    = 0
+
+        frame_indices = range(0, len(self.universe.trajectory), step)
+
+        for frame_idx in tqdm(
+                frame_indices,
+                desc=f"Cond. dipole dist: {shell_ion}-shell → {target_ion}"):
+
+            self.universe.trajectory[frame_idx]
+            box        = self.universe.trajectory.ts.dimensions
+            target_pos = target_ion_grp.positions   # updated each frame
+
+            for i_sh, sh_atom in enumerate(shell_ion_grp):
+                # PBC-correct shell selection (sphzone is non-PBC)
+                _w_dists   = distance_array(
+                    sh_atom.position[np.newaxis, :],
+                    self.waters.positions,
+                    box=box)[0]
+                shell_wats = self.waters[_w_dists < r_shell]
+                if len(shell_wats) == 0:
+                    continue
+
+                # Exclude self when measuring to the same ion species
+                this_tgt = (np.delete(target_pos, i_sh, axis=0)
+                            if same_ion else target_pos)
+                if this_tgt.shape[0] == 0:
+                    continue
+
+                for water_O in shell_wats:
+                    hydrogens = water_O.residue.atoms.select_atoms(
+                        'name HW* or name H or name H1 or name H2')
+                    if len(hydrogens) < 2:
+                        continue
+
+                    H1 = hydrogens[0].position
+                    H2 = hydrogens[1].position
+                    O  = water_O.position
+
+                    # dipole: O → H-midpoint (normalised)
+                    dipole  = (H1 + H2) / 2.0 - O
+                    d_norm  = np.linalg.norm(dipole)
+                    if d_norm == 0.0:
+                        continue
+                    dipole /= d_norm
+
+                    # reference: shell_ion → O (PBC-corrected, normalised)
+                    raw_vec   = O - sh_atom.position
+                    ion_O_vec = mdalib.minimize_vectors(
+                        raw_vec[np.newaxis, :], box)[0]
+                    ion_O_len = np.linalg.norm(ion_O_vec)
+                    if ion_O_len == 0.0:
+                        continue
+                    ion_O_vec /= ion_O_len
+
+                    cos_a = np.clip(np.dot(dipole, ion_O_vec), -1.0, 1.0)
+                    theta = np.degrees(np.arccos(cos_a))
+
+                    # distance from O to nearest target ion (PBC-corrected)
+                    raw_tgt = this_tgt - O[np.newaxis, :]
+                    tgt_pbc = mdalib.minimize_vectors(raw_tgt, box)
+                    d_tgt   = np.linalg.norm(tgt_pbc, axis=1).min()
+
+                    in_range = d_tgt <= cutoff
+                    lo_i, hi_i = angle_inverted_range
+                    lo_n, hi_n = angle_normal_range
+
+                    if lo_i <= theta <= hi_i:
+                        if in_range:
+                            d_inverted.append(d_tgt)
+                        else:
+                            n_excl_inverted += 1
+                    elif lo_n <= theta <= hi_n:
+                        if in_range:
+                            d_normal.append(d_tgt)
+                        else:
+                            n_excl_normal += 1
+
+        result = dict(
+            d_inverted          = np.array(d_inverted),
+            d_normal            = np.array(d_normal),
+            n_excl_inverted     = n_excl_inverted,
+            n_excl_normal       = n_excl_normal,
+            cutoff              = cutoff,
+            shell_ion           = shell_ion,
+            target_ion          = target_ion,
+            angle_inverted_range= angle_inverted_range,
+            angle_normal_range  = angle_normal_range,
+            step                = step,
+        )
+
+        print(f"\nWithin cutoff ({cutoff:.2f} Å of nearest {target_ion}):")
+        print(f"  Inverted (θ = {angle_inverted_range[0]}–{angle_inverted_range[1]}°): "
+              f"{len(d_inverted):,}")
+        print(f"  Normal   (θ = {angle_normal_range[0]}–{angle_normal_range[1]}°): "
+              f"{len(d_normal):,}")
+        print(f"\nExcluded (beyond cutoff):")
+        print(f"  Inverted: {n_excl_inverted:,}")
+        print(f"  Normal:   {n_excl_normal:,}")
+        if len(d_inverted):
+            print(f"\nMedian distance to nearest {target_ion}:")
+            print(f"  Inverted: {np.median(d_inverted):.2f} Å")
+        if len(d_normal):
+            print(f"  Normal:   {np.median(d_normal):.2f} Å")
+
+        # ---- store in memory ----
+        if not hasattr(self, '_cond_dipole_dist_cache'):
+            self._cond_dipole_dist_cache = {}
+        self._cond_dipole_dist_cache[_mem_key] = result
+
+        # ---- save to disk ----
+        if save_cache:
+            try:
+                with open(cache_abs, 'wb') as fh:
+                    pickle.dump(result, fh, protocol=pickle.HIGHEST_PROTOCOL)
+                print(f"[cache] ✓ Saved to {cache_abs}")
+            except Exception as exc:
+                print(f"[cache] ✗ Save failed: {exc}")
+
+        return result
+
+    # ------------------------------------------------------------------ #
+    #  Conditional dipole–distance: plot                                  #
+    # ------------------------------------------------------------------ #
+
+    def plot_conditional_dipole_distances(
+            self,
+            result,
+            # ---- KDE / histogram ----
+            bw_method=0.12,
+            bins=60,
+            # ---- axes limits ----
+            xlim=(1.5, 14.0),
+            ylim=None,
+            # ---- figure ----
+            figsize=(13, 5),
+            dpi=300,
+            # ---- titles ----
+            show_title=True,
+            title_font_size=12,
+            title_font_weight='normal',
+            suptitle_font_size=12,
+            suptitle_font_weight='normal',
+            # ---- axis labels ----
+            label_font_size=13,
+            label_font_weight='normal',
+            # ---- tick labels ----
+            tick_font_size=11,
+            tick_font_weight='normal',
+            # ---- legend ----
+            show_legend=True,
+            legend_loc='upper right',
+            legend_font_size=9.5,
+            legend_bbox_to_anchor=None,
+            legend_frame_alpha=0.0,
+            # ---- population colours / alphas ----
+            color_inverted='#E06C6C',
+            color_normal='#5B9BD5',
+            alpha_inverted=0.65,
+            alpha_normal=0.45,
+            kde_lw=2.5,
+            # ---- RDF overlay ----
+            overlay_rdf=True,
+            overlay_rdf_hist=False,
+            overlay_rdf_type='ow',
+            rdf_data=None,
+            rdf_fallback_empirical=True,
+            rdf_color='0.4',
+            rdf_lw=1.5,
+            rdf_alpha=0.8,
+            rdf_scale='auto',
+            rdf_label=None,
+            # ---- shell band colours / alphas ----
+            s1_color='orange',
+            s2_color='green',
+            s1_alpha=0.12,
+            s2_alpha=0.10,
+            # ---- output ----
+            save_fig=None,
+            save_combined=False,
+            save_individual=True,
+            show=True):
+        """
+        Plot KDE and histogram of O–target-ion distance for the inverted and
+        normal dipole populations produced by
+        ``compute_conditional_dipole_distances``.
+
+        Shell-boundary bands (S1, S2) are drawn from RDF-derived data stored
+        in ``self.cation_shells_by_type`` / ``self.anion_shells_by_type`` —
+        no hardcoded numbers.
+
+        Parameters
+        ----------
+        result : dict
+            Returned by ``compute_conditional_dipole_distances``.
+        bw_method : float
+            KDE bandwidth for ``scipy.stats.gaussian_kde`` (default 0.12).
+        bins : int
+            Number of histogram bins in the right panel (default 60).
+        xlim : tuple of float
+            x-axis limits in Å (default ``(1.5, 14.0)``).
+        ylim : tuple of float or None
+            y-axis limits applied to both panels.  ``None`` → auto.
+        figsize : tuple of float
+            Figure size ``(width, height)`` in inches (default ``(13, 5)``).
+        dpi : int
+            Resolution for saved figures (default 300).
+        show_title : bool
+            Whether to display panel titles and the suptitle (default True).
+        title_font_size : int
+            Font size for individual panel titles (default 12).
+        title_font_weight : str
+            Font weight for individual panel titles (default ``'normal'``).
+        suptitle_font_size : int
+            Font size for the overall suptitle (default 12).
+        suptitle_font_weight : str
+            Font weight for the overall suptitle (default ``'normal'``).
+        label_font_size : int
+            Font size for axis labels (default 13).
+        label_font_weight : str
+            Font weight for axis labels (default ``'normal'``).
+        tick_font_size : int
+            Font size for tick labels (default 11).
+        tick_font_weight : str
+            Font weight for tick labels (default ``'normal'``).
+        legend_loc : str
+            Matplotlib legend location string (default ``'upper right'``).
+        legend_font_size : float
+            Font size for legend entries (default 9.5).
+        show_legend : bool
+            Whether to draw the legend on both panels (default True).
+        legend_bbox_to_anchor : tuple or None
+            ``bbox_to_anchor`` argument passed to ``ax.legend()``
+            (default None).
+        legend_frame_alpha : float
+            Legend box background opacity; 0.0 = fully transparent (default 0.0).
+        color_inverted : str
+            Colour for the inverted-dipole population (default ``'#E06C6C'``).
+        color_normal : str
+            Colour for the normal H-bond population (default ``'#5B9BD5'``).
+        alpha_inverted : float
+            Histogram fill opacity for inverted population (default 0.65).
+        alpha_normal : float
+            Histogram fill opacity for normal population (default 0.45).
+        kde_lw : float
+            Line width for KDE curves (default 2.5).
+        overlay_rdf : bool
+            Overlay the stored g(r) curve on the KDE panel (default True).
+            Requires ``rdf_r`` / ``rdf_g_r`` to be present in the loaded
+            solvation-shell objects for *target_ion*.
+        overlay_rdf_hist : bool
+            Also overlay g(r) on the histogram panel (default False).
+        rdf_color : str or float
+            Colour for the g(r) line (default ``'0.4'``, medium gray).
+        rdf_lw : float
+            Line width for the g(r) overlay (default 1.5).
+        rdf_alpha : float
+            Opacity of the g(r) line (default 0.8).
+        rdf_scale : float or ``'auto'``
+            Multiplicative scale applied to g(r) before plotting on the KDE
+            y-axis.  ``'auto'`` peak-matches g(r) to the tallest KDE curve
+            within *xlim* (default ``'auto'``).
+        rdf_label : str or None
+            Legend label for the g(r) line.  ``None`` → ``'g(r)  (O → <ion>)'``.
+        rdf_data : tuple of (array-like, array-like) or None
+            Direct ``(r, g_r)`` arrays to overlay instead of looking up from
+            ``cation_shells_by_type`` / ``anion_shells_by_type``.  Useful when
+            the cached shell objects were saved without RDF curve data.
+            ``None`` → use ``_get_rdf_curve(target_ion)`` (default).
+        rdf_fallback_empirical : bool
+            When True (default) and no stored g(r) is found via
+            ``_get_rdf_curve`` or *rdf_data*, fall back to plotting a KDE
+            of the combined inverted + normal distance arrays.  The fallback
+            line is dashed to distinguish it from a true g(r).
+        s1_color : str
+            Fill colour for the S1 shell band (default ``'orange'``).
+        s2_color : str
+            Fill colour for the S2 shell band (default ``'green'``).
+        s1_alpha : float
+            Opacity of the S1 band (default 0.12).
+        s2_alpha : float
+            Opacity of the S2 band (default 0.10).
+        save_fig : str or None
+            Base file path used for saving (e.g. ``'plot.png'``).  ``None`` → not saved.
+        save_combined : bool
+            Save the full 2-panel figure when ``save_fig`` is set (default True).
+        save_individual : bool
+            Also save each panel as a separate file with ``_kde`` / ``_histogram``
+            suffixes appended to the base name (default False).
+        show : bool
+            Call ``plt.show()`` after drawing (default True).
+
+        Returns
+        -------
+        fig : matplotlib Figure
+        axes : ndarray of Axes  (shape ``(2,)``)
+        """
+        from scipy.stats import gaussian_kde
+
+        shell_ion  = result['shell_ion']
+        target_ion = result['target_ion']
+        d_inverted = result['d_inverted']
+        d_normal   = result['d_normal']
+        cutoff     = result['cutoff']
+        angle_inv  = result['angle_inverted_range']
+        angle_nor  = result['angle_normal_range']
+
+        # ---- RDF shell boundaries for the target ion ----
+        if not (hasattr(self, 'cation_shells_by_type') and
+                hasattr(self, 'anion_shells_by_type')):
+            self.load_ion_solvation_shells_by_type_from_file()
+
+        bounds = self._get_rdf_shell_bounds(target_ion)
+        s1     = bounds.get('shell_1') if bounds else None
+        s2     = bounds.get('shell_2') if bounds else None
+
+        if s1:
+            print(f"{target_ion} shell boundaries (RDF-derived): "
+                  f"S1 {s1[0]:.2f}–{s1[1]:.2f} Å"
+                  + (f",  S2 {s2[0]:.2f}–{s2[1]:.2f} Å" if s2 else ""))
+
+        fig, axes = plt.subplots(1, 2, figsize=figsize)
+
+        populations = [
+            (d_inverted,
+             f'Inverted  θ = {angle_inv[0]}–{angle_inv[1]}°',
+             color_inverted, alpha_inverted),
+            (d_normal,
+             f'Normal  θ = {angle_nor[0]}–{angle_nor[1]}°',
+             color_normal, alpha_normal),
+        ]
+
+        # ── legend kwargs shared by both panels ──────────────────────────
+        _leg_kw = dict(fontsize=legend_font_size, loc=legend_loc,
+                       framealpha=legend_frame_alpha)
+        if legend_bbox_to_anchor is not None:
+            _leg_kw['bbox_to_anchor'] = legend_bbox_to_anchor
+
+        # ---- resolve RDF curve(s) once (used by both panels) ----
+        if rdf_data is not None:
+            _rdf_overlays = [(rdf_data[0], rdf_data[1],
+                              rdf_label if rdf_label is not None
+                              else f'g(r)  ({target_ion}\u2013Ow)', '-')]
+        else:
+            _rdf_overlays = self._resolve_rdf_overlays(
+                target_ion, rdf_type=overlay_rdf_type)
+            if rdf_label is not None and _rdf_overlays:
+                # override the first (primary) curve label only
+                r0, g0, _, ls0 = _rdf_overlays[0]
+                _rdf_overlays[0] = (r0, g0, rdf_label, ls0)
+
+        # --- Left panel: KDE curves ---
+        ax = axes[0]
+        _kde_peak = 0.0   # track for auto rdf scaling
+        for i, (d, label, color, _) in enumerate(populations):
+            # Fit KDE on ALL data so edge kernels are not clipped at xlim.
+            d_fit = d[d > 0]
+            if len(d_fit) < 5:
+                print(f"  Skipping KDE for '{label}' — fewer than 5 points.")
+                continue
+            # scipy gaussian_kde: actual kernel width = bw_method * std(data).
+            # Anchoring the effective bandwidth to the xlim window so that
+            # the user-supplied bw_method always means the same resolution
+            # regardless of how wide the full d_fit distribution is.
+            d_ref = d[(d >= xlim[0]) & (d < xlim[1])]
+            if len(d_ref) >= 5 and d_fit.std() > 0:
+                bw_scaled = bw_method * d_ref.std() / d_fit.std()
+            else:
+                bw_scaled = bw_method
+            kde = gaussian_kde(d_fit, bw_method=bw_scaled)
+            # Evaluate only within the requested xlim — no bending artefacts.
+            x   = np.linspace(xlim[0], xlim[1], 600)
+            y   = kde(x)
+            _kde_peak = max(_kde_peak, y.max())
+            ax.plot(x, y, lw=kde_lw, label=label, color=color)
+            # Median from the full data (matches the KDE distribution)
+            med = np.median(d_fit)
+            # only label the inverted-population median in the legend
+            med_label = f'median = {med:.2f} Å' if i == 0 else '_nolegend_'
+            ax.axvline(med, ls='--', lw=1.5, color=color, alpha=0.75,
+                       label=med_label)
+
+        # ---- RDF overlay (KDE panel) ----
+        _rdf_scale_used = 1.0
+        if overlay_rdf and _rdf_overlays:
+            for _ov_r, _ov_g, _ov_lbl, _ov_ls in _rdf_overlays:
+                _mask = (_ov_r >= xlim[0]) & (_ov_r <= xlim[1])
+                _r_plot, _g_plot = _ov_r[_mask], _ov_g[_mask]
+                if len(_g_plot) > 0:
+                    if rdf_scale == 'auto':
+                        _max_g = _g_plot.max() if _g_plot.max() > 0 else 1.0
+                        _rdf_scale_used = _kde_peak / _max_g if _kde_peak > 0 else 1.0
+                    else:
+                        _rdf_scale_used = float(rdf_scale)
+                    ax.plot(_r_plot, _g_plot * _rdf_scale_used,
+                            color=rdf_color, lw=rdf_lw, alpha=rdf_alpha,
+                            label=_ov_lbl, zorder=1, ls=_ov_ls)
+        elif overlay_rdf and rdf_fallback_empirical:
+            # ---- empirical fallback: KDE of combined populations ----
+            d_all = np.concatenate([d_inverted, d_normal])
+            d_all = d_all[(d_all >= xlim[0]) & (d_all < xlim[1])]
+            if len(d_all) >= 5:
+                _kde_all = gaussian_kde(d_all, bw_method=bw_method)
+                _x_all = np.linspace(xlim[0], xlim[1], 600)
+                _y_all = _kde_all(_x_all)
+                if rdf_scale == 'auto':
+                    _max_fb = _y_all.max() if _y_all.max() > 0 else 1.0
+                    _scale_fb = _kde_peak / _max_fb if _kde_peak > 0 else 1.0
+                else:
+                    _scale_fb = float(rdf_scale)
+                _fb_label = rdf_label if rdf_label is not None \
+                    else f'combined  (O → {target_ion})'
+                ax.plot(_x_all, _y_all * _scale_fb,
+                        color=rdf_color, lw=rdf_lw, alpha=rdf_alpha,
+                        label=_fb_label, zorder=1, ls='--')
+                print(f"  No stored g(r) for '{target_ion}'; "
+                      f"using empirical KDE of inverted + normal populations (dashed).")
+        elif overlay_rdf:
+            print(f"  overlay_rdf=True but no g(r) data for '{target_ion}' — skipping.")
+
+        if s1:
+            ax.axvspan(*s1, alpha=s1_alpha, color=s1_color,
+                       label=f'{target_ion} S1 ({s1[0]:.2f}–{s1[1]:.2f} Å)')
+        if s2:
+            ax.axvspan(*s2, alpha=s2_alpha, color=s2_color,
+                       label=f'{target_ion} S2 ({s2[0]:.2f}–{s2[1]:.2f} Å)')
+
+        ax.set_xlabel(f'Distance to nearest {target_ion}  (Å)',
+                      fontsize=label_font_size, fontweight=label_font_weight)
+        ax.set_ylabel('Probability density',
+                      fontsize=label_font_size, fontweight=label_font_weight)
+        if show_title:
+            ax.set_title(
+                f'KDE: water O → nearest {target_ion}\n'
+                f'conditioned on dipole angle  ({shell_ion} first shell)',
+                fontsize=title_font_size, fontweight=title_font_weight)
+        if show_legend:
+            ax.legend(**_leg_kw)
+        ax.set_xlim(*xlim)
+        if ylim is not None:
+            ax.set_ylim(*ylim)
+        ax.tick_params(labelsize=tick_font_size)
+        for lbl in ax.get_xticklabels() + ax.get_yticklabels():
+            lbl.set_fontweight(tick_font_weight)
+
+        # --- Right panel: overlapping histograms ---
+        ax2 = axes[1]
+        for d, label, color, alpha in populations:
+            d_trim = d[(d >= xlim[0]) & (d < xlim[1])]
+            if len(d_trim) == 0:
+                continue
+            ax2.hist(d_trim, bins=bins, density=True, alpha=alpha,
+                     color=color, label=label, edgecolor='none')
+
+        if s1:
+            ax2.axvspan(*s1, alpha=s1_alpha, color=s1_color)
+        if s2:
+            ax2.axvspan(*s2, alpha=s2_alpha, color=s2_color)
+
+        # ---- RDF overlay (histogram panel) ----
+        if overlay_rdf_hist and _rdf_overlays:
+            # compute histogram peak once for scaling
+            _hist_peak = 0.0
+            if rdf_scale == 'auto':
+                for d, _, _, _ in populations:
+                    d_t = d[(d >= xlim[0]) & (d < xlim[1])]
+                    if len(d_t) > 0:
+                        _h, _ = np.histogram(d_t, bins=bins, density=True,
+                                             range=(xlim[0], xlim[1]))
+                        _hist_peak = max(_hist_peak, _h.max())
+            for _ov_r, _ov_g, _ov_lbl, _ov_ls in _rdf_overlays:
+                _mask2 = (_ov_r >= xlim[0]) & (_ov_r <= xlim[1])
+                _r2, _g2 = _ov_r[_mask2], _ov_g[_mask2]
+                if len(_g2) > 0:
+                    if rdf_scale == 'auto':
+                        _max_g2 = _g2.max() if _g2.max() > 0 else 1.0
+                        _scale2 = _hist_peak / _max_g2 if _hist_peak > 0 else 1.0
+                    else:
+                        _scale2 = float(rdf_scale)
+                    ax2.plot(_r2, _g2 * _scale2,
+                             color=rdf_color, lw=rdf_lw, alpha=rdf_alpha,
+                             label=_ov_lbl, zorder=1, ls=_ov_ls)
+        elif overlay_rdf_hist and rdf_fallback_empirical:
+            # ---- empirical fallback (histogram panel) ----
+            d_all_h = np.concatenate([d_inverted, d_normal])
+            d_all_h = d_all_h[(d_all_h >= xlim[0]) & (d_all_h < xlim[1])]
+            if len(d_all_h) >= 5:
+                _kde_all_h = gaussian_kde(d_all_h, bw_method=bw_method)
+                _x_all_h = np.linspace(xlim[0], xlim[1], 600)
+                _y_all_h = _kde_all_h(_x_all_h)
+                if rdf_scale == 'auto':
+                    _hist_peak_fb = 0.0
+                    for d, _, _, _ in populations:
+                        d_t = d[(d >= xlim[0]) & (d < xlim[1])]
+                        if len(d_t) > 0:
+                            _h, _ = np.histogram(d_t, bins=bins, density=True,
+                                                 range=(xlim[0], xlim[1]))
+                            _hist_peak_fb = max(_hist_peak_fb, _h.max())
+                    _max_fb_h = _y_all_h.max() if _y_all_h.max() > 0 else 1.0
+                    _scale_fb_h = _hist_peak_fb / _max_fb_h if _hist_peak_fb > 0 else 1.0
+                else:
+                    _scale_fb_h = float(rdf_scale)
+                _fb_label_h = rdf_label if rdf_label is not None \
+                    else f'combined  (O → {target_ion})'
+                ax2.plot(_x_all_h, _y_all_h * _scale_fb_h,
+                         color=rdf_color, lw=rdf_lw, alpha=rdf_alpha,
+                         label=_fb_label_h, zorder=1, ls='--')
+        elif overlay_rdf_hist:
+            print(f"  overlay_rdf_hist=True but no g(r) data for '{target_ion}' — skipping.")
+
+        ax2.set_xlabel(f'Distance to nearest {target_ion}  (Å)',
+                       fontsize=label_font_size, fontweight=label_font_weight)
+        ax2.set_ylabel('Normalised count',
+                       fontsize=label_font_size, fontweight=label_font_weight)
+        if show_title:
+            ax2.set_title('Histogram comparison',
+                          fontsize=title_font_size, fontweight=title_font_weight)
+        if show_legend:
+            ax2.legend(**_leg_kw)
+        ax2.set_xlim(*xlim)
+        if ylim is not None:
+            ax2.set_ylim(*ylim)
+        ax2.tick_params(labelsize=tick_font_size)
+        for lbl in ax2.get_xticklabels() + ax2.get_yticklabels():
+            lbl.set_fontweight(tick_font_weight)
+
+        s1_str = (f'{s1[0]:.2f}–{s1[1]:.2f} Å' if s1 else 'N/A')
+        s2_str = (f'{s2[0]:.2f}–{s2[1]:.2f} Å' if s2 else 'N/A')
+        _cutoff_str = (f'{cutoff:.2f} Å' if cutoff < 1e8 else 'none')
+        if show_title:
+            plt.suptitle(
+                f'{shell_ion} first-shell waters  →  nearest {target_ion}\n'
+                f'orange = S1 ({s1_str}),  green = S2 ({s2_str}),  '
+                f'cutoff = {_cutoff_str}',
+                fontsize=suptitle_font_size,
+                fontweight=suptitle_font_weight,
+                y=1.02)
+        plt.tight_layout()
+
+        if save_fig:
+            import os
+            base, ext = os.path.splitext(save_fig)
+            ext = ext if ext else '.png'
+
+            if save_combined:
+                plt.savefig(save_fig, dpi=dpi, bbox_inches='tight')
+                print(f"Combined figure saved to {save_fig}")
+
+            if save_individual:
+                fig.canvas.draw()  # ensure renderer is initialised
+                renderer = fig.canvas.get_renderer()
+                from matplotlib.transforms import Bbox
+                panel_names = ['kde', 'histogram']
+                for ax_i, pname in zip(axes, panel_names):
+                    tb = ax_i.get_tightbbox(renderer)
+                    if tb is None:
+                        continue
+                    bbox_in = tb.transformed(fig.dpi_scale_trans.inverted())
+                    ind_fname = f'{base}_{pname}{ext}'
+                    fig.savefig(ind_fname, dpi=dpi, bbox_inches=bbox_in)
+                    print(f"  Individual panel saved: {ind_fname}")
+
+        if show:
+            plt.show()
+
+        return fig, axes
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # Shell visualisation helpers (Options 1–3)
+    # ══════════════════════════════════════════════════════════════════════════
+
+    @staticmethod
+    def _min_image_disp(pos, ref, box_lengths):
+        """Return minimum-image displacement(s) of ``pos`` relative to ``ref``.
+
+        Parameters
+        ----------
+        pos : ndarray, shape (3,) or (N, 3)
+        ref : ndarray, shape (3,)
+        box_lengths : ndarray, shape (3,)
+
+        Returns
+        -------
+        disp : ndarray, same shape as ``pos``
+        """
+        disp = pos - ref
+        disp -= box_lengths * np.round(disp / box_lengths)
+        return disp
+
+    def _resolve_ion_shell(self, ion_type, shell):
+        """Return ``(ion_group, ion_category, s_start, s_end)`` or ``None``."""
+        if not (hasattr(self, 'cation_shells_by_type') or
+                hasattr(self, 'anion_shells_by_type')):
+            print("Shell data not found. Run determine_ion_solvation_shells_by_type() first.")
+            return None
+
+        cation_types = self._get_unique_ion_types(self.cations)
+        anion_types  = self._get_unique_ion_types(self.anions)
+
+        if ion_type is None:
+            ion_type = next(iter(cation_types)) if cation_types else next(iter(anion_types))
+
+        if ion_type in cation_types:
+            ion_group    = cation_types[ion_type]
+            shell_obj    = self.cation_shells_by_type.get(ion_type)
+            ion_category = 'cation'
+        elif ion_type in anion_types:
+            ion_group    = anion_types[ion_type]
+            shell_obj    = self.anion_shells_by_type.get(ion_type)
+            ion_category = 'anion'
+        else:
+            print(f"Ion type '{ion_type}' not found in system.")
+            return None
+
+        shell_key = f'shell_{shell}'
+        if shell_obj is None or shell_key not in shell_obj.data:
+            print(f"No {shell_key} data for {ion_type}.")
+            return None
+
+        s_start, s_end = shell_obj.data[shell_key]
+        return ion_group, ion_category, s_start, s_end
+
+    def _frame_indices_for_step(self, step):
+        """Return the list of trajectory frame indices respecting debug slicing."""
+        step = step or 1
+        if hasattr(self, '_debug_frame_indices') and self._debug_frame_indices is not None:
+            return list(self._debug_frame_indices[::step])
+        return list(range(0, len(self.universe.trajectory), step))
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Option 1 – distance vs. time line plot
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def plot_mg_water_distance_timeseries(
+            self,
+            ion_type=None,
+            shell=1,
+            ion_indices=None,
+            n_ions=4,
+            step=1,
+            dt_ps=1.0,
+            time_unit='ps',
+            figsize=None,
+            save_fig=None,
+            dpi=150,
+            show=True):
+        """Plot PBC-corrected ion–water distance vs. time for first-shell waters.
+
+        For each selected ion the first-shell waters are identified at the
+        first analysis frame; their distance to that ion is tracked with full
+        PBC correction at every subsequent frame.  A dashed horizontal line
+        marks the shell outer cutoff.
+
+        This is the fastest sanity check for the residence-time tracking: if
+        the waters genuinely never leave, every line will stay below the cutoff
+        for the entire trajectory.
+
+        Parameters
+        ----------
+        ion_type : str or None
+            Ion type (e.g. 'MG', 'NA').  None → first available cation.
+        shell : int
+            Shell number to use for cutoff (default 1).
+        ion_indices : list of int or None
+            0-based local indices within the ion AtomGroup.
+            None → first ``n_ions`` ions.
+        n_ions : int
+            Ions to plot when ``ion_indices`` is None (default 4).
+        step : int
+            Trajectory stride.
+        dt_ps : float
+            Picoseconds per frame (for the time axis).
+        time_unit : str
+            ``'ps'`` or ``'ns'``.
+        figsize : tuple or None
+        save_fig : str or None
+        dpi : int
+        show : bool
+
+        Returns
+        -------
+        fig, axes : matplotlib Figure and ndarray of Axes
+        """
+        result = self._resolve_ion_shell(ion_type, shell)
+        if result is None:
+            return None, None
+        ion_group, _, s_start, s_end = result
+        if ion_type is None:
+            ion_type = ion_group[0].name
+
+        n_total = len(ion_group)
+        if ion_indices is None:
+            ion_indices = list(range(min(n_ions, n_total)))
+        else:
+            ion_indices = [i for i in ion_indices if i < n_total]
+
+        frame_indices = self._frame_indices_for_step(step)
+        n_frames      = len(frame_indices)
+
+        # ── identify first-shell waters at frame 0 ────────────────────────
+        self.universe.trajectory[frame_indices[0]]
+        dims0   = self.universe.dimensions
+        w_pos0  = self.waters.positions
+        tracked = {}   # {ion_local: [water_local, ...]}
+
+        print(f"Identifying first-shell waters at frame {frame_indices[0]} …")
+        for i_local in ion_indices:
+            ion_pos = ion_group[i_local].position
+            D0      = distance_array(ion_pos[np.newaxis, :], w_pos0, box=dims0)[0]
+            in_sh   = np.where((D0 >= s_start) & (D0 < s_end))[0]
+            tracked[i_local] = in_sh.tolist()
+            print(f"  {ion_type}[{i_local}]: {len(in_sh)} shell waters "
+                  f"(d = {D0[in_sh].min():.2f}–{D0[in_sh].max():.2f} Å)")
+
+        # ── allocate distance arrays ──────────────────────────────────────
+        dist_data = {i: np.full((len(tracked[i]), n_frames), np.nan)
+                     for i in ion_indices}
+
+        # ── trajectory pass ───────────────────────────────────────────────
+        print(f"Tracking over {n_frames} frames …")
+        for f_idx, frame_no in enumerate(tqdm(frame_indices, desc="dist-timeseries")):
+            self.universe.trajectory[frame_no]
+            dims  = self.universe.dimensions
+            w_pos = self.waters.positions
+            for i_local in ion_indices:
+                if not tracked[i_local]:
+                    continue
+                ion_pos = ion_group[i_local].position
+                D = distance_array(ion_pos[np.newaxis, :], w_pos, box=dims)[0]
+                for k, w_local in enumerate(tracked[i_local]):
+                    dist_data[i_local][k, f_idx] = D[w_local]
+
+        # ── time axis ─────────────────────────────────────────────────────
+        raw_times = np.array(frame_indices) * dt_ps
+        if time_unit == 'ns':
+            times  = raw_times / 1000.0
+            xlabel = 'Time (ns)'
+        else:
+            times  = raw_times
+            xlabel = 'Time (ps)'
+
+        # ── plot ──────────────────────────────────────────────────────────
+        n_panel = len(ion_indices)
+        ncols   = min(2, n_panel)
+        nrows   = (n_panel + ncols - 1) // ncols
+        if figsize is None:
+            figsize = (7 * ncols, 4 * nrows)
+
+        fig, axes = plt.subplots(nrows, ncols, figsize=figsize, squeeze=False)
+        axes_flat = axes.flatten()
+        cmap_tab  = plt.cm.tab10
+
+        for panel_idx, i_local in enumerate(ion_indices):
+            ax  = axes_flat[panel_idx]
+            n_w = len(tracked[i_local])
+            for k in range(n_w):
+                ax.plot(times, dist_data[i_local][k, :],
+                        color=cmap_tab(k % 10), alpha=0.85, lw=0.8,
+                        label=f'water {tracked[i_local][k]}')
+            ax.axhline(s_end,   color='red',    ls='--', lw=1.5, label=f'cutoff {s_end:.2f} Å')
+            if s_start > 0:
+                ax.axhline(s_start, color='orange', ls='--', lw=1.0)
+            ax.set_title(f'{ion_type} ion #{i_local}  ({n_w} shell waters)', fontsize=11)
+            ax.set_xlabel(xlabel, fontsize=10)
+            ax.set_ylabel('Distance (Å)', fontsize=10)
+            if n_w <= 10:
+                ax.legend(fontsize=7, ncol=2)
+            ax.set_ylim(bottom=0)
+
+        for j in range(n_panel, len(axes_flat)):
+            axes_flat[j].set_visible(False)
+
+        plt.suptitle(
+            f'{ion_type} first-shell water distances vs. time  (dt={dt_ps} {time_unit}/frame)',
+            fontsize=12, y=1.01)
+        plt.tight_layout()
+
+        if save_fig:
+            plt.savefig(save_fig, dpi=dpi, bbox_inches='tight')
+            print(f"Saved: {save_fig}")
+        if show:
+            plt.show()
+
+        return fig, axes
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Option 2 – shell occupancy heatmap
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def plot_shell_occupancy_heatmap(
+            self,
+            ion_type=None,
+            shell=1,
+            ion_indices=None,
+            n_ions=4,
+            step=1,
+            dt_ps=1.0,
+            time_unit='ps',
+            track_extra_cutoff=1.5,
+            cmap='plasma_r',
+            vmax=None,
+            figsize=None,
+            save_fig=None,
+            dpi=150,
+            show=True):
+        """Shell occupancy heatmap: distance of each tracked water vs. time.
+
+        For each selected ion a 2D image is shown where:
+
+        * **x-axis** – simulation time
+        * **y-axis** – water molecules ranked by distance at the first frame
+          (those within ``s_end + track_extra_cutoff`` are tracked)
+        * **colour** – PBC-corrected distance to the ion
+        * **white dashed line** – boundary between in-shell and out-of-shell
+          waters at t=0
+
+        For Mg²⁺ you will see a stable block of 6 water rows at ~2.07 Å
+        for the entire simulation, confirming no exchange.  For Na⁺ you will
+        see water rows appearing, fading, and being replaced.
+
+        Parameters
+        ----------
+        ion_type : str or None
+        shell : int
+        ion_indices : list of int or None
+        n_ions : int
+        step : int
+        dt_ps : float
+        time_unit : str  (``'ps'`` or ``'ns'``)
+        track_extra_cutoff : float
+            Waters within ``s_end + track_extra_cutoff`` Å at the first frame
+            are tracked (default 1.5 Å).
+        cmap : str
+            Matplotlib colormap (default ``'plasma_r'``).
+        vmax : float or None
+            Upper distance for colour scale.  None → ``s_end + track_extra_cutoff``.
+        figsize : tuple or None
+        save_fig : str or None
+        dpi : int
+        show : bool
+
+        Returns
+        -------
+        fig, axes : matplotlib Figure and ndarray of Axes
+        """
+        result = self._resolve_ion_shell(ion_type, shell)
+        if result is None:
+            return None, None
+        ion_group, _, s_start, s_end = result
+        if ion_type is None:
+            ion_type = ion_group[0].name
+
+        n_total = len(ion_group)
+        if ion_indices is None:
+            ion_indices = list(range(min(n_ions, n_total)))
+        else:
+            ion_indices = [i for i in ion_indices if i < n_total]
+
+        frame_indices = self._frame_indices_for_step(step)
+        n_frames      = len(frame_indices)
+        track_cutoff  = s_end + track_extra_cutoff
+        if vmax is None:
+            vmax = track_cutoff
+
+        # ── identify tracked waters at frame 0 ────────────────────────────
+        self.universe.trajectory[frame_indices[0]]
+        dims0  = self.universe.dimensions
+        w_pos0 = self.waters.positions
+
+        tracked = {}
+        print(f"Identifying tracked waters (within {track_cutoff:.2f} Å) at frame {frame_indices[0]} …")
+        for i_local in ion_indices:
+            ion_pos = ion_group[i_local].position
+            D0      = distance_array(ion_pos[np.newaxis, :], w_pos0, box=dims0)[0]
+            in_rng  = np.where(D0 < track_cutoff)[0]
+            order   = np.argsort(D0[in_rng])
+            tracked[i_local] = in_rng[order].tolist()
+            n_sh = int((D0 < s_end).sum())
+            print(f"  {ion_type}[{i_local}]: {len(tracked[i_local])} tracked waters "
+                  f"({n_sh} in shell at frame 0)")
+
+        # ── allocate 2D distance matrices ─────────────────────────────────
+        heatmaps = {i: np.full((len(tracked[i]), n_frames), np.nan)
+                    for i in ion_indices}
+
+        # ── trajectory pass ───────────────────────────────────────────────
+        print(f"Building heatmaps over {n_frames} frames …")
+        for f_idx, frame_no in enumerate(tqdm(frame_indices, desc="heatmap")):
+            self.universe.trajectory[frame_no]
+            dims  = self.universe.dimensions
+            w_pos = self.waters.positions
+            for i_local in ion_indices:
+                if not tracked[i_local]:
+                    continue
+                ion_pos = ion_group[i_local].position
+                D = distance_array(ion_pos[np.newaxis, :], w_pos, box=dims)[0]
+                for k, w_local in enumerate(tracked[i_local]):
+                    heatmaps[i_local][k, f_idx] = D[w_local]
+
+        # ── time axis ─────────────────────────────────────────────────────
+        raw_times = np.array(frame_indices) * dt_ps
+        if time_unit == 'ns':
+            times  = raw_times / 1000.0
+            xlabel = 'Time (ns)'
+        else:
+            times  = raw_times
+            xlabel = 'Time (ps)'
+
+        t_min, t_max = times[0], times[-1]
+
+        # ── plot ──────────────────────────────────────────────────────────
+        n_panel = len(ion_indices)
+        ncols   = min(2, n_panel)
+        nrows   = (n_panel + ncols - 1) // ncols
+        if figsize is None:
+            max_n_w  = max(len(tracked[i]) for i in ion_indices)
+            figsize  = (8 * ncols, max(4, 0.3 * max_n_w) * nrows)
+
+        fig, axes = plt.subplots(nrows, ncols, figsize=figsize, squeeze=False)
+        axes_flat = axes.flatten()
+
+        for panel_idx, i_local in enumerate(ion_indices):
+            ax   = axes_flat[panel_idx]
+            data = heatmaps[i_local]   # (n_w, n_frames)
+            n_w  = data.shape[0]
+
+            im = ax.imshow(
+                data,
+                aspect='auto',
+                origin='lower',
+                extent=[t_min, t_max, -0.5, n_w - 0.5],
+                vmin=0, vmax=vmax,
+                cmap=cmap,
+                interpolation='nearest',
+            )
+
+            # dashed white line at the boundary between in-shell and out-of-shell
+            n_in_shell = int(np.sum(heatmaps[i_local][:, 0] < s_end))
+            ax.axhline(n_in_shell - 0.5, color='white', ls='--', lw=1.5,
+                       label=f'cutoff {s_end:.2f} Å  (n={n_in_shell})')
+
+            plt.colorbar(im, ax=ax, label='Distance (Å)', shrink=0.8)
+            ax.set_title(f'{ion_type} ion #{i_local}  ({n_w} tracked waters)', fontsize=11)
+            ax.set_xlabel(xlabel, fontsize=10)
+            ax.set_ylabel('Water rank (sorted by initial distance)', fontsize=9)
+            ax.legend(fontsize=8, loc='upper right')
+
+        for j in range(n_panel, len(axes_flat)):
+            axes_flat[j].set_visible(False)
+
+        plt.suptitle(
+            f'{ion_type} shell occupancy heatmap  '
+            f'(colour = distance Å, white dashed = {s_end:.2f} Å cutoff)',
+            fontsize=12, y=1.01)
+        plt.tight_layout()
+
+        if save_fig:
+            plt.savefig(save_fig, dpi=dpi, bbox_inches='tight')
+            print(f"Saved: {save_fig}")
+        if show:
+            plt.show()
+
+        return fig, axes
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Option 3 – VMD-ready XYZ trajectories (PBC-unwrapped, ion-centred)
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def write_shell_trajectory_vmd(
+            self,
+            ion_type=None,
+            shell=1,
+            ion_indices=None,
+            n_ions=4,
+            step=1,
+            dt_ps=1.0,
+            out_dir='.',
+            prefix='shell',
+            include_hydrogens=True,
+            mol_spacing=10.0):
+        """Write PBC-unwrapped first-shell trajectories as XYZ files for VMD.
+
+        For each selected ion, identifies its first-shell waters at frame 0
+        and writes a **multi-frame XYZ** file.  At every frame the ion is
+        placed at the origin; water positions are expressed as minimum-image
+        displacements from the ion, so the hydration cage stays centred and
+        does not jump across periodic boundaries.
+
+        A VMD TCL loader script ``<prefix>_vmd_load.tcl`` is written to
+        ``out_dir``.  Source it in the VMD console with::
+
+            source /path/to/shell_vmd_load.tcl
+
+        Parameters
+        ----------
+        ion_type : str or None
+            Ion type (e.g. ``'MG'``, ``'NA'``).  None → first cation.
+        shell : int
+            Shell number (default 1).
+        ion_indices : list of int or None
+            0-based local ion indices.  None → first ``n_ions``.
+        n_ions : int
+            Ions to export when ``ion_indices`` is None (default 4).
+        step : int
+            Trajectory stride (default 1 = every frame).
+        dt_ps : float
+            Picoseconds per frame (written into XYZ comment lines).
+        out_dir : str
+            Output directory (created if necessary).
+        prefix : str
+            File prefix.  E.g. ``'shell'`` → ``shell_MG_0.xyz``.
+        include_hydrogens : bool
+            Also include the two H atoms of each shell water.
+            Requires that water H atoms share the same residue as OW.
+            Default True.
+        mol_spacing : float
+            Separation in Å between adjacent shell molecules in the VMD
+            scene (x-axis translation).  Default 10.0.
+
+        Returns
+        -------
+        list of str
+            Absolute paths of the XYZ files written.
+
+        Notes
+        -----
+        A coordination report is printed to the console and saved as
+        ``<prefix>_<ion_type>_coordination.txt``.  It lists each ion's
+        global MDAnalysis atom index (= VMD ``index`` keyword), plus the
+        O and H indices of every shell water identified at frame 0.
+        Use the printed ``index …`` selection strings to investigate
+        residence directly in the original GROMACS trajectory in VMD
+        without needing the generated TCL script.
+        """
+        import os
+
+        result = self._resolve_ion_shell(ion_type, shell)
+        if result is None:
+            return []
+        ion_group, _, s_start, s_end = result
+        if ion_type is None:
+            ion_type = ion_group[0].name
+
+        os.makedirs(out_dir, exist_ok=True)
+
+        n_total = len(ion_group)
+        if ion_indices is None:
+            ion_indices = list(range(min(n_ions, n_total)))
+        else:
+            ion_indices = [i for i in ion_indices if i < n_total]
+
+        frame_indices = self._frame_indices_for_step(step)
+        n_frames      = len(frame_indices)
+
+        # ── identify first-shell waters at frame 0 ────────────────────────
+        self.universe.trajectory[frame_indices[0]]
+        dims0  = self.universe.dimensions
+        w_pos0 = self.waters.positions
+
+        tracked = {}
+        print(f"Identifying first-shell waters at frame {frame_indices[0]} …")
+        for i_local in ion_indices:
+            ion_pos = ion_group[i_local].position
+            D0      = distance_array(ion_pos[np.newaxis, :], w_pos0, box=dims0)[0]
+            in_sh   = np.where((D0 >= s_start) & (D0 < s_end))[0]
+            tracked[i_local] = in_sh.tolist()
+            print(f"  {ion_type}[{i_local}]: {len(in_sh)} shell waters")
+
+        # H-atom map for shell waters (if requested)
+        h_map = {}
+        if include_hydrogens:
+            for i_local in ion_indices:
+                for w_local in tracked[i_local]:
+                    ow_atom = self.waters[w_local]
+                    h_atoms = ow_atom.residue.atoms.select_atoms(
+                        'name HW1 HW2 H1 H2 H HW')
+                    h_map[w_local] = [a.index for a in h_atoms]
+
+        # ── coordination report (console + text file) ────────────────────
+        _SEP  = '═' * 68
+        _THIN = '─' * 68
+        report_lines = []
+        for i_local in ion_indices:
+            ion_atom = ion_group[i_local]
+            ion_gidx = ion_atom.index          # 0-based; use VMD keyword "index"
+            w_locals = tracked[i_local]
+
+            report_lines.append(_SEP)
+            report_lines.append(
+                f'  {ion_type}[{i_local}]  '
+                f'global atom index = {ion_gidx}  '
+                f'(VMD: index {ion_gidx})')
+            report_lines.append(
+                f'  Shell {shell}  |  '
+                f'{s_start:.3f} – {s_end:.3f} Å  |  '
+                f'CN = {len(w_locals)} waters  '
+                f'(identified at frame {frame_indices[0]})')
+            report_lines.append(_THIN)
+
+            all_sel_idx = [ion_gidx]
+            resids_seen = []
+
+            if w_locals:
+                report_lines.append(
+                    f'  {"#":>4}  {"ResID":>6}  {"ResName":>7}  '
+                    f'{"O_idx":>7}  H_indices')
+                for k, w_local in enumerate(w_locals):
+                    ow   = self.waters[w_local]
+                    o_gi = ow.index
+                    rid  = ow.resid
+                    rnm  = ow.resname
+                    h_gi = h_map.get(w_local, [])
+                    h_str = '  '.join(str(x) for x in h_gi) if h_gi else '(not exported)'
+                    report_lines.append(
+                        f'  {k:>4}  {rid:>6}  {rnm:>7}  {o_gi:>7}  {h_str}')
+                    all_sel_idx.extend([o_gi] + h_gi)
+                    resids_seen.append(rid)
+            else:
+                report_lines.append('  (no shell waters found at this frame)')
+
+            report_lines.append(_THIN)
+            idx_sel   = ' '.join(str(x) for x in all_sel_idx)
+            resid_sel = ' '.join(str(r) for r in resids_seen)
+            report_lines.append(
+                f'  VMD select (all atoms):  index {idx_sel}')
+            if resids_seen:
+                report_lines.append(
+                    f'  VMD select (residues):   resid {resid_sel}')
+            report_lines.append(_SEP)
+            report_lines.append('')
+
+        report_text = '\n'.join(report_lines)
+        print()
+        print(report_text)
+
+        os.makedirs(out_dir, exist_ok=True)
+        report_path = os.path.join(out_dir, f'{prefix}_{ion_type}_coordination.txt')
+        with open(report_path, 'w') as _rf:
+            _rf.write(
+                f'# Coordination report — {ion_type} shell {shell}\n'
+                f'# Generated by EquilibriumAnalysisOptimized.write_shell_trajectory_vmd\n'
+                f'# Atom indices are 0-based (MDAnalysis convention).\n'
+                f'# In VMD use the "index" selection keyword (NOT "serial") to match.\n'
+                f'# Frame used for identification: {frame_indices[0]}  (stride step={step})\n\n')
+            _rf.write(report_text)
+        print(f'Coordination report written: {os.path.abspath(report_path)}\n')
+
+        # ── element symbol map ────────────────────────────────────────────
+        ion_elem = {'MG': 'Mg', 'NA': 'Na', 'CL': 'Cl', 'CA': 'Ca',
+                    'K': 'K',   'ZN': 'Zn', 'FE': 'Fe'}
+        ion_sym  = ion_elem.get(ion_type.upper(), ion_type.capitalize())
+
+        # ── write one XYZ per ion ─────────────────────────────────────────
+        written_files = []
+        for i_local in ion_indices:
+            w_locals = tracked[i_local]
+            n_w = len(w_locals)
+            if n_w == 0:
+                print(f"  {ion_type}[{i_local}]: no shell waters — skipping")
+                continue
+
+            n_h = sum(len(h_map.get(wl, [])) for wl in w_locals) if include_hydrogens else 0
+            n_atoms = 1 + n_w + n_h
+
+            fname = os.path.join(out_dir, f'{prefix}_{ion_type}_{i_local}.xyz')
+            written_files.append(os.path.abspath(fname))
+            print(f"  Writing {fname}  ({n_atoms} atoms/frame × {n_frames} frames) …")
+
+            with open(fname, 'w') as fh:
+                for f_idx, frame_no in enumerate(tqdm(
+                        frame_indices, desc=f'{ion_type}[{i_local}]', leave=False)):
+                    self.universe.trajectory[frame_no]
+                    dims    = self.universe.dimensions[:3].astype(float)
+                    ion_pos = ion_group[i_local].position.astype(float)
+                    w_pos   = self.waters.positions
+
+                    fh.write(f'{n_atoms}\n')
+                    fh.write(f'frame={frame_no} time={frame_no * dt_ps:.2f}ps '
+                             f'{ion_type}[{i_local}] ion-centred PBC-unwrapped\n')
+
+                    # ion at origin
+                    fh.write(f'{ion_sym}  0.000000  0.000000  0.000000\n')
+
+                    # shell water oxygens — minimum image relative to ion
+                    for w_local in w_locals:
+                        disp = self._min_image_disp(
+                            w_pos[w_local].astype(float), ion_pos, dims)
+                        fh.write(f'O  {disp[0]:10.6f}  {disp[1]:10.6f}  {disp[2]:10.6f}\n')
+
+                    # hydrogen atoms (optional)
+                    if include_hydrogens:
+                        for w_local in w_locals:
+                            for h_idx in h_map.get(w_local, []):
+                                h_pos = self.universe.atoms[h_idx].position.astype(float)
+                                disp_h = self._min_image_disp(h_pos, ion_pos, dims)
+                                fh.write(
+                                    f'H  {disp_h[0]:10.6f}  {disp_h[1]:10.6f}  {disp_h[2]:10.6f}\n')
+
+        # ── VMD loader script ─────────────────────────────────────────────
+        tcl_path = os.path.join(out_dir, f'{prefix}_vmd_load.tcl')
+        with open(tcl_path, 'w') as fh:
+            fh.write('# VMD loader — generated by EquilibriumAnalysisOptimized\n')
+            fh.write(f'# source this file in the VMD console:\n')
+            fh.write(f'#   source {os.path.abspath(tcl_path)}\n\n')
+            fh.write('color Display Background white\n')
+            fh.write('display projection Orthographic\n\n')
+
+            for mol_idx, xyz_path in enumerate(written_files):
+                dx = mol_idx * mol_spacing
+                base_name = os.path.basename(xyz_path)
+                fh.write(f'# ── molecule {mol_idx}: {base_name} (offset x={dx:.1f} Å) ──\n')
+                fh.write(f'mol new {{{xyz_path}}} type xyz waitfor all\n')
+                fh.write(f'mol rename top "{base_name}"\n')
+                # Translate this shell so it does not overlap the previous one
+                fh.write(f'molinfo top set global_matrix ')
+                fh.write(f'{{{{1 0 0 {dx:.1f}}} {{0 1 0 0}} {{0 0 1 0}} {{0 0 0 1}}}}\n')
+                # Rep 0 – ion at origin (large sphere, green)
+                fh.write(f'mol modselect 0 top "index 0"\n')
+                fh.write(f'mol modstyle  0 top VDW 1.0 12\n')
+                fh.write(f'mol modcolor  0 top ColorID 1\n')   # green = ion
+                # Rep 1 – water molecules: CPK ball-and-stick, element colours
+                # VMD draws O-H bonds automatically; O=red, H=white
+                fh.write(f'mol addrep top\n')
+                fh.write(f'mol modselect 1 top "not index 0"\n')
+                fh.write(f'mol modstyle  1 top CPK 0.6 0.3 12 12\n')
+                fh.write(f'mol modcolor  1 top Element\n')
+                fh.write(f'\n')
+
+            fh.write('# Fix all molecules (no auto-rotation)\n')
+            fh.write('foreach mol [molinfo list] { mol fix $mol }\n')
+
+        abs_tcl = os.path.abspath(tcl_path)
+        print(f"\nVMD loader script written: {abs_tcl}")
+        print(f"In VMD console run:  source {{{abs_tcl}}}")
+        print(f"Written {len(written_files)} XYZ file(s):")
+        for f in written_files:
+            print(f"  {f}")
+
+        return written_files
+

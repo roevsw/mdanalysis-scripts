@@ -6,6 +6,8 @@ import hashlib
 import os
 import math
 import re
+import json
+import pandas as pd
 
 import MDAnalysis as mda
 from MDAnalysis.analysis import distances, contacts
@@ -27,6 +29,15 @@ from sklearn.cluster import DBSCAN
 
 import warnings
 warnings.filterwarnings('ignore')
+
+# The solvation_shells package (equilibrium_analysis, utils) sits next to my_scripts/ in this
+# repository; find it relative to this file so no machine-specific path is needed.
+import sys as _sys, os as _os
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_PKG_DIR = _os.path.join(_REPO_ROOT, "solvation_shells")
+for _p in (_PKG_DIR, _REPO_ROOT):
+    if _p not in _sys.path:
+        _sys.path.append(_p)
 
 from utils.linear_algebra import *
 from utils.file_rw import vdW_radii
@@ -291,8 +302,6 @@ class MolecularAnalysis:
         
         # If lists provided, calculate multiple RDFs and return dictionary
         if is_group1_list or is_group2_list:
-            print("🔄 Batch RDF calculation mode activated")
-            
             # Convert single strings to lists for uniform handling
             group1_list = group1_sel if is_group1_list else [group1_sel]
             group2_list = group2_sel if is_group2_list else [group2_sel]
@@ -300,6 +309,8 @@ class MolecularAnalysis:
             results_dict = {}
             total_rdfs = len(group1_list) * len(group2_list)
             current_rdf = 0
+            
+            print(f"Calculating {total_rdfs} RDFs...")
             
             # Calculate all combinations
             for g1_sel in group1_list:
@@ -312,9 +323,6 @@ class MolecularAnalysis:
                     label = f"{g1_label}-{g2_label}"
                     
                     current_rdf += 1
-                    print(f"\n[{current_rdf}/{total_rdfs}] Calculating RDF: {label}")
-                    print(f"  Group 1: {g1_sel}")
-                    print(f"  Group 2: {g2_sel}")
                     
                     # Recursively call this function with single strings
                     # This ensures caching still works for each individual RDF
@@ -333,8 +341,7 @@ class MolecularAnalysis:
                     
                     results_dict[label] = rdf_result
             
-            print(f"\n✅ Batch RDF calculation complete! Generated {len(results_dict)} RDFs")
-            print(f"   Labels: {list(results_dict.keys())}")
+            print(f"Generated {len(results_dict)} RDFs")
             return results_dict
         
         # Original single RDF calculation (backward compatible)
@@ -350,33 +357,42 @@ class MolecularAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing RDF cache: {cache_file}")
             try:
-                print("   Loading cached RDF results...")
                 cached_data = np.load(cache_file, allow_pickle=True)
                 
                 # Reconstruct results object
                 class RDFResults:
-                    def __init__(self, bins, rdf, count, edges):
+                    def __init__(self, bins, rdf, count=None, edges=None):
                         self.bins = bins
                         self.rdf = rdf
                         self.count = count
                         self.edges = edges
+
+                # Backward/forward compatible cache loading
+                bins = cached_data['bins']
+                rdf_vals = cached_data['rdf']
+                count = cached_data['count'] if 'count' in cached_data.files else None
+                if 'edges' in cached_data.files:
+                    edges = cached_data['edges']
+                else:
+                    # Reconstruct edges if not stored (older/newer cache variants)
+                    if len(bins) > 1:
+                        bw = bins[1] - bins[0]
+                    else:
+                        bw = bin_width
+                    edges = np.concatenate(([bins[0] - bw / 2.0], bins + bw / 2.0))
                 
                 results = RDFResults(
-                    bins=cached_data['bins'],
-                    rdf=cached_data['rdf'],
-                    count=cached_data['count'],
-                    edges=cached_data['edges']
+                    bins=bins,
+                    rdf=rdf_vals,
+                    count=count,
+                    edges=edges
                 )
                 
-                print(f"   ✅ Loaded cached RDF successfully!")
-                print(f"   RDF range: {results.bins[0]:.2f} - {results.bins[-1]:.2f} Å")
                 return results
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to load cache: {e}")
-                print(f"   Recalculating RDF...")
+                print(f"Cache load failed: {e}")
         
         # Perform RDF calculation
         group1 = self.universe.select_atoms(group1_sel)
@@ -398,26 +414,1540 @@ class MolecularAnalysis:
         
         # Save to cache if requested
         if save_cache:
-            print(f"\n💾 Saving RDF to cache: {cache_file}")
             try:
-                np.savez(cache_file,
-                        bins=results.bins,
-                        rdf=results.rdf,
-                        count=results.count,
-                        edges=results.edges,
-                        # Metadata
-                        group1_sel=group1_sel,
-                        group2_sel=group2_sel,
-                        bin_width=bin_width,
-                        range=range,
-                        step=step,
-                        center_method=center_method,
-                        normalize=normalize)
-                print(f"   ✅ Cache saved successfully!")
-                print(f"   📁 File: {cache_file}")
+                cache_payload = {
+                    'bins': results.bins,
+                    'rdf': results.rdf,
+                    # Metadata
+                    'group1_sel': group1_sel,
+                    'group2_sel': group2_sel,
+                    'bin_width': bin_width,
+                    'range': range,
+                    'step': step,
+                    'center_method': center_method,
+                    'normalize': normalize,
+                }
+
+                # Optional attributes may be absent depending on RDF backend/version
+                if hasattr(results, 'count') and results.count is not None:
+                    cache_payload['count'] = results.count
+
+                if hasattr(results, 'edges') and results.edges is not None:
+                    cache_payload['edges'] = results.edges
+                else:
+                    # Reconstruct edges from bins for portability
+                    bins = np.asarray(results.bins)
+                    if len(bins) > 1:
+                        bw = bins[1] - bins[0]
+                    else:
+                        bw = bin_width
+                    cache_payload['edges'] = np.concatenate(([bins[0] - bw / 2.0], bins + bw / 2.0))
+
+                np.savez(cache_file, **cache_payload)
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
-                print(f"   Continuing without cache...")
+                print(f"Cache save failed: {e}")
+        
+        return results
+
+    def analyze_rdf_peaks(self, rdf_data, pairs_to_analyze=None, distance_range=None, 
+                         min_prominence=0.05, min_height=None, min_distance=None,
+                         save_cache=True, cache_file=None, force_rerun=False,
+                         return_dataframe=True):
+        '''
+        Analyze peaks in RDF data: extract peak positions, heights, FWHM, and areas.
+        
+        This method identifies peaks using scipy.signal.find_peaks and calculates
+        detailed statistics for each peak. Useful for quantifying binding modes,
+        comparing ion selectivity, and identifying coordination shells.
+        
+        Parameters
+        ----------
+        rdf_data : dict
+            Dictionary of RDF results from molecular_rdf(). Keys are pair names
+            (e.g., 'O1-NA'), values are Results objects with .bins and .rdf attributes.
+        pairs_to_analyze : list of str, optional
+            Specific RDF pairs to analyze. If None, analyzes all pairs in rdf_data.
+        distance_range : tuple, optional
+            (min_r, max_r) range in Angstroms to search for peaks. If None, uses
+            full RDF range.
+        min_prominence : float, default=0.05
+            Minimum peak prominence (relative to baseline) to be considered a peak.
+            Higher values = only significant peaks.
+        min_height : float, optional
+            Minimum g(r) value for a peak. If None, no height filter applied.
+        min_distance : int, optional
+            Minimum number of bins between peaks. If None, auto-calculated.
+        save_cache : bool, default=True
+            Whether to save results to cache file.
+        cache_file : str, optional
+            Path to cache file. If None, auto-generated in .cache/ directory.
+        force_rerun : bool, default=False
+            If True, ignore existing cache and recalculate.
+        return_dataframe : bool, default=True
+            If True, return pandas DataFrame. If False, return dict.
+            
+        Returns
+        -------
+        pandas.DataFrame or dict
+            Peak statistics with columns/keys:
+            - pair: RDF pair name (e.g., 'O1-NA')
+            - peak_number: Sequential peak number (1, 2, 3, ...)
+            - position_angstrom: r value at peak maximum
+            - height_gr: g(r) value at peak
+            - fwhm_angstrom: Full width at half maximum
+            - area: Integrated area under peak (coordination contribution)
+            - prominence: Peak prominence above baseline
+            - left_base_angstrom: Left boundary of peak
+            - right_base_angstrom: Right boundary of peak
+            
+        Examples
+        --------
+        >>> # Calculate RDFs first
+        >>> rdf_ions = analysis.molecular_rdf(
+        ...     group1_sel=['name O1', 'name O3'],
+        ...     group2_sel=['name NA', 'name K'],
+        ...     center_method='atom'
+        ... )
+        >>> 
+        >>> # Analyze peaks
+        >>> peak_stats = analysis.analyze_rdf_peaks(
+        ...     rdf_data=rdf_ions,
+        ...     pairs_to_analyze=['O1-NA', 'O1-K'],
+        ...     distance_range=(1.5, 8.0),
+        ...     min_prominence=0.1
+        ... )
+        >>> print(peak_stats)
+        >>> 
+        >>> # Compare peak positions
+        >>> na_peaks = peak_stats[peak_stats['pair'] == 'O1-NA']
+        >>> k_peaks = peak_stats[peak_stats['pair'] == 'O1-K']
+        
+        Notes
+        -----
+        - FWHM (Full Width at Half Maximum) indicates peak sharpness:
+          * Small FWHM (~0.2-0.5 Å) = well-defined coordination shell
+          * Large FWHM (>1.0 Å) = broad, diffuse interaction
+        - Peak area approximates coordination number contribution from that shell
+        - Prominence helps distinguish real peaks from noise
+        '''
+        from scipy.signal import find_peaks, peak_widths
+        
+        # Generate cache file path
+        if cache_file is None:
+            cache_dir = '.cache'
+            os.makedirs(cache_dir, exist_ok=True)
+            
+            # Create hash from RDF pair names and parameters
+            pairs_str = str(sorted(rdf_data.keys())) if pairs_to_analyze is None else str(sorted(pairs_to_analyze))
+            param_str = f"{pairs_str}_{distance_range}_{min_prominence}_{min_height}_{min_distance}"
+            cache_hash = hashlib.md5(param_str.encode()).hexdigest()[:12]
+            cache_file = os.path.join(cache_dir, f'peak_stats_{cache_hash}.json')
+        
+        # Try loading from cache
+        if save_cache and not force_rerun and os.path.exists(cache_file):
+            print(f"Found existing peak statistics cache: {cache_file}")
+            try:
+                with open(cache_file, 'r') as f:
+                    cached_data = json.load(f)
+                print(f"   Loaded cached peak statistics!")
+                
+                if return_dataframe:
+                    return pd.DataFrame(cached_data['peaks'])
+                else:
+                    return cached_data
+                    
+            except Exception as e:
+                print(f"   Failed to load cache: {e}")
+                print(f"   Recalculating peak statistics...")
+        
+        # Determine which pairs to analyze
+        if pairs_to_analyze is None:
+            pairs_to_analyze = list(rdf_data.keys())
+        
+        print(f"\n🔍 Analyzing peaks for {len(pairs_to_analyze)} RDF pairs...")
+        
+        all_peak_data = []
+        
+        for pair_name in tqdm(pairs_to_analyze, desc="Peak analysis"):
+            if pair_name not in rdf_data:
+                print(f"   Warning: {pair_name} not found in rdf_data, skipping")
+                continue
+            
+            rdf_result = rdf_data[pair_name]
+            bins = rdf_result.bins
+            rdf = rdf_result.rdf
+            
+            # Apply distance range filter
+            if distance_range is not None:
+                mask = (bins >= distance_range[0]) & (bins <= distance_range[1])
+                bins_filtered = bins[mask]
+                rdf_filtered = rdf[mask]
+            else:
+                bins_filtered = bins
+                rdf_filtered = rdf
+            
+            # Calculate bin width for min_distance
+            if len(bins_filtered) > 1:
+                bin_width = bins_filtered[1] - bins_filtered[0]
+                if min_distance is None:
+                    min_distance_bins = max(3, int(0.3 / bin_width))  # ~0.3 Å minimum separation
+                else:
+                    min_distance_bins = min_distance
+            else:
+                continue
+            
+            # Find peaks
+            peak_kwargs = {
+                'prominence': min_prominence,
+                'distance': min_distance_bins
+            }
+            if min_height is not None:
+                peak_kwargs['height'] = min_height
+            
+            peak_indices, peak_properties = find_peaks(rdf_filtered, **peak_kwargs)
+            
+            if len(peak_indices) == 0:
+                print(f"   No peaks found for {pair_name}")
+                continue
+            
+            # Calculate peak widths (FWHM)
+            widths, width_heights, left_ips, right_ips = peak_widths(
+                rdf_filtered, peak_indices, rel_height=0.5
+            )
+            
+            # Calculate peak areas (trapezoidal integration)
+            peak_areas = []
+            left_bases = peak_properties.get('left_bases', [None] * len(peak_indices))
+            right_bases = peak_properties.get('right_bases', [None] * len(peak_indices))
+            
+            for i, (peak_idx, left_base, right_base) in enumerate(zip(peak_indices, left_bases, right_bases)):
+                # Use peak width boundaries if bases not available
+                if left_base is None:
+                    left_idx = max(0, int(left_ips[i]))
+                else:
+                    left_idx = int(left_base)
+                    
+                if right_base is None:
+                    right_idx = min(len(rdf_filtered) - 1, int(right_ips[i]) + 1)
+                else:
+                    right_idx = int(right_base)
+                
+                # Integrate under peak
+                area = np.trapz(rdf_filtered[left_idx:right_idx+1], bins_filtered[left_idx:right_idx+1])
+                peak_areas.append(area)
+            
+            # Store results for this pair
+            for i, peak_idx in enumerate(peak_indices):
+                peak_data = {
+                    'pair': pair_name,
+                    'peak_number': i + 1,
+                    'position_angstrom': float(bins_filtered[peak_idx]),
+                    'height_gr': float(rdf_filtered[peak_idx]),
+                    'fwhm_angstrom': float(widths[i] * bin_width),
+                    'area': float(peak_areas[i]),
+                    'prominence': float(peak_properties['prominences'][i]),
+                    'left_base_angstrom': float(bins_filtered[int(left_ips[i])]),
+                    'right_base_angstrom': float(bins_filtered[int(right_ips[i])])
+                }
+                all_peak_data.append(peak_data)
+        
+        # Save to cache
+        if save_cache:
+            print(f"\nSaving peak statistics to cache: {cache_file}")
+            try:
+                cache_payload = {
+                    'peaks': all_peak_data,
+                    'parameters': {
+                        'distance_range': distance_range,
+                        'min_prominence': min_prominence,
+                        'min_height': min_height,
+                        'min_distance': min_distance
+                    },
+                    'n_pairs': len(pairs_to_analyze),
+                    'n_peaks': len(all_peak_data)
+                }
+                with open(cache_file, 'w') as f:
+                    json.dump(cache_payload, f, indent=2)
+                print(f"   Cache saved successfully!")
+            except Exception as e:
+                print(f"   Failed to save cache: {e}")
+        
+        print(f"\nFound {len(all_peak_data)} peaks across {len(pairs_to_analyze)} pairs")
+        
+        if return_dataframe:
+            return pd.DataFrame(all_peak_data)
+        else:
+            return {
+                'peaks': all_peak_data,
+                'n_peaks': len(all_peak_data)
+            }
+
+    def classify_frames_by_binding_mode(self, group1_sel, group2_sel, peak_ranges,
+                                       mode='nearest', step=1, 
+                                       save_cache=True, cache_file=None, force_rerun=False,
+                                       return_distances=True):
+        '''
+        Classify trajectory frames by binding mode based on interatomic distances.
+        
+        For bimodal or multimodal RDF distributions, this identifies which frames
+        contribute to each peak/mode. Reveals dynamic switching between binding
+        states, conformational changes, or stable subpopulations.
+        
+        Parameters
+        ----------
+        group1_sel : str or AtomGroup
+            Selection string or AtomGroup for first group (e.g., 'name O1').
+        group2_sel : str or AtomGroup
+            Selection string or AtomGroup for second group (e.g., 'name NA').
+        peak_ranges : list of tuples
+            List of (min_distance, max_distance) ranges in Angstroms for each peak.
+            Example: [(2.0, 2.8), (4.2, 5.0)] for two-peak system.
+        mode : {'nearest', 'all'}, default='nearest'
+            - 'nearest': Use distance to closest group2 atom
+            - 'all': Count all group2 atoms within each range
+        step : int, default=1
+            Analyze every step-th frame (for performance).
+        save_cache : bool, default=True
+            Whether to save results to cache file.
+        cache_file : str, optional
+            Path to cache file. If None, auto-generated in .cache/ directory.
+        force_rerun : bool, default=False
+            If True, ignore existing cache and recalculate.
+        return_distances : bool, default=True
+            If True, include per-frame distance array in results.
+            
+        Returns
+        -------
+        dict
+            Classification results with keys:
+            - 'peak_1', 'peak_2', ... (one per peak_range):
+                {
+                    'frames': list of frame indices
+                    'n_frames': number of frames
+                    'percentage': percentage of total frames
+                    'mean_distance': average distance (Å)
+                    'std_distance': standard deviation (Å)
+                    'range': (min, max) distance range
+                }
+            - 'unclassified':
+                Frames outside all specified ranges
+            - 'distances_per_frame': np.array (if return_distances=True)
+                Distance value for each analyzed frame
+            - 'metadata':
+                {
+                    'group1_sel': selection string
+                    'group2_sel': selection string
+                    'n_frames_analyzed': total frames analyzed
+                    'step': frame step used
+                    'mode': distance mode
+                }
+                
+        Examples
+        --------
+        >>> # After identifying bimodal peaks in O1-Na RDF
+        >>> frame_classification = analysis.classify_frames_by_binding_mode(
+        ...     group1_sel='name O1',
+        ...     group2_sel='name NA',
+        ...     peak_ranges=[(2.0, 2.8), (4.2, 5.0)],  # from peak_stats
+        ...     mode='nearest',
+        ...     step=1
+        ... )
+        >>> 
+        >>> # Extract frames for each binding mode
+        >>> close_binding_frames = frame_classification['peak_1']['frames']
+        >>> distant_binding_frames = frame_classification['peak_2']['frames']
+        >>> 
+        >>> # Save representative frames
+        >>> u.trajectory[close_binding_frames[0]]
+        >>> u.atoms.write('close_binding_state.pdb')
+        
+        Notes
+        -----
+        - For large trajectories, increase `step` to reduce computation time
+        - Caching is critical for multi-concentration comparisons
+        - Use 'nearest' mode for 1:1 binding analysis
+        - Use 'all' mode for counting all contacts in each shell
+        '''
+        from scipy.spatial import distance_matrix
+        
+        # Parse selections
+        if isinstance(group1_sel, str):
+            group1 = self.universe.select_atoms(group1_sel)
+            group1_sel_str = group1_sel
+        else:
+            group1 = group1_sel
+            group1_sel_str = str(group1_sel)
+        
+        if isinstance(group2_sel, str):
+            group2 = self.universe.select_atoms(group2_sel)
+            group2_sel_str = group2_sel
+        else:
+            group2 = group2_sel
+            group2_sel_str = str(group2_sel)
+        
+        # Validate
+        if len(group1) == 0 or len(group2) == 0:
+            raise ValueError("One or both atom groups are empty")
+        
+        # Generate cache file path
+        if cache_file is None:
+            cache_dir = '.cache'
+            os.makedirs(cache_dir, exist_ok=True)
+            
+            # Create hash from trajectory, selections, and parameters
+            traj_path = self.universe.trajectory.filename
+            param_str = f"{traj_path}_{group1_sel_str}_{group2_sel_str}_{peak_ranges}_{mode}_{step}"
+            cache_hash = hashlib.md5(param_str.encode()).hexdigest()[:12]
+            cache_file = os.path.join(cache_dir, f'frame_classification_{cache_hash}.npz')
+        
+        # Try loading from cache
+        if save_cache and not force_rerun and os.path.exists(cache_file):
+            print(f"Found existing frame classification cache: {cache_file}")
+            try:
+                cached_data = np.load(cache_file, allow_pickle=True)
+                
+                # Reconstruct results dictionary
+                results = {}
+                for key in cached_data.files:
+                    if key == 'metadata':
+                        results['metadata'] = cached_data[key].item()
+                    elif key == 'distances_per_frame':
+                        results['distances_per_frame'] = cached_data[key]
+                    else:
+                        results[key] = cached_data[key].item()
+                
+                print(f"   Loaded cached frame classification!")
+                print(f"   Analyzed {results['metadata']['n_frames_analyzed']} frames")
+                return results
+                
+            except Exception as e:
+                print(f"   Failed to load cache: {e}")
+                print(f"   Recalculating frame classification...")
+        
+        # Perform frame classification
+        n_frames_total = len(self.universe.trajectory)
+        frames_to_analyze = range(0, n_frames_total, step)
+        n_frames_analyzed = len(frames_to_analyze)
+        
+        print(f"\n🔍 Classifying {n_frames_analyzed} frames by binding mode...")
+        print(f"   Group 1: {group1_sel_str} ({len(group1)} atoms)")
+        print(f"   Group 2: {group2_sel_str} ({len(group2)} atoms)")
+        print(f"   Mode: {mode}")
+        print(f"   Peak ranges: {peak_ranges}")
+        
+        distances_per_frame = np.zeros(n_frames_analyzed)
+        
+        # Initialize classification arrays for each peak
+        n_peaks = len(peak_ranges)
+        frames_per_peak = [[] for _ in range(n_peaks)]
+        distances_per_peak = [[] for _ in range(n_peaks)]
+        unclassified_frames = []
+        unclassified_distances = []
+        
+        # Loop through trajectory
+        for i, frame_idx in enumerate(tqdm(frames_to_analyze, desc="Analyzing frames")):
+            self.universe.trajectory[frame_idx]
+            
+            # Calculate distances
+            if mode == 'nearest':
+                # Distance to nearest group2 atom
+                pos1 = group1.center_of_mass() if len(group1) > 1 else group1.positions[0]
+                pos2 = group2.positions
+                dists = np.linalg.norm(pos2 - pos1, axis=1)
+                min_dist = np.min(dists)
+                distances_per_frame[i] = min_dist
+                
+                # Classify frame
+                classified = False
+                for peak_idx, (min_r, max_r) in enumerate(peak_ranges):
+                    if min_r <= min_dist <= max_r:
+                        frames_per_peak[peak_idx].append(frame_idx)
+                        distances_per_peak[peak_idx].append(min_dist)
+                        classified = True
+                        break
+                
+                if not classified:
+                    unclassified_frames.append(frame_idx)
+                    unclassified_distances.append(min_dist)
+                    
+            elif mode == 'all':
+                # Count contacts in each range
+                pos1 = group1.center_of_mass() if len(group1) > 1 else group1.positions[0]
+                pos2 = group2.positions
+                dists = np.linalg.norm(pos2 - pos1, axis=1)
+                
+                # Store minimum distance for reference
+                min_dist = np.min(dists)
+                distances_per_frame[i] = min_dist
+                
+                # Classify based on which range has most contacts (or any contact)
+                max_contacts = 0
+                best_peak_idx = None
+                
+                for peak_idx, (min_r, max_r) in enumerate(peak_ranges):
+                    n_contacts = np.sum((dists >= min_r) & (dists <= max_r))
+                    if n_contacts > max_contacts:
+                        max_contacts = n_contacts
+                        best_peak_idx = peak_idx
+                
+                if best_peak_idx is not None and max_contacts > 0:
+                    frames_per_peak[best_peak_idx].append(frame_idx)
+                    distances_per_peak[best_peak_idx].append(min_dist)
+                else:
+                    unclassified_frames.append(frame_idx)
+                    unclassified_distances.append(min_dist)
+        
+        # Compile results
+        results = {}
+        
+        for peak_idx in range(n_peaks):
+            peak_key = f'peak_{peak_idx + 1}'
+            frames = frames_per_peak[peak_idx]
+            dists = distances_per_peak[peak_idx]
+            
+            results[peak_key] = {
+                'frames': frames,
+                'n_frames': len(frames),
+                'percentage': 100.0 * len(frames) / n_frames_analyzed,
+                'mean_distance': float(np.mean(dists)) if len(dists) > 0 else np.nan,
+                'std_distance': float(np.std(dists)) if len(dists) > 0 else np.nan,
+                'range': peak_ranges[peak_idx]
+            }
+        
+        results['unclassified'] = {
+            'frames': unclassified_frames,
+            'n_frames': len(unclassified_frames),
+            'percentage': 100.0 * len(unclassified_frames) / n_frames_analyzed,
+            'mean_distance': float(np.mean(unclassified_distances)) if len(unclassified_distances) > 0 else np.nan,
+            'std_distance': float(np.std(unclassified_distances)) if len(unclassified_distances) > 0 else np.nan
+        }
+        
+        if return_distances:
+            results['distances_per_frame'] = distances_per_frame
+        
+        results['metadata'] = {
+            'group1_sel': group1_sel_str,
+            'group2_sel': group2_sel_str,
+            'n_frames_analyzed': n_frames_analyzed,
+            'step': step,
+            'mode': mode,
+            'peak_ranges': peak_ranges
+        }
+        
+        # Save to cache
+        if save_cache:
+            print(f"\nSaving frame classification to cache: {cache_file}")
+            try:
+                # Convert results to numpy-savable format
+                cache_payload = {}
+                for key, value in results.items():
+                    cache_payload[key] = np.array(value, dtype=object)
+                
+                np.savez(cache_file, **cache_payload)
+                print(f"   Cache saved successfully!")
+            except Exception as e:
+                print(f"   Failed to save cache: {e}")
+        
+        # Print summary
+        print(f"\nFrame classification complete:")
+        for peak_idx in range(n_peaks):
+            peak_key = f'peak_{peak_idx + 1}'
+            print(f"   {peak_key}: {results[peak_key]['n_frames']} frames ({results[peak_key]['percentage']:.1f}%)")
+        print(f"   unclassified: {results['unclassified']['n_frames']} frames ({results['unclassified']['percentage']:.1f}%)")
+        
+        return results
+
+    def analyze_cation_hydration_by_binding_mode(self, 
+                                                  classification_results,
+                                                  organic_oxygen_sel='name O1',
+                                                  cation_sel='name NA',
+                                                  water_oxygen_sel='name OW',
+                                                  rdf_range=(0, 10),
+                                                  nbins=200,
+                                                  cn_cutoff=None,
+                                                  step=1,
+                                                  save_cache=True,
+                                                  cache_file=None,
+                                                  force_rerun=False):
+        """
+        Analyze cation hydration (RDF with water and coordination number)
+        separately for cations in different binding mode peaks.
+        
+        Scientific rationale: Cations that bind closer to organic molecules (Peak 1)
+        may be partially dehydrated, while those farther away (Peak 2) retain more 
+        complete hydration shells. This method quantifies these differences.
+        
+        Parameters
+        ----------
+        classification_results : dict
+            Results from classify_frames_by_binding_mode() for organic-cation pairs.
+        organic_oxygen_sel : str
+            Selection string for organic oxygen atoms.
+        cation_sel : str
+            Selection string for cations (e.g., 'name NA', 'name CA').
+        water_oxygen_sel : str
+            Selection string for water oxygens.
+        rdf_range : tuple
+            Distance range for RDF calculation (min, max) in Ångströms.
+        nbins : int
+            Number of bins for RDF.
+        cn_cutoff : float, optional
+            Distance cutoff for coordination number calculation.
+            If None, uses first minimum from cation-water RDF.
+        step : int
+            Frame step for analysis.
+        save_cache : bool, default=True
+            Whether to save results to cache file.
+        cache_file : str, optional
+            Path to cache file. If None, auto-generated in .cache/ directory.
+        force_rerun : bool, default=False
+            If True, ignore existing cache and recalculate.
+            
+        Returns
+        -------
+        dict
+            Results containing for each peak:
+            - 'cation_water_rdf': {'r': array, 'g_r': array}
+            - 'coordination_number': {'mean': float, 'std': float, 'distribution': array}
+            - 'n_cations_per_frame': {'mean': float, 'std': float}
+            - 'frames': list of frame indices for this peak
+            
+        Examples
+        --------
+        >>> # First classify frames by Na-O1 distance
+        >>> frame_class = analysis.classify_frames_by_binding_mode(
+        ...     group1_sel='name O1',
+        ...     group2_sel='name NA',
+        ...     peak_ranges=[(1.35, 3.2), (3.2, 5.25)],
+        ...     mode='nearest'
+        ... )
+        >>>
+        >>> # Then analyze hydration for each peak
+        >>> hydration_results = analysis.analyze_cation_hydration_by_binding_mode(
+        ...     classification_results=frame_class,
+        ...     organic_oxygen_sel='name O1',
+        ...     cation_sel='name NA',
+        ...     water_oxygen_sel='name OW'
+        ... )
+        >>>
+        >>> # Compare hydration between peaks
+        >>> peak1_cn = hydration_results['peak_1']['coordination_number']['mean']
+        >>> peak2_cn = hydration_results['peak_2']['coordination_number']['mean']
+        >>> print(f"Peak 1 (close): CN = {peak1_cn:.2f}")
+        >>> print(f"Peak 2 (far): CN = {peak2_cn:.2f}")
+        """
+        from scipy.signal import find_peaks, argrelmin
+        
+        # Generate cache file path
+        if cache_file is None:
+            cache_dir = '.cache'
+            os.makedirs(cache_dir, exist_ok=True)
+            
+            # Create hash from trajectory, selections, and parameters
+            traj_path = self.universe.trajectory.filename
+            peak_ranges = classification_results['metadata']['peak_ranges']
+            param_str = f"{traj_path}_{organic_oxygen_sel}_{cation_sel}_{water_oxygen_sel}_{peak_ranges}_{rdf_range}_{nbins}_{cn_cutoff}_{step}"
+            cache_hash = hashlib.md5(param_str.encode()).hexdigest()[:12]
+            cache_file = os.path.join(cache_dir, f'cation_hydration_by_mode_{cache_hash}.npz')
+        
+        # Try loading from cache
+        if save_cache and not force_rerun and os.path.exists(cache_file):
+            print(f"Found existing cation hydration cache: {cache_file}")
+            try:
+                cached_data = np.load(cache_file, allow_pickle=True)
+                
+                # Check if cached data matches requested selections
+                if 'metadata' in cached_data.files:
+                    metadata = cached_data['metadata'].item()
+                    cached_oxygen = metadata.get('organic_oxygen_sel', '')
+                    cached_cation = metadata.get('cation_sel', '')
+                    
+                    if cached_oxygen != organic_oxygen_sel or cached_cation != cation_sel:
+                        print(f"   Cache mismatch: expected {organic_oxygen_sel}/{cation_sel}")
+                        print(f"                  but found {cached_oxygen}/{cached_cation}")
+                        print(f"   Recalculating...")
+                        # Don't return, fall through to recalculation
+                    else:
+                        # Reconstruct results dictionary
+                        results = {}
+                        for key in cached_data.files:
+                            if key.startswith('peak_'):
+                                results[key] = cached_data[key].item()
+                        
+                        print(f"   Loaded cached cation hydration analysis!")
+                        print(f"   Metadata: {metadata.get('oxygen_atom')}-{metadata.get('cation_atom')}")
+                        print(f"   Peaks analyzed: {len([k for k in results.keys() if k.startswith('peak_')])}")
+                        return results
+                else:
+                    # Old cache format without metadata - reconstruct results
+                    results = {}
+                    for key in cached_data.files:
+                        if key.startswith('peak_'):
+                            results[key] = cached_data[key].item()
+                    
+                    print(f"   Loaded cached cation hydration analysis!")
+                    print(f"   Peaks analyzed: {len([k for k in results.keys() if k.startswith('peak_')])}")
+                    print(f"   ⚠ Old cache format: no metadata check performed")
+                    return results
+                
+            except Exception as e:
+                print(f"   Failed to load cache: {e}")
+                print(f"   Recalculating cation hydration analysis...")
+        
+        # Parse selections
+        organic_oxygen = self.universe.select_atoms(organic_oxygen_sel)
+        cations = self.universe.select_atoms(cation_sel)
+        water_oxygens = self.universe.select_atoms(water_oxygen_sel)
+        
+        print(f"\n🔍 Analyzing cation hydration by binding mode...")
+        print(f"   Organic: {organic_oxygen_sel} ({len(organic_oxygen)} atoms)")
+        print(f"   Cations: {cation_sel} ({len(cations)} atoms)")
+        print(f"   Water: {water_oxygen_sel} ({len(water_oxygens)} atoms)")
+        
+        # Get peak ranges from classification results
+        peak_ranges = classification_results['metadata']['peak_ranges']
+        n_peaks = len(peak_ranges)
+        
+        results = {}
+        
+        # Process each peak
+        for peak_idx in range(n_peaks):
+            peak_key = f'peak_{peak_idx + 1}'
+            frames_for_peak = classification_results[peak_key]['frames']
+            
+            if len(frames_for_peak) == 0:
+                print(f"\n   {peak_key}: No frames, skipping")
+                continue
+            
+            print(f"\n   Analyzing {peak_key}: {len(frames_for_peak)} frames")
+            print(f"      Distance range: {peak_ranges[peak_idx][0]:.2f}-{peak_ranges[peak_idx][1]:.2f} Å")
+            
+            # Step 1: Identify cations in this peak for each frame
+            cation_indices_per_frame = []
+            
+            for frame_idx in tqdm(frames_for_peak[::step], desc=f"   Identifying {peak_key} cations"):
+                self.universe.trajectory[frame_idx]
+                
+                # For each cation, find minimum distance to organic oxygens
+                cation_positions = cations.positions
+                organic_positions = organic_oxygen.positions
+                
+                # Calculate all pairwise distances
+                from scipy.spatial.distance import cdist
+                distances = cdist(cation_positions, organic_positions)
+                min_distances = distances.min(axis=1)  # Minimum distance for each cation
+                
+                # Classify cations based on distance range for this peak
+                min_r, max_r = peak_ranges[peak_idx]
+                cations_in_peak = np.where((min_distances >= min_r) & (min_distances <= max_r))[0]
+                
+                cation_indices_per_frame.append(cations_in_peak)
+            
+            # Step 2: Calculate cation-water RDF for this peak
+            print(f"      Calculating cation-water RDF for {peak_key}...")
+            
+            # Collect all cation-water distances for this peak
+            all_cation_water_distances = []
+            cn_per_frame = []
+            
+            for i, frame_idx in enumerate(tqdm(frames_for_peak[::step], desc=f"   Computing RDF {peak_key}")):
+                self.universe.trajectory[frame_idx]
+                
+                cation_indices = cation_indices_per_frame[i]
+                if len(cation_indices) == 0:
+                    continue
+                
+                # Get positions
+                peak_cation_positions = cations.positions[cation_indices]
+                water_positions = water_oxygens.positions
+                
+                # Calculate distances
+                from scipy.spatial.distance import cdist
+                distances = cdist(peak_cation_positions, water_positions)
+                
+                # Flatten and store
+                all_cation_water_distances.extend(distances.flatten())
+                
+                # Calculate coordination numbers if cutoff provided
+                if cn_cutoff is not None:
+                    cn_this_frame = (distances < cn_cutoff).sum(axis=1)
+                    cn_per_frame.extend(cn_this_frame)
+            
+            # Compute RDF from distance histogram
+            all_cation_water_distances = np.array(all_cation_water_distances)
+            hist, bin_edges = np.histogram(all_cation_water_distances, 
+                                          bins=nbins, 
+                                          range=rdf_range)
+            
+            # Bin centers
+            r = (bin_edges[:-1] + bin_edges[1:]) / 2
+            dr = r[1] - r[0]
+            
+            # Normalize to g(r)
+            # V = 4/3 * pi * (r_outer^3 - r_inner^3) for each shell
+            n_frames = len(frames_for_peak[::step])
+            n_cations_avg = np.mean([len(ci) for ci in cation_indices_per_frame if len(ci) > 0])
+            n_waters = len(water_oxygens)
+            
+            # Number density of water
+            box_volume = self.universe.dimensions[:3].prod()
+            rho_water = n_waters / box_volume
+            
+            # RDF normalization
+            shell_volume = 4 * np.pi * r**2 * dr
+            expected_count = n_cations_avg * n_frames * rho_water * shell_volume
+            g_r = hist / (expected_count + 1e-10)
+            
+            # Find first minimum for CN cutoff if not provided
+            if cn_cutoff is None:
+                # Find first minimum after first peak
+                mins = argrelmin(g_r)[0]
+                if len(mins) > 0:
+                    first_min_idx = mins[0]
+                    cn_cutoff_auto = r[first_min_idx]
+                    print(f"      Auto-detected CN cutoff: {cn_cutoff_auto:.2f} Å")
+                else:
+                    cn_cutoff_auto = 3.5  # Default fallback
+                    print(f"      Using default CN cutoff: {cn_cutoff_auto:.2f} Å")
+            else:
+                cn_cutoff_auto = cn_cutoff
+            
+            # Recalculate CN with determined cutoff
+            if len(cn_per_frame) == 0:  # Not calculated yet
+                cn_per_frame = []
+                for i, frame_idx in enumerate(frames_for_peak[::step]):
+                    self.universe.trajectory[frame_idx]
+                    
+                    cation_indices = cation_indices_per_frame[i]
+                    if len(cation_indices) == 0:
+                        continue
+                    
+                    peak_cation_positions = cations.positions[cation_indices]
+                    water_positions = water_oxygens.positions
+                    
+                    from scipy.spatial.distance import cdist
+                    distances = cdist(peak_cation_positions, water_positions)
+                    cn_this_frame = (distances < cn_cutoff_auto).sum(axis=1)
+                    cn_per_frame.extend(cn_this_frame)
+            
+            cn_per_frame = np.array(cn_per_frame)
+            
+            # Store results
+            results[peak_key] = {
+                'cation_water_rdf': {
+                    'r': r,
+                    'g_r': g_r
+                },
+                'coordination_number': {
+                    'mean': float(np.mean(cn_per_frame)) if len(cn_per_frame) > 0 else np.nan,
+                    'std': float(np.std(cn_per_frame)) if len(cn_per_frame) > 0 else np.nan,
+                    'distribution': cn_per_frame,
+                    'cutoff': cn_cutoff_auto
+                },
+                'n_cations_per_frame': {
+                    'mean': float(np.mean([len(ci) for ci in cation_indices_per_frame])),
+                    'std': float(np.std([len(ci) for ci in cation_indices_per_frame]))
+                },
+                'frames': frames_for_peak
+            }
+            
+            print(f"      {peak_key} complete:")
+            print(f"         Avg cations/frame: {results[peak_key]['n_cations_per_frame']['mean']:.1f}")
+            print(f"         Coordination number: {results[peak_key]['coordination_number']['mean']:.2f} ± {results[peak_key]['coordination_number']['std']:.2f}")
+        
+        print(f"\nCation hydration analysis complete!\n")
+        
+        # Save to cache
+        if save_cache:
+            print(f"Saving cation hydration results to cache: {cache_file}")
+            try:
+                # Extract atom labels from selection strings
+                # e.g., 'name O1' -> 'O1', 'name NA' -> 'NA'
+                oxygen_atom = organic_oxygen_sel.split()[-1] if 'name' in organic_oxygen_sel else organic_oxygen_sel
+                cation_atom = cation_sel.split()[-1] if 'name' in cation_sel else cation_sel
+                
+                # Convert results to numpy-saveable format
+                cache_payload = {}
+                for peak_key, peak_data in results.items():
+                    if peak_key.startswith('peak_'):
+                        cache_payload[peak_key] = peak_data
+                
+                # Add metadata for proper filtering in comparison methods
+                cache_payload['metadata'] = {
+                    'oxygen_atom': oxygen_atom,
+                    'cation_atom': cation_atom,
+                    'organic_oxygen_sel': organic_oxygen_sel,
+                    'cation_sel': cation_sel,
+                    'water_oxygen_sel': water_oxygen_sel
+                }
+                
+                np.savez(cache_file, **cache_payload)
+                print(f"   Cache saved successfully!")
+                print(f"   Metadata: {oxygen_atom}-{cation_atom}")
+                
+            except Exception as e:
+                print(f"   Failed to save cache: {e}")
+        
+        return results
+
+    def analyze_binding_position_from_surface(self, classification_results, 
+                                             atom_selection,
+                                             clay_boundaries,
+                                             reference='si',
+                                             coordinate='z',
+                                             center_box=True,
+                                             save_cache=True,
+                                             cache_file=None,
+                                             force_rerun=False):
+        """
+        Calculate position relative to clay surface for each binding mode with surface separation.
+        
+        Correlates binding modes (from classify_frames_by_binding_mode) with spatial
+        position relative to the clay surface. Automatically separates upper and lower
+        surface populations using signed distances.
+        
+        Parameters
+        ----------
+        classification_results : dict
+            Results from classify_frames_by_binding_mode().
+        atom_selection : str
+            MDAnalysis selection for the atom(s) to track position.
+            Examples: 'name O1', 'resname CIPN and name O1', 'protein and name CA'
+            If multiple atoms selected, uses center of geometry.
+        clay_boundaries : dict
+            Clay boundary dictionary with keys from ZDirectionalAnalysis:
+            - 'mgo_average_z_positive', 'mgo_average_z_negative': MgO layers
+            - 'si_average_z_positive', 'si_average_z_negative': Si layers
+            Must use centered coordinates (from center_box=True).
+        reference : {'si', 'mgo', 'center'}, default='si'
+            Which clay boundary to use as reference:
+            - 'si': Distance from Si layer (outer clay surface)
+            - 'mgo': Distance from MgO layer (inner clay surface)
+            - 'center': Distance from box center (z=0)
+        coordinate : str, default='z'
+            Which coordinate to track: 'x', 'y', or 'z'.
+            Typically 'z' for clay surface normal direction.
+        center_box : bool, default=True
+            Whether to center coordinates at z=0 before analysis.
+            Should match how clay_boundaries were calculated.
+            True = box center at z=0 (typical for cleaved clay systems)
+        save_cache : bool, default=True
+            Whether to save results to cache file.
+        cache_file : str, optional
+            Path to cache file. If None, auto-generated in .cache/ directory.
+        force_rerun : bool, default=False
+            If True, ignore existing cache and recalculate.
+            
+        Returns
+        -------
+        dict
+            Position analysis with surface separation:
+            - For each binding mode ('peak_1', 'peak_2', 'unclassified'):
+                {
+                    'upper_surface': {
+                        'mean_distance': float - Mean signed distance (Å)
+                        'std_distance': float - Std deviation (Å)
+                        'distances': np.array - All distances (Å)
+                        'frames': list - Frame indices
+                        'n_frames': int - Number of frames
+                    },
+                    'lower_surface': { ... same structure ... },
+                    'all': { ... combined statistics ... }
+                }
+                
+        Examples
+        --------
+        >>> # First classify frames by binding mode
+        >>> frame_class = analysis.classify_frames_by_binding_mode(
+        ...     'name O1', 'name NA',
+        ...     peak_ranges=[(2.0, 2.8), (4.2, 5.0)]
+        ... )
+        >>> 
+        >>> # Correlate with position from clay surface
+        >>> position_analysis = analysis.analyze_binding_position_from_surface(
+        ...     classification_results=frame_class,
+        ...     atom_selection='name O1',
+        ...     clay_boundaries=clay_boundaries_improved,
+        ...     reference='si',
+        ...     center_box=True
+        ... )
+        >>> 
+        >>> # Results show surface-separated binding:
+        >>> # peak_1_upper: +12.3 Å (3500 frames) <- Upper surface binding
+        >>> # peak_2_lower: -2.1 Å (3800 frames) <- Lower surface binding
+        >>> 
+        >>> # Extract frames for specific surface
+        >>> upper_frames = position_analysis['peak_1']['upper_surface']['frames']
+        >>> u.trajectory[upper_frames[0]]
+        >>> u.atoms.write('peak1_upper_surface.pdb')
+        
+        Notes
+        -----
+        - Requires clay_boundaries from ZDirectionalAnalysis with center_box=True
+        - Signed distances: positive = above reference, negative = below
+        - Automatically separates upper (z>0) and lower (z<0) surface populations
+        - No PBC wrapping in z-direction (clay walls at top/bottom)
+        """
+        import numpy as np
+        
+        # Generate cache file path
+        if cache_file is None:
+            cache_dir = '.cache'
+            os.makedirs(cache_dir, exist_ok=True)
+            
+            # Create hash from trajectory, selection, boundaries, and parameters
+            traj_path = self.universe.trajectory.filename
+            # Create a hashable representation of clay_boundaries
+            boundary_str = f"{clay_boundaries.get('si_average_z_positive')}_{clay_boundaries.get('si_average_z_negative')}"
+            param_str = f"{traj_path}_{atom_selection}_{boundary_str}_{reference}_{coordinate}_{center_box}"
+            cache_hash = hashlib.md5(param_str.encode()).hexdigest()[:12]
+            cache_file = os.path.join(cache_dir, f'binding_position_{cache_hash}.npz')
+        
+        # Try loading from cache
+        if save_cache and not force_rerun and os.path.exists(cache_file):
+            print(f"Found existing binding position cache: {cache_file}")
+            try:
+                cached_data = np.load(cache_file, allow_pickle=True)
+                
+                # Reconstruct results dictionary
+                results = {}
+                for key in cached_data.files:
+                    results[key] = cached_data[key].item()
+                
+                print(f"   Loaded cached binding position analysis!")
+                print(f"   Binding modes analyzed: {len([k for k in results.keys() if k.startswith('peak_')])}")
+                return results
+                
+            except Exception as e:
+                print(f"   Failed to load cache: {e}")
+                print(f"   Recalculating binding position analysis...")
+        
+        # Get box dimensions for centering
+        box_z = self.universe.dimensions[2]
+        z_offset = box_z / 2.0 if center_box else 0.0
+        
+        # Get reference positions for both surfaces
+        if reference == 'si':
+            ref_upper = clay_boundaries.get('si_average_z_positive', None)
+            ref_lower = clay_boundaries.get('si_average_z_negative', None)
+            if ref_upper is None or ref_lower is None:
+                raise ValueError("clay_boundaries missing 'si_average_z_positive' or 'si_average_z_negative'")
+        elif reference == 'mgo':
+            ref_upper = clay_boundaries.get('mgo_average_z_positive', None)
+            ref_lower = clay_boundaries.get('mgo_average_z_negative', None)
+            if ref_upper is None or ref_lower is None:
+                raise ValueError("clay_boundaries missing 'mgo_average_z_positive' or 'mgo_average_z_negative'")
+        elif reference == 'center':
+            ref_upper = 0.0
+            ref_lower = 0.0
+        else:
+            raise ValueError(f"Unknown reference: {reference}. Must be 'si', 'mgo', or 'center'")
+        
+        # Get atom group
+        atoms = self.universe.select_atoms(atom_selection)
+        if len(atoms) == 0:
+            raise ValueError(f"No atoms found for selection: {atom_selection}")
+        
+        # Get coordinate index
+        coord_idx = {'x': 0, 'y': 1, 'z': 2}[coordinate.lower()]
+        
+        print(f"\n🔍 Analyzing binding mode positions relative to clay surface...")
+        print(f"   Atom selection: {atom_selection} ({len(atoms)} atoms)")
+        print(f"   Reference: {reference.upper()}")
+        print(f"   Upper surface: {ref_upper:+.2f} Å")
+        print(f"   Lower surface: {ref_lower:+.2f} Å")
+        print(f"   Coordinate: {coordinate.upper()}, centered={center_box}")
+        
+        results = {}
+        
+        # Process each binding mode
+        for key in classification_results.keys():
+            if key == 'metadata' or key == 'distances_per_frame':
+                continue
+                
+            frames = classification_results[key]['frames']
+            if len(frames) == 0:
+                results[key] = {
+                    'upper_surface': {'n_frames': 0, 'frames': [], 'distances': np.array([])},
+                    'lower_surface': {'n_frames': 0, 'frames': [], 'distances': np.array([])},
+                    'all': {'n_frames': 0}
+                }
+                continue
+            
+            # Collect positions and separate by surface
+            upper_distances = []
+            lower_distances = []
+            upper_frames = []
+            lower_frames = []
+            
+            for frame_idx in tqdm(frames, desc=f"Processing {key}", leave=False):
+                self.universe.trajectory[frame_idx]
+                
+                # Get raw position
+                if len(atoms) == 1:
+                    pos_raw = atoms.positions[0][coord_idx]
+                else:
+                    pos_raw = atoms.center_of_geometry()[coord_idx]
+                
+                # Center if requested
+                pos = pos_raw - z_offset
+                
+                # Determine surface and calculate distance
+                if pos >= 0:  # Upper surface
+                    signed_distance = pos - ref_upper  # Signed: positive=outside, negative=inside
+                    absolute_distance = abs(signed_distance)
+                    upper_distances.append(signed_distance)
+                    upper_frames.append(frame_idx)
+                else:  # Lower surface
+                    signed_distance = pos - ref_lower  # Signed: positive=outside, negative=inside
+                    absolute_distance = abs(signed_distance)
+                    lower_distances.append(signed_distance)
+                    lower_frames.append(frame_idx)
+            
+            # Convert to arrays
+            upper_distances = np.array(upper_distances)
+            lower_distances = np.array(lower_distances)
+            all_distances = np.concatenate([upper_distances, lower_distances])
+            
+            # Compile results with both signed and absolute distances
+            results[key] = {
+                'upper_surface': {
+                    'mean_distance': float(np.mean(upper_distances)) if len(upper_distances) > 0 else None,
+                    'std_distance': float(np.std(upper_distances)) if len(upper_distances) > 0 else None,
+                    'mean_abs_distance': float(np.mean(np.abs(upper_distances))) if len(upper_distances) > 0 else None,
+                    'std_abs_distance': float(np.std(np.abs(upper_distances))) if len(upper_distances) > 0 else None,
+                    'distances': upper_distances,  # Signed distances
+                    'abs_distances': np.abs(upper_distances),  # Absolute distances
+                    'frames': upper_frames,
+                    'n_frames': len(upper_frames)
+                },
+                'lower_surface': {
+                    'mean_distance': float(np.mean(lower_distances)) if len(lower_distances) > 0 else None,
+                    'std_distance': float(np.std(lower_distances)) if len(lower_distances) > 0 else None,
+                    'mean_abs_distance': float(np.mean(np.abs(lower_distances))) if len(lower_distances) > 0 else None,
+                    'std_abs_distance': float(np.std(np.abs(lower_distances))) if len(lower_distances) > 0 else None,
+                    'distances': lower_distances,  # Signed distances
+                    'abs_distances': np.abs(lower_distances),  # Absolute distances
+                    'frames': lower_frames,
+                    'n_frames': len(lower_frames)
+                },
+                'all': {
+                    'mean_distance': float(np.mean(all_distances)) if len(all_distances) > 0 else None,
+                    'std_distance': float(np.std(all_distances)) if len(all_distances) > 0 else None,
+                    'mean_abs_distance': float(np.mean(np.abs(all_distances))) if len(all_distances) > 0 else None,
+                    'std_abs_distance': float(np.std(np.abs(all_distances))) if len(all_distances) > 0 else None,
+                    'distances': all_distances,
+                    'abs_distances': np.abs(all_distances),
+                    'n_frames': len(frames)
+                }
+            }
+        
+        # Print summary
+        print(f"\n{'='*70}")
+        print(f"Binding Mode Surface-Resolved Position Analysis")
+        print(f"Reference: {reference.upper()} (upper: {ref_upper:+.2f} Å, lower: {ref_lower:+.2f} Å)")
+        print(f"{'='*70}")
+        print(f"Format: distance from surface | position relative to surface")
+        print(f"{'='*70}")
+        
+        for key in sorted(results.keys()):
+            res = results[key]
+            upper = res['upper_surface']
+            lower = res['lower_surface']
+            
+            print(f"\n{key}:")
+            if upper['n_frames'] > 0:
+                abs_mean = upper['mean_abs_distance']
+                abs_std = upper['std_abs_distance']
+                pos_mean = upper['mean_distance']
+                pos_std = upper['std_distance']
+                print(f"  Upper surface: {abs_mean:5.2f} ± {abs_std:4.2f} Å | position: {pos_mean:+6.2f} ± {pos_std:5.2f} Å  (n={upper['n_frames']:5d})")
+            else:
+                print(f"  Upper surface: No frames")
+            
+            if lower['n_frames'] > 0:
+                abs_mean = lower['mean_abs_distance']
+                abs_std = lower['std_abs_distance']
+                pos_mean = lower['mean_distance']
+                pos_std = lower['std_distance']
+                print(f"  Lower surface: {abs_mean:5.2f} ± {abs_std:4.2f} Å | position: {pos_mean:+6.2f} ± {pos_std:5.2f} Å  (n={lower['n_frames']:5d})")
+            else:
+                print(f"  Lower surface: No frames")
+        
+        print(f"{'='*70}\n")
+        
+        # Save to cache
+        if save_cache:
+            print(f"Saving binding position results to cache: {cache_file}")
+            # Prepare data for caching
+            cache_payload = {}
+            for key, value in results.items():
+                cache_payload[key] = value
+            np.savez(cache_file, **cache_payload)
+            print(f"   Cache saved successfully!")
+        
+        return results
+
+    def analyze_bridging_by_binding_mode(self, classification_results,
+                                        clay_sel='name Ob',
+                                        ion_sel='name NA',
+                                        molecule_sel='resname api and name O*',
+                                        cutoff_clay_ion=3.2,
+                                        cutoff_ion_molecule=3.2,
+                                        angle_threshold=130,
+                                        require_z_ordering=True,
+                                        min_coordination_clay=1,
+                                        min_coordination_molecule=1,
+                                        save_cache=True,
+                                        cache_file=None,
+                                        force_rerun=False):
+        """
+        Analyze ion bridging behavior separately for each binding mode (Peak 1 vs Peak 2).
+        
+        Compares whether ions that directly bind to organic molecules (Peak 1) also bridge
+        to clay surface vs. ions in outer shell (Peak 2). Reveals competition between
+        organic coordination and clay surface interaction.
+        
+        Parameters
+        ----------
+        classification_results : dict
+            Results from classify_frames_by_binding_mode() with 'peak_1', 'peak_2' keys,
+            each containing 'frames' list.
+        clay_sel : str, default='name Ob'
+            MDAnalysis selection for clay surface atoms (typically basal oxygens).
+        ion_sel : str, default='name NA'
+            MDAnalysis selection for bridging ions.
+        molecule_sel : str, default='resname api and name O*'
+            MDAnalysis selection for organic molecule coordination sites.
+        cutoff_clay_ion : float, default=3.2
+            Maximum distance (Å) for clay-ion contact.
+        cutoff_ion_molecule : float, default=3.2
+            Maximum distance (Å) for ion-molecule contact.
+        angle_threshold : float, default=130
+            Minimum Clay-Ion-Molecule angle (degrees) for linear bridging arrangement.
+        require_z_ordering : bool, default=True
+            If True, ion must be spatially between clay and molecule (Z-coordinate).
+        min_coordination_clay : int, default=1
+            Minimum number of clay atoms that must coordinate the ion.
+        min_coordination_molecule : int, default=1
+            Minimum number of molecule atoms that must coordinate the ion.
+        save_cache : bool, default=True
+            Whether to save results to cache file.
+        cache_file : str, optional
+            Path to cache file. If None, auto-generated in .cache/ directory.
+        force_rerun : bool, default=False
+            If True, ignore existing cache and recalculate.
+            
+        Returns
+        -------
+        dict
+            Bridging analysis by binding mode:
+            {
+                'peak_1': {
+                    'bridge_frequency': float - % frames with bridging (0-100),
+                    'n_bridge_frames': int - Number of frames with bridges,
+                    'n_total_frames': int - Total frames analyzed,
+                    'mean_bridge_angle': float - Average Clay-Ion-Mol angle (degrees),
+                    'std_bridge_angle': float - Std deviation of angles,
+                    'mean_distance_clay': float - Average Clay-Ion distance (Å),
+                    'std_distance_clay': float - Std deviation,
+                    'mean_distance_mol': float - Average Ion-Mol distance (Å),
+                    'std_distance_mol': float - Std deviation,
+                    'mean_coordination_clay': float - Avg # clay atoms coordinating ion,
+                    'mean_coordination_mol': float - Avg # molecule atoms coordinating ion,
+                },
+                'peak_2': { ... same structure ... },
+                'comparison': {
+                    'delta_frequency': float - Peak2 - Peak1 frequency,
+                    'delta_angle': float - Peak2 - Peak1 angle,
+                    'delta_distance_clay': float - Peak2 - Peak1 clay distance,
+                    'delta_distance_mol': float - Peak2 - Peak1 molecule distance,
+                }
+            }
+            
+        Examples
+        --------
+        >>> # First classify frames by Na-organic distance
+        >>> frame_class = analysis.classify_frames_by_binding_mode(
+        ...     group1_sel='name O1',
+        ...     group2_sel='name NA',
+        ...     peak_ranges=[(1.35, 3.2), (3.2, 5.25)],  # Peak 1: direct, Peak 2: outer shell
+        ...     mode='nearest'
+        ... )
+        >>> 
+        >>> # Compare bridging behavior between binding modes
+        >>> bridging_analysis = analysis.analyze_bridging_by_binding_mode(
+        ...     classification_results=frame_class,
+        ...     clay_sel='name Ob',
+        ...     ion_sel='name NA',
+        ...     molecule_sel='name O1 or name O3'
+        ... )
+        >>> 
+        >>> # Interpret results
+        >>> peak1_freq = bridging_analysis['peak_1']['bridge_frequency']
+        >>> peak2_freq = bridging_analysis['peak_2']['bridge_frequency']
+        >>> delta = bridging_analysis['comparison']['delta_frequency']
+        >>> 
+        >>> print(f"Peak 1 bridging: {peak1_freq:.1f}%")
+        >>> print(f"Peak 2 bridging: {peak2_freq:.1f}%")
+        >>> print(f"Δ Bridging: {delta:+.1f}% (positive = Peak 2 bridges more)")
+        
+        Notes
+        -----
+        - Bridging requires: distance, angle, z-ordering, and coordination criteria
+        - Positive delta_frequency means outer-shell ions (Peak 2) bridge more often
+        - Negative delta_frequency means directly-bound ions (Peak 1) bridge more
+        - NaN values indicate no bridging events detected in that peak
+        """
+        from MDAnalysis.lib.distances import distance_array
+        
+        # Generate cache file path
+        if cache_file is None:
+            cache_dir = '.cache'
+            os.makedirs(cache_dir, exist_ok=True)
+            
+            traj_path = self.universe.trajectory.filename
+            # Hash includes all bridging parameters
+            param_str = (f"{traj_path}_{clay_sel}_{ion_sel}_{molecule_sel}_"
+                        f"{cutoff_clay_ion}_{cutoff_ion_molecule}_{angle_threshold}_"
+                        f"{require_z_ordering}_{min_coordination_clay}_{min_coordination_molecule}")
+            cache_hash = hashlib.md5(param_str.encode()).hexdigest()[:12]
+            cache_file = os.path.join(cache_dir, f'bridging_by_mode_{cache_hash}.npz')
+        
+        # Try loading from cache
+        if save_cache and not force_rerun and os.path.exists(cache_file):
+            print(f"Found existing bridging-by-mode cache: {cache_file}")
+            try:
+                cached_data = np.load(cache_file, allow_pickle=True)
+                results = {}
+                for key in cached_data.files:
+                    results[key] = cached_data[key].item()
+                print(f"   Loaded cached bridging analysis by binding mode!")
+                return results
+            except Exception as e:
+                print(f"   Failed to load cache: {e}")
+                print(f"   Recalculating bridging analysis...")
+        
+        # Select atoms
+        clay_atoms = self.universe.select_atoms(clay_sel)
+        ion_atoms = self.universe.select_atoms(ion_sel)
+        mol_atoms = self.universe.select_atoms(molecule_sel)
+        
+        print(f"\n{'='*70}")
+        print(f"Analyzing Ion Bridging by Binding Mode")
+        print(f"{'='*70}")
+        print(f"  Clay surface: {clay_sel} ({len(clay_atoms)} atoms)")
+        print(f"  Bridging ion: {ion_sel} ({len(ion_atoms)} atoms)")
+        print(f"  Molecule: {molecule_sel} ({len(mol_atoms)} atoms)")
+        print(f"\n  Criteria:")
+        print(f"    • Distance: Clay-Ion < {cutoff_clay_ion}Å, Ion-Mol < {cutoff_ion_molecule}Å")
+        print(f"    • Angle: Clay-Ion-Mol > {angle_threshold}°")
+        print(f"    • Z-ordering: {'Enabled' if require_z_ordering else 'Disabled'}")
+        print(f"    • Coordination: Clay≥{min_coordination_clay}, Mol≥{min_coordination_molecule}\n")
+        
+        if len(ion_atoms) == 0:
+            raise ValueError(f"No ions found with selection: {ion_sel}")
+        if len(clay_atoms) == 0:
+            raise ValueError(f"No clay atoms found with selection: {clay_sel}")
+        if len(mol_atoms) == 0:
+            raise ValueError(f"No molecule atoms found with selection: {molecule_sel}")
+        
+        results = {}
+        
+        # Analyze each peak
+        for peak_key in ['peak_1', 'peak_2', 'unclassified']:
+            if peak_key not in classification_results:
+                continue
+            
+            frames = classification_results[peak_key]['frames']
+            if len(frames) == 0:
+                print(f"  {peak_key}: No frames to analyze")
+                results[peak_key] = {
+                    'bridge_frequency': 0.0,
+                    'n_bridge_frames': 0,
+                    'n_total_frames': 0,
+                    'mean_bridge_angle': np.nan,
+                    'std_bridge_angle': np.nan,
+                    'mean_distance_clay': np.nan,
+                    'std_distance_clay': np.nan,
+                    'mean_distance_mol': np.nan,
+                    'std_distance_mol': np.nan,
+                    'mean_coordination_clay': np.nan,
+                    'mean_coordination_mol': np.nan,
+                }
+                continue
+            
+            print(f"  {peak_key}: Analyzing {len(frames)} frames...")
+            
+            # Storage for this peak
+            bridge_frames = []
+            bridge_angles = []
+            bridge_dist_clay = []
+            bridge_dist_mol = []
+            coord_clay_list = []
+            coord_mol_list = []
+            
+            # Analyze each frame in this peak
+            for frame_idx in tqdm(frames, desc=f"  {peak_key}", leave=False):
+                self.universe.trajectory[frame_idx]
+                
+                clay_pos = clay_atoms.positions
+                ion_pos = ion_atoms.positions
+                mol_pos = mol_atoms.positions
+                
+                # Check EACH ion individually
+                frame_has_bridge = False
+                
+                for ion_center in ion_pos:
+                    # CRITERION 1: Distance check (with PBC)
+                    dist_to_all_clay = distance_array(
+                        ion_center.reshape(1, 3), clay_pos, box=self.universe.dimensions
+                    )[0]
+                    dist_to_all_mol = distance_array(
+                        ion_center.reshape(1, 3), mol_pos, box=self.universe.dimensions
+                    )[0]
+                    
+                    dist_clay_ion = np.min(dist_to_all_clay)
+                    dist_ion_mol = np.min(dist_to_all_mol)
+                    
+                    if dist_clay_ion >= cutoff_clay_ion or dist_ion_mol >= cutoff_ion_molecule:
+                        continue
+                    
+                    # Get nearest atoms
+                    nearest_clay_idx = np.argmin(dist_to_all_clay)
+                    nearest_mol_idx = np.argmin(dist_to_all_mol)
+                    nearest_clay_pos = clay_pos[nearest_clay_idx]
+                    nearest_mol_pos = mol_pos[nearest_mol_idx]
+
+                    # Apply minimum image to get PBC-correct vectors
+                    box = self.universe.dimensions
+                    def _mic_vec(r1, r2, box):
+                        """Vector r2 - r1 under minimum image convention."""
+                        d = r2 - r1
+                        d -= box[:3] * np.round(d / box[:3])
+                        return d
+                    
+                    # CRITERION 2: Z-ordering (ion between surfaces)
+                    if require_z_ordering:
+                        z_clay = nearest_clay_pos[2]
+                        z_ion = ion_center[2]
+                        z_mol = nearest_mol_pos[2]
+                        
+                        is_between = (z_clay < z_ion < z_mol) or (z_mol < z_ion < z_clay)
+                        if not is_between:
+                            continue
+                    
+                    # CRITERION 3: Angle check (linear arrangement, PBC-correct vectors)
+                    vec_clay = _mic_vec(ion_center, nearest_clay_pos, box)
+                    vec_mol  = _mic_vec(ion_center, nearest_mol_pos,  box)
+                    
+                    vec_clay_norm = vec_clay / np.linalg.norm(vec_clay)
+                    vec_mol_norm = vec_mol / np.linalg.norm(vec_mol)
+                    
+                    cos_angle = np.dot(vec_clay_norm, vec_mol_norm)
+                    cos_angle = np.clip(cos_angle, -1.0, 1.0)
+                    angle_deg = np.degrees(np.arccos(cos_angle))
+                    
+                    if angle_deg < angle_threshold:
+                        continue
+                    
+                    # CRITERION 4: Coordination number check
+                    n_coord_clay = np.sum(dist_to_all_clay < cutoff_clay_ion)
+                    n_coord_mol = np.sum(dist_to_all_mol < cutoff_ion_molecule)
+                    
+                    if n_coord_clay < min_coordination_clay or n_coord_mol < min_coordination_molecule:
+                        continue
+                    
+                    # ALL CRITERIA SATISFIED → BRIDGE FOUND
+                    frame_has_bridge = True
+                    bridge_angles.append(angle_deg)
+                    bridge_dist_clay.append(dist_clay_ion)
+                    bridge_dist_mol.append(dist_ion_mol)
+                    coord_clay_list.append(n_coord_clay)
+                    coord_mol_list.append(n_coord_mol)
+                    break  # Only record first bridging ion per frame
+                
+                bridge_frames.append(frame_has_bridge)
+            
+            # Calculate statistics
+            bridge_frames_arr = np.array(bridge_frames)
+            n_bridge = np.sum(bridge_frames_arr)
+            n_total = len(frames)
+            frequency = 100.0 * n_bridge / n_total if n_total > 0 else 0.0
+            
+            results[peak_key] = {
+                'bridge_frequency': frequency,
+                'n_bridge_frames': int(n_bridge),
+                'n_total_frames': int(n_total),
+                'mean_bridge_angle': float(np.mean(bridge_angles)) if len(bridge_angles) > 0 else np.nan,
+                'std_bridge_angle': float(np.std(bridge_angles)) if len(bridge_angles) > 0 else np.nan,
+                'mean_distance_clay': float(np.mean(bridge_dist_clay)) if len(bridge_dist_clay) > 0 else np.nan,
+                'std_distance_clay': float(np.std(bridge_dist_clay)) if len(bridge_dist_clay) > 0 else np.nan,
+                'mean_distance_mol': float(np.mean(bridge_dist_mol)) if len(bridge_dist_mol) > 0 else np.nan,
+                'std_distance_mol': float(np.std(bridge_dist_mol)) if len(bridge_dist_mol) > 0 else np.nan,
+                'mean_coordination_clay': float(np.mean(coord_clay_list)) if len(coord_clay_list) > 0 else np.nan,
+                'mean_coordination_mol': float(np.mean(coord_mol_list)) if len(coord_mol_list) > 0 else np.nan,
+            }
+            
+            print(f"    ✓ Bridge frequency: {frequency:.1f}% ({n_bridge}/{n_total} frames)")
+        
+        # Calculate comparison metrics
+        if 'peak_1' in results and 'peak_2' in results:
+            p1 = results['peak_1']
+            p2 = results['peak_2']
+            
+            results['comparison'] = {
+                'delta_frequency': p2['bridge_frequency'] - p1['bridge_frequency'],
+                'delta_angle': p2['mean_bridge_angle'] - p1['mean_bridge_angle'] if not np.isnan(p2['mean_bridge_angle']) and not np.isnan(p1['mean_bridge_angle']) else np.nan,
+                'delta_distance_clay': p2['mean_distance_clay'] - p1['mean_distance_clay'] if not np.isnan(p2['mean_distance_clay']) and not np.isnan(p1['mean_distance_clay']) else np.nan,
+                'delta_distance_mol': p2['mean_distance_mol'] - p1['mean_distance_mol'] if not np.isnan(p2['mean_distance_mol']) and not np.isnan(p1['mean_distance_mol']) else np.nan,
+            }
+        
+        # Print summary
+        print(f"\n{'='*70}")
+        print(f"Bridging Analysis by Binding Mode - Summary")
+        print(f"{'='*70}")
+        for peak_key in ['peak_1', 'peak_2']:
+            if peak_key not in results:
+                continue
+            r = results[peak_key]
+            print(f"\n{peak_key.upper().replace('_', ' ')}:")
+            print(f"  Bridge Frequency:     {r['bridge_frequency']:6.2f}% ({r['n_bridge_frames']}/{r['n_total_frames']} frames)")
+            if r['n_bridge_frames'] > 0:
+                print(f"  Mean Angle:           {r['mean_bridge_angle']:6.2f} ± {r['std_bridge_angle']:5.2f}°")
+                print(f"  Mean Clay Distance:   {r['mean_distance_clay']:6.2f} ± {r['std_distance_clay']:5.2f} Å")
+                print(f"  Mean Mol Distance:    {r['mean_distance_mol']:6.2f} ± {r['std_distance_mol']:5.2f} Å")
+                print(f"  Mean Coord Clay:      {r['mean_coordination_clay']:6.2f}")
+                print(f"  Mean Coord Molecule:  {r['mean_coordination_mol']:6.2f}")
+        
+        if 'comparison' in results:
+            print(f"\nCOMPARISON (Peak 2 - Peak 1):")
+            comp = results['comparison']
+            print(f"  Δ Frequency:    {comp['delta_frequency']:+6.2f}%")
+            if not np.isnan(comp['delta_angle']):
+                print(f"  Δ Angle:        {comp['delta_angle']:+6.2f}°")
+                print(f"  Δ Clay Dist:    {comp['delta_distance_clay']:+6.2f} Å")
+                print(f"  Δ Mol Dist:     {comp['delta_distance_mol']:+6.2f} Å")
+            print(f"\nInterpretation:")
+            if comp['delta_frequency'] > 0:
+                print(f"  → Outer-shell ions (Peak 2) bridge MORE often (+{comp['delta_frequency']:.1f}%)")
+                print(f"  → Direct organic binding may INHIBIT clay surface bridging")
+            elif comp['delta_frequency'] < 0:
+                print(f"  → Directly-bound ions (Peak 1) bridge MORE often ({comp['delta_frequency']:.1f}%)")
+                print(f"  → Ions simultaneously coordinate both organic and clay surface")
+            else:
+                print(f"  → No difference in bridging frequency between binding modes")
+        
+        print(f"{'='*70}\n")
+        
+        # Save to cache
+        if save_cache:
+            print(f"Saving bridging-by-mode results to cache: {cache_file}")
+            cache_payload = {}
+            for key, value in results.items():
+                cache_payload[key] = value
+            np.savez(cache_file, **cache_payload)
+            print(f"   Cache saved successfully!")
         
         return results
 
@@ -533,7 +2063,7 @@ class MolecularAnalysis:
             
             # Check each target for existing individual caches
             if save_cache and not force_rerun:
-                print("📂 Checking for existing individual target caches...")
+                print("Checking for existing individual target caches...")
                 
                 for sel in target_sel:
                     label = self._extract_label_from_selection(sel)
@@ -547,7 +2077,7 @@ class MolecularAnalysis:
                     # Check if this target has a valid cache
                     if os.path.exists(target_cache_file):
                         try:
-                            print(f"   ✅ Found cache for {label}: {target_cache_file}")
+                            print(f"   Found cache for {label}: {target_cache_file}")
                             cached_data = np.load(target_cache_file, allow_pickle=True)
                             
                             # Reconstruct results dictionary for this target
@@ -563,7 +2093,7 @@ class MolecularAnalysis:
                             print(f"   📋 Loaded cached results for {label}")
                             
                         except Exception as e:
-                            print(f"   ⚠️ Failed to load cache for {label}: {e}")
+                            print(f"   Failed to load cache for {label}: {e}")
                             targets_to_calculate.append(sel)
                     else:
                         print(f"   📋 No cache found for {label}")
@@ -573,7 +2103,7 @@ class MolecularAnalysis:
                 cached_count = len(results_dict)
                 missing_count = len(targets_to_calculate)
                 print(f"\n📊 Cache Status:")
-                print(f"   ✅ Cached targets: {cached_count}")
+                print(f"   Cached targets: {cached_count}")
                 print(f"   🔄 Missing targets: {missing_count}")
                 if cached_count > 0:
                     print(f"   📋 Cached: {sorted(results_dict.keys())}")
@@ -586,7 +2116,7 @@ class MolecularAnalysis:
                 if force_rerun:
                     print("🔄 Force rerun enabled - calculating all targets")
                 else:
-                    print("💾 Caching disabled - calculating all targets")
+                    print("Caching disabled - calculating all targets")
                 targets_to_calculate = target_sel
             
             # Calculate missing targets only
@@ -616,7 +2146,7 @@ class MolecularAnalysis:
                     
                     results_dict[label] = binding_result
             
-            print(f"\n✅ Batch binding analysis complete!")
+            print(f"\nBatch binding analysis complete!")
             print(f"   📊 Total results: {len(results_dict)}")
             print(f"   📋 Labels: {sorted(results_dict.keys())}")
             return results_dict
@@ -636,7 +2166,7 @@ class MolecularAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing binding cache: {cache_file}")
+            print(f"Found existing binding cache: {cache_file}")
             try:
                 print("   Loading cached binding results...")
                 cached_data = np.load(cache_file, allow_pickle=True)
@@ -650,11 +2180,11 @@ class MolecularAnalysis:
                     'selectivity': cached_data['selectivity'].item()
                 }
                 
-                print(f"   ✅ Loaded cached binding results successfully!")
+                print(f"   Loaded cached binding results successfully!")
                 return results
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to load cache: {e}")
+                print(f"   Failed to load cache: {e}")
                 print(f"   Recalculating binding analysis...")
         
         # Filter ion types if specified
@@ -776,7 +2306,7 @@ class MolecularAnalysis:
         
         # Save to cache if requested
         if save_cache:
-            print(f"\n💾 Saving binding analysis to cache: {cache_file}")
+            print(f"\nSaving binding analysis to cache: {cache_file}")
             try:
                 np.savez(cache_file,
                         cation_binding=results['cation_binding'],
@@ -789,10 +2319,10 @@ class MolecularAnalysis:
                         cutoff=cutoff,
                         step=step,
                         ion_types=ion_types)
-                print(f"   ✅ Cache saved successfully!")
+                print(f"   Cache saved successfully!")
                 print(f"   📁 File: {cache_file}")
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
+                print(f"   Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
         self.ion_binding_data[target_sel] = results
@@ -978,7 +2508,7 @@ class MolecularAnalysis:
             
             # Check each target for existing individual caches
             if save_cache and not force_rerun:
-                print("📂 Checking for existing individual target caches...")
+                print("Checking for existing individual target caches...")
                 
                 for label, sel in target_sel.items():
                     # Generate cache filename for this specific target
@@ -993,7 +2523,7 @@ class MolecularAnalysis:
                     # Check if this target has a valid cache
                     if os.path.exists(target_cache_file):
                         try:
-                            print(f"   ✅ Loading cache for {label}")
+                            print(f"   Loading cache for {label}")
                             cached_data = np.load(target_cache_file, allow_pickle=True)
                             
                             # Reconstruct results dictionary
@@ -1023,12 +2553,12 @@ class MolecularAnalysis:
                                     target_results['ion_positions_relative'] = position_data
                                     print(f"       Position data loaded: {len(position_data)} frames")
                                 except Exception as e:
-                                    print(f"       ⚠️ Failed to load position data: {e}")
+                                    print(f"       Failed to load position data: {e}")
                                     # Position data missing - force recalculation
                                     targets_to_calculate[label] = sel
                                     continue
                             elif return_positions:
-                                print(f"       ⚠️ Position cache missing: {pos_cache_file}")
+                                print(f"       Position cache missing: {pos_cache_file}")
                                 # Position data missing - force recalculation
                                 targets_to_calculate[label] = sel
                                 continue
@@ -1036,7 +2566,7 @@ class MolecularAnalysis:
                             results_dict[label] = target_results
                             
                         except Exception as e:
-                            print(f"   ⚠️ Cache loading failed for {label}: {e}")
+                            print(f"   Cache loading failed for {label}: {e}")
                             targets_to_calculate[label] = sel
                     else:
                         print(f"   📋 No cache found for {label}")
@@ -1046,7 +2576,7 @@ class MolecularAnalysis:
                 cached_count = len(results_dict)
                 missing_count = len(targets_to_calculate)
                 print(f"\n📊 Cache Status:")
-                print(f"   ✅ Cached targets: {cached_count}")
+                print(f"   Cached targets: {cached_count}")
                 print(f"   🔄 Missing targets: {missing_count}")
                 if cached_count > 0:
                     print(f"   📋 Cached: {sorted(results_dict.keys())}")
@@ -1058,7 +2588,7 @@ class MolecularAnalysis:
                 if force_rerun:
                     print("🔄 Force rerun enabled - calculating all targets")
                 else:
-                    print("💾 Caching disabled - calculating all targets")
+                    print("Caching disabled - calculating all targets")
                 targets_to_calculate = target_sel
             
             # Calculate missing targets only
@@ -1096,7 +2626,7 @@ class MolecularAnalysis:
                     
                     results_dict[label] = spatial_result
             
-            print(f"\n✅ Batch spatial binding analysis complete!")
+            print(f"\nBatch spatial binding analysis complete!")
             print(f"   📊 Total results: {len(results_dict)}")
             print(f"   📋 Labels: {sorted(results_dict.keys())}")
             return results_dict
@@ -1110,7 +2640,7 @@ class MolecularAnalysis:
             
             # Check each target for existing individual caches
             if save_cache and not force_rerun:
-                print("📂 Checking for existing individual target caches...")
+                print("Checking for existing individual target caches...")
                 
                 for sel in target_sel:
                     label = self._extract_label_from_selection(sel)
@@ -1127,7 +2657,7 @@ class MolecularAnalysis:
                     # Check if this target has a valid cache
                     if os.path.exists(target_cache_file):
                         try:
-                            print(f"   ✅ Loading cache for {label}")
+                            print(f"   Loading cache for {label}")
                             cached_data = np.load(target_cache_file, allow_pickle=True)
                             
                             # Reconstruct results dictionary
@@ -1157,12 +2687,12 @@ class MolecularAnalysis:
                                     target_results['ion_positions_relative'] = position_data
                                     print(f"       Position data loaded: {len(position_data)} frames")
                                 except Exception as e:
-                                    print(f"       ⚠️ Failed to load position data: {e}")
+                                    print(f"       Failed to load position data: {e}")
                                     # Position data missing - force recalculation
                                     targets_to_calculate.append(sel)
                                     continue
                             elif return_positions:
-                                print(f"       ⚠️ Position cache missing: {pos_cache_file}")
+                                print(f"       Position cache missing: {pos_cache_file}")
                                 # Position data missing - force recalculation
                                 targets_to_calculate.append(sel)
                                 continue
@@ -1170,7 +2700,7 @@ class MolecularAnalysis:
                             results_dict[label] = target_results
                             
                         except Exception as e:
-                            print(f"   ⚠️ Cache loading failed for {label}: {e}")
+                            print(f"   Cache loading failed for {label}: {e}")
                             targets_to_calculate.append(sel)
                     else:
                         print(f"   📋 No cache found for {label}")
@@ -1180,7 +2710,7 @@ class MolecularAnalysis:
                 cached_count = len(results_dict)
                 missing_count = len(targets_to_calculate)
                 print(f"\n📊 Cache Status:")
-                print(f"   ✅ Cached targets: {cached_count}")
+                print(f"   Cached targets: {cached_count}")
                 print(f"   🔄 Missing targets: {missing_count}")
                 if cached_count > 0:
                     print(f"   📋 Cached: {sorted(results_dict.keys())}")
@@ -1193,7 +2723,7 @@ class MolecularAnalysis:
                 if force_rerun:
                     print("🔄 Force rerun enabled - calculating all targets")
                 else:
-                    print("💾 Caching disabled - calculating all targets")
+                    print("Caching disabled - calculating all targets")
                 targets_to_calculate = target_sel
             
             # Calculate missing targets only
@@ -1233,7 +2763,7 @@ class MolecularAnalysis:
                     
                     results_dict[label] = spatial_result
             
-            print(f"\n✅ Batch spatial binding analysis complete!")
+            print(f"\nBatch spatial binding analysis complete!")
             print(f"   📊 Total results: {len(results_dict)}")
             print(f"   📋 Labels: {sorted(results_dict.keys())}")
             return results_dict
@@ -1252,7 +2782,7 @@ class MolecularAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing spatial binding cache: {cache_file}")
+            print(f"Found existing spatial binding cache: {cache_file}")
             try:
                 print("   Loading cached spatial binding results...")
                 cached_data = np.load(cache_file, allow_pickle=True)
@@ -1283,11 +2813,11 @@ class MolecularAnalysis:
                         with open(pos_cache_file, 'rb') as f:
                             position_data = pickle.load(f)
                         results['ion_positions_relative'] = position_data
-                        print(f"   ✅ Position data loaded: {len(position_data)} frames")
+                        print(f"   Position data loaded: {len(position_data)} frames")
                     except Exception as e:
-                        print(f"   ⚠️ Failed to load position data: {e}")
+                        print(f"   Failed to load position data: {e}")
                 elif return_positions:
-                    print(f"   ⚠️ Position cache file not found: {pos_cache_file}")
+                    print(f"   Position cache file not found: {pos_cache_file}")
                     print(f"   💡 Position data will be missing - recommend force_rerun=True")
                 
                 # Load triangulation data if present
@@ -1298,20 +2828,20 @@ class MolecularAnalysis:
                         with open(tri_cache_file, 'rb') as f:
                             triangulation_data = pickle.load(f)
                         results['triangulation_data'] = triangulation_data
-                        print(f"   ✅ Triangulation data loaded: {len(triangulation_data['frame_indices'])} ion-atom pairs")
+                        print(f"   Triangulation data loaded: {len(triangulation_data['frame_indices'])} ion-atom pairs")
                     except Exception as e:
-                        print(f"   ⚠️ Failed to load triangulation data: {e}")
+                        print(f"   Failed to load triangulation data: {e}")
                 elif return_positions:
-                    print(f"   ⚠️ Triangulation cache file not found: {tri_cache_file}")
+                    print(f"   Triangulation cache file not found: {tri_cache_file}")
                     print(f"   💡 Consider re-running with new triangulation features")
                 
                 # Verify position data if return_positions was requested
                 if return_positions and 'ion_positions_relative' not in results:
-                    print(f"   ⚠️ Missing position data! Forcing recalculation...")
-                    print(f"   📂 Cache loading failed - falling through to recalculation")
+                    print(f"   Missing position data! Forcing recalculation...")
+                    print(f"   Cache loading failed - falling through to recalculation")
                     # Don't return here - fall through to recalculation
                 else:
-                    print(f"   ✅ Loaded cached spatial binding results successfully!")
+                    print(f"   Loaded cached spatial binding results successfully!")
                     print(f"   Method: {results.get('method', 'unknown')}")
                     print(f"   Total contacts: {results.get('total_contacts', 'unknown')}")
                     if return_positions:
@@ -1321,7 +2851,7 @@ class MolecularAnalysis:
                     return results
                 
             except Exception as e:
-                print(f"   ⚠️ Failed to load cache: {e}")
+                print(f"   Failed to load cache: {e}")
                 print(f"   Recalculating spatial binding analysis...")
         
         # Get target and ion atoms
@@ -1346,7 +2876,7 @@ class MolecularAnalysis:
                 print(f"   Reference atom types: {set(reference_target_atoms.names)}")
                 
                 if len(reference_target_atoms) == 0:
-                    print(f"   ⚠️ Reference target selection returned no atoms, falling back to full target")
+                    print(f"   Reference target selection returned no atoms, falling back to full target")
                     reference_target_atoms = target
             
             # Determine number of reference atoms based on method
@@ -1389,14 +2919,14 @@ class MolecularAnalysis:
                             target_local_idx = np.where(target.indices == global_idx)[0][0]
                             global_ref_indices.append(target_local_idx)
                         except IndexError:
-                            print(f"   ⚠️ Reference atom {global_idx} not found in target selection")
+                            print(f"   Reference atom {global_idx} not found in target selection")
                             global_ref_indices = None
                             break
                     molecular_reference_atoms = global_ref_indices
                     
                 print(f"   This will enable rotation-aware ion position reconstruction")
             else:
-                print(f"   ⚠️ Failed to select reference atoms, falling back to COM-relative positioning")
+                print(f"   Failed to select reference atoms, falling back to COM-relative positioning")
                 molecular_frame_tracking = False
         
         # Find analysis atoms based on mode
@@ -1965,7 +3495,7 @@ class MolecularAnalysis:
 
         # Save to cache if requested
         if save_cache:
-            print(f"\n💾 Saving spatial binding analysis to cache: {cache_file}")
+            print(f"\nSaving spatial binding analysis to cache: {cache_file}")
             try:
                 # Separate position data and triangulation data from other results
                 save_dict = {}
@@ -2011,10 +3541,10 @@ class MolecularAnalysis:
                     with open(tri_cache_file, 'wb') as f:
                         pickle.dump(triangulation_cache_data, f)
                 
-                print(f"   ✅ Cache saved successfully!")
+                print(f"   Cache saved successfully!")
                 print(f"   📁 File: {cache_file}")
             except Exception as e:
-                print(f"   ⚠️ Failed to save cache: {e}")
+                print(f"   Failed to save cache: {e}")
                 print(f"   Continuing without cache...")
         
         print(f"✓ Analysis complete!")
@@ -2048,12 +3578,12 @@ class MolecularAnalysis:
         if isinstance(reference_atoms, list):
             # Manual specification - validate indices
             if len(reference_atoms) < 3:
-                print(f"⚠️ Manual reference_atoms must contain at least 3 indices, got {len(reference_atoms)}")
+                print(f"Manual reference_atoms must contain at least 3 indices, got {len(reference_atoms)}")
                 return None
             
             # Validate indices are within target
             if any(idx >= len(target) or idx < 0 for idx in reference_atoms):
-                print(f"⚠️ Reference atom indices {reference_atoms} outside target range [0, {len(target)-1}]")
+                print(f"Reference atom indices {reference_atoms} outside target range [0, {len(target)-1}]")
                 return None
             
             # Return requested number of atoms (or all if fewer specified)
@@ -2062,7 +3592,7 @@ class MolecularAnalysis:
         elif reference_atoms == 'auto':
             # Enhanced automatic selection with stability checking
             if len(target) < 3:
-                print(f"⚠️ Target has only {len(target)} atoms, need at least 3 for reference frame")
+                print(f"Target has only {len(target)} atoms, need at least 3 for reference frame")
                 return None
                 
             # Get first frame positions for distance calculation
@@ -2076,7 +3606,7 @@ class MolecularAnalysis:
             
             stable_candidates = self._find_stable_reference_candidates(target, positions, n_atoms=n_atoms)
             if stable_candidates is None:
-                print(f"⚠️ Could not find stable reference atom candidates")
+                print(f"Could not find stable reference atom candidates")
                 return None
                 
             return stable_candidates
@@ -2092,7 +3622,7 @@ class MolecularAnalysis:
                     heavy_atoms.append((i, mass))
                     
             if len(heavy_atoms) < 3:
-                print(f"⚠️ Found only {len(heavy_atoms)} heavy atoms, need at least 3 for reference frame")
+                print(f"Found only {len(heavy_atoms)} heavy atoms, need at least 3 for reference frame")
                 return None
                 
             # Sort by mass and take top n_atoms
@@ -2100,7 +3630,7 @@ class MolecularAnalysis:
             return [atom[0] for atom in heavy_atoms[:min(n_atoms, len(heavy_atoms))]]
             
         else:
-            print(f"⚠️ Unknown reference_atoms method: {reference_atoms}")
+            print(f"Unknown reference_atoms method: {reference_atoms}")
             return None
 
     def _compute_molecular_frame_vector(self, ion_pos, target_com, current_ref_positions, 
@@ -2209,7 +3739,7 @@ class MolecularAnalysis:
                 heavy_atom_indices.append(i)
                 
         if len(heavy_atom_indices) < n_atoms:
-            print(f"⚠️ Only {len(heavy_atom_indices)} non-hydrogen atoms available, need {n_atoms}")
+            print(f"Only {len(heavy_atom_indices)} non-hydrogen atoms available, need {n_atoms}")
             # Fall back to all atoms if necessary
             heavy_atom_indices = list(range(len(target)))
             
@@ -2244,7 +3774,7 @@ class MolecularAnalysis:
                     best_triplet = [orig_i, orig_j, orig_k]
                     
             if best_triplet is None or best_score < 0.1:
-                print(f"⚠️ No suitable reference atom triplet found (best score: {best_score:.3f})")
+                print(f"No suitable reference atom triplet found (best score: {best_score:.3f})")
                 return None
                 
             print(f"✓ Selected {n_atoms} reference atoms {best_triplet} with quality score {best_score:.3f}")
@@ -3395,7 +4925,7 @@ class MolecularAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing cache: {cache_file}")
+            print(f"Found existing cache: {cache_file}")
             try:
                 print("   Loading cached solvation analysis...")
                 with open(cache_file, 'rb') as f:
@@ -3446,7 +4976,7 @@ class MolecularAnalysis:
             try:
                 with open(cache_file, 'wb') as f:
                     pickle.dump(results, f)
-                print(f"💾 Saved solvation analysis cache to {cache_file}")
+                print(f"Saved solvation analysis cache to {cache_file}")
             except Exception as e:
                 print(f"Warning: Failed to save cache ({e})")
         
@@ -3602,7 +5132,7 @@ class MolecularAnalysis:
                 
                 results_dict[label] = result
                 
-            print("✅ Batch water solvation analysis completed")
+            print("Batch water solvation analysis completed")
             return results_dict
         
         # Single target analysis
@@ -3618,7 +5148,7 @@ class MolecularAnalysis:
         
         # Check for existing cache
         if save_cache and not force_rerun and os.path.exists(cache_file):
-            print(f"📂 Found existing cache: {cache_file}")
+            print(f"Found existing cache: {cache_file}")
             try:
                 print("   Loading cached water solvation analysis...")
                 import pickle
@@ -3922,11 +5452,11 @@ class MolecularAnalysis:
                 import pickle
                 with open(cache_file, 'wb') as f:
                     pickle.dump(results, f)
-                print(f"💾 Saved water solvation cache to {cache_file}")
+                print(f"Saved water solvation cache to {cache_file}")
             except Exception as e:
                 print(f"Warning: Failed to save cache ({e})")
         
-        print("✅ Water solvation analysis completed")
+        print("Water solvation analysis completed")
         return results
 
     def plot_ion_binding_comparison(self, binding_results, save_fig=True):
@@ -4208,7 +5738,7 @@ class MolecularAnalysis:
             try:
                 atoms = self.universe.select_atoms(selection_string)
                 n_atoms = len(atoms)
-                status = "✓" if n_atoms > 0 else "⚠️ EMPTY"
+                status = "✓" if n_atoms > 0 else "EMPTY"
                 print(f"{status} Added selection '{name}' in category '{category}': {n_atoms} atoms")
             except Exception as e:
                 print(f"❌ Error adding selection '{name}': {str(e)}")
@@ -4240,7 +5770,7 @@ class MolecularAnalysis:
         
         for category in categories_to_check:
             if category not in self.custom_selections:
-                print(f"\n⚠️  Category '{category}' not found")
+                print(f"\n Category '{category}' not found")
                 continue
             
             print(f"\n{category}:")
@@ -4250,7 +5780,7 @@ class MolecularAnalysis:
                 try:
                     atoms = self.universe.select_atoms(selection_string)
                     n_atoms = len(atoms)
-                    status = "✓" if n_atoms > 0 else "⚠️ EMPTY"
+                    status = "✓" if n_atoms > 0 else "EMPTY"
                     print(f"  {status} {name:25s}: {n_atoms:6d} atoms")
                 except Exception as e:
                     print(f"  ❌ {name:25s}: ERROR - {str(e)}")
@@ -4353,7 +5883,7 @@ class MolecularAnalysis:
         
         for cat in categories_to_show:
             if cat not in self.custom_selections:
-                print(f"\n⚠️  Category '{cat}' not found")
+                print(f"\n Category '{cat}' not found")
                 continue
             
             print(f"\n{cat}:")
@@ -5804,5 +7334,312 @@ class MolecularAnalysis:
         plt.tight_layout()
         plt.show()
     
+    def compute_kd_from_occupancy(
+        self,
+        conc_binding_results,
+        ion_name,
+        moiety=None,
+        peak=None,
+        ion_class='cation',
+        model='simple',
+        plot=True,
+        figsize=(7, 5), dpi=150,
+        save_plot=False, filename='kd_isotherm.png',
+        label_fontsize=14, tick_fontsize=12,
+        verbose=True,
+    ):
+        '''
+        Fit a binding isotherm to occupancy data collected from ion_binding_analysis()
+        runs at multiple concentrations, and return Kd with confidence interval.
+
+        The method works directly with the dict returned by ion_binding_analysis() —
+        both single-target results and batch (list of targets) results are supported.
+
+        Parameters
+        ----------
+        conc_binding_results : dict
+            Mapping of {concentration_M (float): binding_result_dict}.
+            Each value is the direct output of ion_binding_analysis().
+            Example::
+
+                {
+                    0.11: result_0_11M,   # from oc_analysis_0_11M.ion_binding_analysis(...)
+                    0.21: result_0_21M,
+                    0.42: result_0_42M,
+                }
+
+            Concentrations are in molar (M).
+
+        ion_name : str
+            Ion residue name as used in the simulation, e.g. ``'NA'``, ``'MG'``, ``'CL'``.
+
+        moiety : str or None
+            When ion_binding_analysis() was called with a *list* of selections (batch
+            mode), the result dict has moiety labels as top-level keys.
+            Set moiety to the label you want, e.g. ``'quinolone'``.
+            If None the result is assumed to be a single-target result.
+
+        peak : str or None
+            If ion_binding_analysis() was called with ``rdf_boundaries``, per-peak
+            binding events are stored under ``peak_analysis``.  Set peak to the peak
+            name to use peak-specific occupancy, e.g. ``'P1'``.
+            If None the top-level occupancy (whole cutoff sphere) is used.
+
+        ion_class : str
+            ``'cation'`` or ``'anion'``.  Selects which sub-dict to look in.
+
+        model : str
+            Isotherm model to fit:
+
+            * ``'simple'``  — Langmuir 1:1:  P = c / (Kd + c)
+            * ``'hill'``    — Hill (cooperative): P = c^n / (Kd^n + c^n),
+              where n is also a free parameter.
+
+        plot : bool
+            Whether to draw the isotherm plot.
+
+        figsize, dpi : tuple / int
+            Figure size and resolution.
+
+        save_plot : bool
+            Save the figure to *filename* if True.
+
+        filename : str
+            Output filename when save_plot=True.
+
+        label_fontsize, tick_fontsize : int
+            Font sizes for axes labels and tick labels.
+
+        verbose : bool
+            Print step-by-step progress.
+
+        Returns
+        -------
+        kd_result : dict
+            Keys:
+
+            ``kd``          — best-fit dissociation constant (M)
+            ``kd_err``      — 1-σ uncertainty on Kd from covariance matrix (M)
+            ``kd_95ci``     — (lower, upper) 95 % confidence interval (M)
+            ``hill_n``      — Hill coefficient (only for model=``'hill'``, else 1.0)
+            ``hill_n_err``  — uncertainty on n (model=``'hill'`` only)
+            ``r_squared``   — coefficient of determination of the fit
+            ``concentrations`` — array of concentrations used (M)
+            ``occupancies``    — array of occupancies used (fraction 0–1)
+            ``model``          — isotherm model string
+
+        Examples
+        --------
+        Single-moiety, whole-cutoff occupancy::
+
+            kd = oc_analysis.compute_kd_from_occupancy(
+                conc_binding_results={
+                    0.06: res_006, 0.11: res_011, 0.21: res_021, 0.42: res_042,
+                },
+                ion_name='NA',
+            )
+
+        Batch result, peak-specific::
+
+            kd = oc_analysis.compute_kd_from_occupancy(
+                conc_binding_results={0.06: batch_006, 0.21: batch_021},
+                ion_name='MG',
+                moiety='quinolone',
+                peak='P1',
+                model='hill',
+            )
+        '''
+        from scipy.optimize import curve_fit
+        import numpy as np
+
+        # ── 1. Extract (concentration, occupancy) pairs ───────────────────────
+        key_binding = 'cation_binding' if ion_class == 'cation' else 'anion_binding'
+
+        concentrations = []
+        occupancies    = []
+
+        for conc_M in sorted(conc_binding_results.keys()):
+            result = conc_binding_results[conc_M]
+
+            # Navigate batch vs single result
+            if moiety is not None:
+                if moiety not in result:
+                    raise KeyError(
+                        f"Moiety '{moiety}' not found in result at {conc_M} M. "
+                        f"Available keys: {list(result.keys())}"
+                    )
+                result = result[moiety]
+
+            # Navigate cation/anion sub-dict
+            if key_binding not in result:
+                raise KeyError(
+                    f"'{key_binding}' not in result at {conc_M} M. "
+                    f"Available keys: {list(result.keys())}"
+                )
+            ion_data = result[key_binding].get(ion_name)
+            if ion_data is None:
+                raise KeyError(
+                    f"Ion '{ion_name}' not found in {key_binding} at {conc_M} M. "
+                    f"Available ions: {list(result[key_binding].keys())}"
+                )
+
+            # Get occupancy: peak-specific or whole-cutoff
+            if peak is not None:
+                pa = ion_data.get('peak_analysis', {})
+                if peak not in pa:
+                    raise KeyError(
+                        f"Peak '{peak}' not found in peak_analysis at {conc_M} M. "
+                        f"Available peaks: {list(pa.keys())}"
+                    )
+                events = np.asarray(pa[peak]['binding_events'])
+                # Unique-ion proxy: each stored value is n_contacts per frame;
+                # occupancy = fraction of frames with at least one contact (binary)
+                occ = float(np.mean(events > 0))
+            else:
+                # Top-level occupancy — already stored correctly
+                occ = float(ion_data['occupancy'])
+
+            concentrations.append(conc_M)
+            occupancies.append(occ)
+
+            if verbose:
+                print(f"  {conc_M:.4f} M  →  occupancy = {occ:.4f}")
+
+        conc_arr = np.array(concentrations, dtype=float)
+        occ_arr  = np.array(occupancies,    dtype=float)
+
+        if len(conc_arr) < 2:
+            raise ValueError(
+                f"Need at least 2 concentration points to fit an isotherm, "
+                f"got {len(conc_arr)}."
+            )
+
+        # ── 2. Define isotherm models ─────────────────────────────────────────
+        def langmuir(c, kd):
+            return c / (kd + c)
+
+        def hill(c, kd, n):
+            return c**n / (kd**n + c**n)
+
+        # ── 3. Fit ────────────────────────────────────────────────────────────
+        kd_init  = float(np.median(conc_arr))  # rough initial guess: median conc
+
+        try:
+            if model == 'simple':
+                popt, pcov = curve_fit(
+                    langmuir, conc_arr, occ_arr,
+                    p0=[kd_init],
+                    bounds=([1e-9], [np.inf]),
+                    maxfev=10000,
+                )
+                kd_fit  = popt[0]
+                kd_err  = float(np.sqrt(pcov[0, 0]))
+                hill_n  = 1.0
+                n_err   = 0.0
+                occ_fit = langmuir(conc_arr, kd_fit)
+
+            elif model == 'hill':
+                popt, pcov = curve_fit(
+                    hill, conc_arr, occ_arr,
+                    p0=[kd_init, 1.0],
+                    bounds=([1e-9, 0.1], [np.inf, 10.0]),
+                    maxfev=10000,
+                )
+                kd_fit  = popt[0]
+                kd_err  = float(np.sqrt(pcov[0, 0]))
+                hill_n  = popt[1]
+                n_err   = float(np.sqrt(pcov[1, 1]))
+                occ_fit = hill(conc_arr, kd_fit, hill_n)
+
+            else:
+                raise ValueError(f"Unknown model '{model}'. Choose 'simple' or 'hill'.")
+
+        except RuntimeError as e:
+            raise RuntimeError(
+                f"Isotherm fit failed: {e}\n"
+                "Try providing more concentration points or check occupancy values."
+            )
+
+        # R²
+        ss_res = np.sum((occ_arr - occ_fit) ** 2)
+        ss_tot = np.sum((occ_arr - np.mean(occ_arr)) ** 2)
+        r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else float('nan')
+
+        # 95 % CI  (±1.96 σ)
+        kd_lo = max(0.0, kd_fit - 1.96 * kd_err)
+        kd_hi = kd_fit + 1.96 * kd_err
+
+        if verbose:
+            print(f"\n═══ Kd fit ({model}) ═══")
+            moiety_str = f" [{moiety}]" if moiety else ""
+            peak_str   = f" peak {peak}" if peak else ""
+            print(f"  {ion_name}{moiety_str}{peak_str}")
+            print(f"  Kd     = {kd_fit*1e3:.3f} mM  ({kd_fit:.4e} M)")
+            print(f"  95% CI = [{kd_lo*1e3:.3f}, {kd_hi*1e3:.3f}] mM")
+            print(f"  σ(Kd)  = {kd_err*1e3:.3f} mM")
+            if model == 'hill':
+                print(f"  n (Hill) = {hill_n:.3f} ± {n_err:.3f}")
+            print(f"  R²     = {r2:.4f}")
+
+        # ── 4. Plot ───────────────────────────────────────────────────────────
+        if plot:
+            fig, ax = plt.subplots(figsize=figsize)
+
+            # Smooth fitted curve
+            c_smooth  = np.linspace(0, conc_arr.max() * 1.3, 300)
+            occ_smooth = (langmuir(c_smooth, kd_fit)
+                          if model == 'simple'
+                          else hill(c_smooth, kd_fit, hill_n))
+
+            ax.plot(c_smooth * 1e3, occ_smooth,
+                    color='steelblue', linewidth=2.5,
+                    label=f'Fit  $K_d$ = {kd_fit*1e3:.2f} mM')
+
+            # 95 % CI band
+            occ_lo = (langmuir(c_smooth, kd_lo) if model == 'simple'
+                      else hill(c_smooth, kd_lo, hill_n))
+            occ_hi = (langmuir(c_smooth, kd_hi) if model == 'simple'
+                      else hill(c_smooth, kd_hi, hill_n))
+            ax.fill_between(c_smooth * 1e3, occ_lo, occ_hi,
+                            alpha=0.2, color='steelblue', label='95% CI')
+
+            # Data points
+            ax.scatter(conc_arr * 1e3, occ_arr,
+                       s=80, zorder=5, color='black', label='MD data')
+
+            # Kd vertical line
+            ax.axvline(kd_fit * 1e3, linestyle='--', color='gray', alpha=0.7)
+            ax.axhline(0.5,           linestyle='--', color='gray', alpha=0.7)
+
+            ax.set_xlabel('[Ion] (mM)', fontsize=label_fontsize)
+            ax.set_ylabel('Occupancy', fontsize=label_fontsize)
+            ax.tick_params(labelsize=tick_fontsize)
+
+            title_parts = [ion_name]
+            if moiety: title_parts.append(moiety)
+            if peak:   title_parts.append(peak)
+            ax.set_title('  –  '.join(title_parts) + f'   ($R^2$ = {r2:.3f})',
+                         fontsize=label_fontsize)
+            ax.set_ylim(-0.05, 1.05)
+            ax.legend(fontsize=tick_fontsize)
+
+            plt.tight_layout()
+            if save_plot:
+                plt.savefig(filename, dpi=dpi, bbox_inches='tight')
+                print(f"✓ Saved: {filename}")
+            plt.show()
+
+        return {
+            'kd':           kd_fit,
+            'kd_err':       kd_err,
+            'kd_95ci':      (kd_lo, kd_hi),
+            'hill_n':       hill_n,
+            'hill_n_err':   n_err,
+            'r_squared':    r2,
+            'concentrations': conc_arr,
+            'occupancies':    occ_arr,
+            'model':          model,
+        }
+
     # ... include all other methods from the original implementation ...
     # (protein_ligand_contacts, hydrogen_bond_analysis, molecular_clustering, etc.)

@@ -2145,6 +2145,7 @@ class ClayPMFPlotter:
             std_n   = np.nanstd(marg_n_list,   axis=0)
 
         # ── NN marginals ─────────────────────────────────────────────
+        _per_pull = getattr(ens.pmf3d_list[0], 'pull_selection', None) in ('pull1', 'pull2')
         nn_margs = {}
         for tag in ('a', 'b'):
             nn = ens.nn_a if tag == 'a' else ens.nn_b
@@ -2152,16 +2153,12 @@ class ClayPMFPlotter:
                 pmf_r_nn, pmf_th_nn, pmf_n_nn = ens._marginals_from_nn(
                     tag, mask_unvisited=mask_unvisited
                 )
-                # _marginals_from_nn zeros W(r) at its minimum (surface);
-                # re-reference to bulk (first bulk_frac median) to match WHAM.
+                # _marginals_from_nn zeros W(r) at its minimum (well);
+                # re-reference so that bulk = 0.
                 if zero_at == 'bulk':
                     n_b_r      = max(1, int(bulk_frac * len(pmf_r_nn)))
                     bulk_shift = float(np.nanmedian(pmf_r_nn[:n_b_r]))
                     if not np.isfinite(bulk_shift):
-                        # Primary bulk bins are all NaN (outside the sampled
-                        # WHAM range).  Fall back: shift NN so it matches the
-                        # already-bulk-referenced WHAM mean over the valid
-                        # overlap region.
                         overlap = np.isfinite(pmf_r_nn) & np.isfinite(mean_r)
                         if overlap.any():
                             bulk_shift = float(
@@ -3695,6 +3692,9 @@ class ClayPMFPlotter:
         show_title=True,
         xlabel=None,
         ylabel=None,
+        xlim=None,
+        ylim=None,
+        ylim_forces=None,
         title_fontsize=14,
         title_fontweight='bold',
         label_fontsize=12,
@@ -3912,11 +3912,16 @@ class ClayPMFPlotter:
             # Zero WHAM at the same bulk region as ClayMeanForce.reference_to_bulk()
             frac = float(getattr(clay_mf, 'bulk_fraction', 0.2))
             r_min_g, r_max_g = r.min(), r.max()
+            r_span_g = r_max_g - r_min_g
             if r_min_g < -0.1 and r_max_g > 0.1:
                 # Symmetric: bulk is the centre ±(frac/2)*r_span
-                bulk_mask = np.abs(r) <= frac * (r_max_g - r_min_g) / 2.0
+                bulk_mask = np.abs(r) <= frac * r_span_g / 2.0
+            elif r_min_g >= -0.1 and r_max_g > 0.1:
+                # PULL2 (positive-only): small r = bulk
+                bulk_mask = r <= r_min_g + frac * r_span_g
             else:
-                bulk_mask = r >= r_max_g - frac * (r_max_g - r_min_g)
+                # PULL1 (negative-only): high r (least negative) = bulk
+                bulk_mask = r >= r_max_g - frac * r_span_g
             if bulk_mask.any():
                 wham_on_grid -= float(np.nanmean(wham_on_grid[bulk_mask]))
 
@@ -4025,6 +4030,27 @@ class ClayPMFPlotter:
             ax_mf.legend(fontsize=legend_fontsize)
             if show_grid:
                 ax_mf.grid(True, alpha=grid_alpha)
+
+        # ── Axis limits ───────────────────────────────────────────────
+        if xlim is not None:
+            ax.set_xlim(xlim)
+            if has_forces:
+                ax_mf.set_xlim(xlim)
+        else:
+            # Auto xlim from full data range with 5% padding to prevent edge clipping
+            all_x = list(r)
+            if has_forces:
+                all_x.extend(clay_mf.r_eval)
+            if all_x:
+                x_min, x_max = min(all_x), max(all_x)
+                pad = 0.05 * (x_max - x_min) if x_max > x_min else 0.1
+                ax.set_xlim(x_min - pad, x_max + pad)
+                if has_forces:
+                    ax_mf.set_xlim(x_min - pad, x_max + pad)
+        if ylim is not None:
+            ax.set_ylim(ylim)
+        if ylim_forces is not None and has_forces:
+            ax_mf.set_ylim(ylim_forces)
 
         plt.tight_layout()
         if save_fig:
@@ -5111,7 +5137,12 @@ class ClayPMFPlotter:
             )
 
         # ── Unit conversion ───────────────────────────────────────────
-        T_ref = getattr(getattr(cp, 'pmf2d', None) or cp, 'T', 298.0)
+        T_ref = (
+            getattr(getattr(cp, 'pmf2d', None), 'T', None)
+            or getattr(cp, 'T', None)
+            or getattr(getattr(self, 'pmf2d', None), 'T', None)
+            or 298.0
+        )
         _K_B = 8.314462618e-3   # kJ mol⁻¹ K⁻¹
         if unit == 'kT':
             uf = 1.0 / (_K_B * T_ref)
@@ -5138,12 +5169,14 @@ class ClayPMFPlotter:
             x               = cp.r_path
             _default_xlabel = 'r (nm)'
         elif x_axis == 'dist':
-            _x_shift = float(
+            _z_surf = (
                 getattr(getattr(self, 'pmf2d', None), 'z_clay_surface', None)
                 or getattr(cp, 'z_clay_surface', None)
-                or 0.0
             )
-            x               = _x_shift - cp.r_path
+            if _z_surf:
+                x = float(_z_surf) - cp.r_path   # bulk at 0, surface at z_surf
+            else:
+                x = cp.r_path                    # r_path directly (surface at small x)
             _default_xlabel = 'Distance, d (nm)'
         else:
             x               = np.arange(cp.n_images)
@@ -5386,19 +5419,18 @@ class ClayPMFPlotter:
         if show_grid:
             ax.grid(True, alpha=grid_alpha)
 
-        # ── axis limits (dist: always start at 0, matching plot_2d_pmf) ──
+        # ── axis limits ───────────────────────────────────────────────
         if xlim is not None:
             ax.set_xlim(xlim)
-        elif x_axis == 'dist':
+        elif x_axis == 'dist' and float(np.nanmin(x)) >= -1e-9:
             ax.set_xlim(left=0)
         if ylim is not None:
             ax.set_ylim(ylim)
         elif y_min_from_mfep:
-            # Use the MFEP endpoint value (pmf_plot[-1]) as the y-axis bottom,
-            # not the global minimum which may include near-wall spikes.
-            _mfep_end = float(pmf_plot[-1])
+            # Use the actual PMF minimum (handles both bulk-start and surface-start paths)
+            _mfep_min = float(min(float(pmf_plot[-1]), float(np.nanmin(pmf_plot))))
             _cur_top  = ax.get_ylim()[1]
-            ax.set_ylim(bottom=_mfep_end - float(y_min_margin), top=_cur_top)
+            ax.set_ylim(bottom=_mfep_min - float(y_min_margin), top=_cur_top)
 
         plt.tight_layout()
         if save_fig:
@@ -5857,10 +5889,11 @@ class ClayPMFPlotter:
 
         # Apply dist transform: x = z_clay_surface - r  (clay at x=0)
         # pmf is stored as clay_mbar._pmf (not .pmf) — check that first,
-        # then fall back to self.pmf2d (ClayPMF2D), which does NOT have
-        # z_clay_surface, so use r_mbar_raw.max() as last resort.
+        # priority: clay_mbar._pmf → plotter's pmf2d → r_max fallback
         _pmf_obj   = getattr(clay_mbar, '_pmf', None)
         _x_shift_v = getattr(_pmf_obj, 'z_clay_surface', None)
+        if _x_shift_v is None:
+            _x_shift_v = getattr(getattr(self, 'pmf2d', None), 'z_clay_surface', None)
         if _x_shift_v is None:
             _x_shift_v = float(r_mbar_raw.max())
         _x_shift = float(_x_shift_v)
@@ -5899,8 +5932,10 @@ class ClayPMFPlotter:
             # Re-reference WHAM to bulk: first 20% of r array = low-r = bulk
             n_bulk = max(1, int(0.2 * p2d.n_r_bins))
             pmf_wham -= float(np.nanmean(pmf_wham[:n_bulk, :]))
-            # Apply dist transform
+            # Apply dist transform — same fallback as MBAR panel
             _x_shift_w = float(p2d.z_clay_surface or 0.0)
+            if _x_shift_w == 0.0:
+                _x_shift_w = float(r_wham_raw.max())
             if x_coord == 'dist' and _x_shift_w > 0:
                 r_wham = _x_shift_w - r_wham_raw
             else:

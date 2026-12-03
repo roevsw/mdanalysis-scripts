@@ -849,7 +849,7 @@ figure written: True
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The potential of mean force of the synthetic umbrella set against the signed pull coordinate.](figures/ch04_tour_pmf.png)
+![The potential of mean force of the synthetic umbrella set against the signed pull coordinate.](../figures/ch04_tour_pmf.png)
 
 The profile is symmetric about z = 0, with a well at ±0.89 nm, a barrier just beyond it and a flat
 bulk region at both ends. The figure draws it in kJ/mol and the printed depth is in kT; −3.24 kT is
@@ -1442,7 +1442,7 @@ CaCl2: Ca-O peak at 2.65 A, g = 15.35, next minimum at 3.03 A
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The first hydration peak of Na+, K+ and Ca2+ in water.](figures/ch05_cation_water_rdf.png)
+![The first hydration peak of Na+, K+ and Ca2+ in water.](../figures/ch05_cation_water_rdf.png)
 
 The figure is drawn from 6 frames of a 100 ps trajectory, every twentieth frame. A production RDF
 uses every frame and a bin width of 0.01 Å to 0.02 Å; the peak positions here are stable to about
@@ -1601,7 +1601,7 @@ Na-O first minimum: r = 3.18 A, g = 0.034
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The Na-O, Cl-O and Na-Cl radial distribution functions of 1 mol/L NaCl.](figures/ch05_nacl_rdfs.png)
+![The Na-O, Cl-O and Na-Cl radial distribution functions of 1 mol/L NaCl.](../figures/ch05_nacl_rdfs.png)
 
 `EX-05-004` uses the single-ion options on the CaCl2 solution and shows that
 `custom_params` overrides the bin width and the frame step of one call.
@@ -1774,7 +1774,7 @@ running coordination number at 3.30 A: 5.41
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The Na-O RDF and its running coordination number.](figures/ch05_rcn_nacl.png)
+![The Na-O RDF and its running coordination number.](../figures/ch05_rcn_nacl.png)
 
 The figure is made from 6 frames with a bin width of 0.05 Å. A production plot uses every
 frame and a bin width of 0.01 Å, and checks that the plateau beyond the first minimum is flat
@@ -2339,7 +2339,7 @@ cation category with extended RDFs: CIP 0.00-3.50, SIP 3.50-6.10, FI 6.10-inf
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The Na-Cl RDF with the ion pairing regions of the NaCl solution.](figures/ion_pairing_cutoffs_Na_extended.png)
+![The Na-Cl RDF with the ion pairing regions of the NaCl solution.](../figures/ion_pairing_cutoffs_Na_extended.png)
 
 The figure is drawn by the first call. Its file name says `standard` because of the rebinding noted
 above, and the shaded regions stop at 10 Å, which is the default `plot_range`.
@@ -2756,7 +2756,7 @@ CN 6: n =  1710, mean =  39.1 deg, median =  33.8 deg
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The distribution of water dipole angles for each coordination number of Na.](figures/dipole_by_coordination_Na_bins30.png)
+![The distribution of water dipole angles for each coordination number of Na.](../figures/dipole_by_coordination_Na_bins30.png)
 
 The same call also writes a combined overlay of all coordination numbers as
 `dipole_by_coordination_Na_overlay_bins30.png`; only the per-CN panel is shown here.
@@ -2907,7 +2907,7 @@ figures: polyhedron_size_comparison_by_type.png
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![Volume and cross-section of the sodium and chloride first shells.](figures/polyhedron_size_comparison_by_type.png)
+![Volume and cross-section of the sodium and chloride first shells.](../figures/polyhedron_size_comparison_by_type.png)
 
 ### 5.5.9.1 The other polyhedron methods
 
@@ -3050,7 +3050,7 @@ figure: shell_probabilities_by_type.png
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The occupancy of each shell of the sodium and chloride ions against frame.](figures/shell_probabilities_by_type.png)
+![The occupancy of each shell of the sodium and chloride ions against frame.](../figures/shell_probabilities_by_type.png)
 
 ### 5.5.10.1 Occupancy and coordination-environment methods
 
@@ -4265,7 +4265,7 @@ systems and is normally done once per simulation, with the comparison repeated a
 The coordination numbers below are therefore coarse: shell populations converge slowly with the
 number of frames, and a published number needs the full trajectory.
 
-![Chloride-oxygen RDF in 1 mol/L NaCl and KCl, drawn by compare_rdfs.](figures/ch06_cl_rdf_nacl_kcl.png)
+![Chloride-oxygen RDF in 1 mol/L NaCl and KCl, drawn by compare_rdfs.](../figures/ch06_cl_rdf_nacl_kcl.png)
 
 The first coordination shell of chloride holds 7.02 water oxygens in 1 mol/L NaCl, 6.58 in 1 mol/L KCl
 and 6.63 in 0.5 mol/L CaCl2, and the first Cl-O peak sits at 3.25 Å in all three systems. That the two
@@ -4320,7 +4320,7 @@ KCl   mean CN = 6.58 +/- 0.06
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![First-shell coordination number of chloride in 1 mol/L NaCl and KCl.](figures/ch06_cl_cn_histogram.png)
+![First-shell coordination number of chloride in 1 mol/L NaCl and KCl.](../figures/ch06_cl_cn_histogram.png)
 
 **Notes**
 
@@ -4714,7 +4714,7 @@ curves: 2 legend entries: 2
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![Sodium-water and chloride-water RDFs of the 1 mol/L NaCl run, drawn by plot_multiple_rdfs.](figures/ch06_plotter_rdfs.png)
+![Sodium-water and chloride-water RDFs of the 1 mol/L NaCl run, drawn by plot_multiple_rdfs.](../figures/ch06_plotter_rdfs.png)
 
 **Notes**
 
@@ -5241,7 +5241,7 @@ Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts comm
 
 The three criteria disagree, and the disagreement is the point. `density_gradient` finds eight steep edges, four pairs at ±5.38, ±10.34, ±21.09 and ±23.57 Å, which mark the rims of the water films. `water_depletion` finds three water-free regions centred at −15.71, 0.00 and 15.71 Å, the centres of the three clay slabs. `density_threshold` finds eight crossings, the inner pair at ±4.13 Å and the outer pair at ±23.98 Å. On a three-slab stack the depletion criterion is the one that returns the clay slabs, and the three centres are symmetric about zero, as the stack is.
 
-![Water density along z with the interfaces of the last criterion evaluated, the density-threshold crossings, shaded. The y axis label is the plotter's; the plotted values are atoms/Å³, three per molecule.](figures/ch07_interfaces.png)
+![Water density along z with the interfaces of the last criterion evaluated, the density-threshold crossings, shaded. The y axis label is the plotter's; the plotted values are atoms/Å³, three per molecule.](../figures/ch07_interfaces.png)
 
 The penultimate line shows the limit of the built-in clay locator: `calculate_clay_interface_boundaries` selects only `MMT` and `MM001` residues (lines 6130, 6133 and 6154), so on a `MIN` topology it prints `CLAY DETECTION FAILED: No Si or Mg atoms found` and returns `None`. For a `MIN` system take the slab centres from `detect_interfaces(interface_type="water_depletion")` or select the basal oxygens with `name Ob` yourself.
 
@@ -5375,7 +5375,7 @@ figure written: True
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![Charge density and electrostatic potential along z for the clay interlayer; the potential is built from the sodium profile alone.](figures/ch07_edl_potential.png)
+![Charge density and electrostatic potential along z for the clay interlayer; the potential is built from the sodium profile alone.](../figures/ch07_edl_potential.png)
 
 Only sodium enters the charge density, because the clay system contains no chloride and the anion selection is therefore empty. The integrated charge is +0.0421 e/Å², that is 0.042 e per Å² of cross-section: the profile is a density in e/Å³ and the integral runs over one length, so the result is areal, and the method's own line labels the same number e·Å, which Appendix C records as a defect. The neutrality flag is `False`, and the periodic branch compensates the charge with a uniform background before solving. The potential falls between −1.08 and +1.63 kT/e and the largest field magnitude is 0.52 kT/(e·Å). The upper panel of the figure shows the charge density that entered the solver, the lower one the potential that came out.
 
@@ -5701,7 +5701,7 @@ figure written: True
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![Water and sodium density profiles along z for the clay interlayer. The left panel also shows the summed cation density, which here is the sodium profile. The y axis label is the plotter's; the plotted values are atoms/Å³, three per molecule, so divide by 3 for the molecular density.](figures/ch07_density_profiles.png)
+![Water and sodium density profiles along z for the clay interlayer. The left panel also shows the summed cation density, which here is the sodium profile. The y axis label is the plotter's; the plotted values are atoms/Å³, three per molecule, so divide by 3 for the molecular density.](../figures/ch07_density_profiles.png)
 
 The profile runs from 0 to 0.160 atoms/Å³ and the per-bin count from 0 to 146.5 atoms in a bin of 918.2 Å³, the volume of frame 0. The mean bin volume over the 51 frames is 942.1 Å³, at which the same peak density gives 150.4 atoms/bin, so the frame-0 volume understates the counts by 2.6 %. The left panel carries the zero cation curve discussed in the class entry; the right panel is the one to read for a mixed-case topology. A production figure uses `figsize=(12, 8)`, every frame and a bin width of 0.2 Å.
 
@@ -6560,7 +6560,7 @@ cylinder points into an octahedral sheet or into the external solution stay empt
 occupancy of 0.37 against an occupied fraction of 0.36 means that the occupied frames hold one ion
 almost always, which is the reading the usage note gives the two columns.
 
-![Occupancy of the five most occupied cavities of each interlayer against time in ps.](figures/ch08_cavity_occupancy.png)
+![Occupancy of the five most occupied cavities of each interlayer against time in ps.](../figures/ch08_cavity_occupancy.png)
 
 A real clay-organic system adds the solute to the same machinery:
 `ClayOrganicIonWaterAnalysis.analyze_cavity_organic_binding` takes a dictionary of functional-group
@@ -7355,7 +7355,7 @@ axis labels: RMSD open (nm) and RMSD closed (nm)
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![Density scatter of two RMSD series with the two clusters found by peak detection.](figures/ch08_rmsd_density.png)
+![Density scatter of two RMSD series with the two clusters found by peak detection.](../figures/ch08_rmsd_density.png)
 
 The two states appear as two dense regions: the centre of the first cluster is at 0.552 nm
 against the open reference and 0.197 nm against the closed one, the centre of the second is the
@@ -7480,7 +7480,7 @@ peak is exactly 50.0 because `target_max` is the scaling value and not a measure
 labels are the fixed `X` and `Y` of this function: it is the quick route from two arrays to a
 figure, while the plotter is the route when the axes must name the reference structures.
 
-![Density scatter of two synthetic two-state series drawn by the module-level function.](figures/ch08_density_scatter_function.png)
+![Density scatter of two synthetic two-state series drawn by the module-level function.](../figures/ch08_density_scatter_function.png)
 
 ### main
 The command-line entry point of `density_scatter.py`.
@@ -7670,7 +7670,7 @@ summed over all 48 sodium ions, so the two means read about 204 and 210: forty-e
 and 4.4 waters per ion quoted above. Pass one ion as the centre selection when a per-ion number is
 what the figure should show.
 
-![Coordination number distribution and mean per cluster for sodium and water; the mean is the count summed over all 48 sodium ions, so it is 48 times the per-ion value.](figures/ch08_coordination_clusters.png)
+![Coordination number distribution and mean per cluster for sodium and water; the mean is the count summed over all 48 sodium ions, so it is 48 times the per-ion value.](../figures/ch08_coordination_clusters.png)
 
 ```python
 # EX-08-009  The three-panel publication view of one density map
@@ -7717,7 +7717,7 @@ appears there as the gap between the two sets of closed contours. With `show_com
 the method would close the figure and return `None`, leaving only a file written with
 `save_combined_figure=True`.
 
-![Density scatter, heatmap and contour map of one density map side by side.](figures/ch08_rmsd_combined.png)
+![Density scatter, heatmap and contour map of one density map side by side.](../figures/ch08_rmsd_combined.png)
 
 ```python
 # EX-08-011  The clustering method, the contact plot and the hydrogen-bond plot
@@ -8771,7 +8771,7 @@ GPR  min  -7.87 at 0.90 nm, rms 0.75, max 1.25 kJ/mol
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![WHAM, MBAR and umbrella-integration profiles against the known PMF.](figures/ch09_estimators.png)
+![WHAM, MBAR and umbrella-integration profiles against the known PMF.](../figures/ch09_estimators.png)
 
 WHAM and MBAR reproduce the known curve with an RMS deviation of 0.17 and 0.27 kJ/mol, and
 their wells (-8.04 and -8.16 kJ/mol) are within 0.16 kJ/mol of the known -8.00. The
@@ -9097,7 +9097,7 @@ to 0.38 kJ/mol RMS between 0.6 and 2.0 nm. The figure shows the two maps on one 
 is the cheapest way to check a 2D analysis: two estimators that share only the input data and agree
 on the whole surface.
 
-![The 2D WHAM and 2D MBAR maps of the same windows on a shared colour scale.](figures/ch09_mbar_2d.png)
+![The 2D WHAM and 2D MBAR maps of the same windows on a shared colour scale.](../figures/ch09_mbar_2d.png)
 
 ### ClayMBAR.reference_to_bulk
 
@@ -10060,7 +10060,7 @@ point, and `bootstrap_errors_2d` reuses the supplied values automatically.
 The figure below is the 2×2 overview of the same object: the map, the coupling term and the two
 marginals, with the 1D profile of `umbrella_1d` drawn on the distance panel.
 
-![The 2D free energy of the test windows against distance and tilt angle, with its coupling term and marginals.](figures/ch09_2d_overview.png)
+![The 2D free energy of the test windows against distance and tilt angle, with its coupling term and marginals.](../figures/ch09_2d_overview.png)
 
 ### ClayPMF2D.define_selections
 
@@ -10530,7 +10530,7 @@ marginal panels: 3
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![The three marginal profiles of the synthetic 3D analysis: distance, tilt angle and cation coordination.](figures/ch09_3d_marginals.png)
+![The three marginal profiles of the synthetic 3D analysis: distance, tilt angle and cation coordination.](../figures/ch09_3d_marginals.png)
 
 ### ClayPMF3D.run_wham_3d
 
@@ -11370,7 +11370,7 @@ largest bootstrap sigma: 3.12 kJ/mol
 
 Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
-![PMF(z) from the synthetic umbrella set, with the bootstrap band and the known profile.](figures/ch09_pmf_signed.png)
+![PMF(z) from the synthetic umbrella set, with the bootstrap band and the known profile.](../figures/ch09_pmf_signed.png)
 
 The signed grid has 199 points from -2.66 to 2.66 nm, and the left well lies at -0.90 nm with
 -7.77 kJ/mol. The mirror construction of `run_wham` puts the same value at +0.90 nm and gives both
@@ -12991,7 +12991,7 @@ first four printed lines give the size of the grid, the training loss, the large
 from the reference and the position of the well in each marginal. The network reproduces the grid to 0.61 kJ/mol, a quarter of $kT$, and the query at the
 bottom of the well returns -8.01 kJ/mol.
 
-![The three marginals of the fitted surface. Black is the WHAM grid, blue the network of approach A. The first panel is drawn against `z_clay_surface - r`, which is the abscissa the class uses, and the example puts the reference at zero, so the well appears there at -0.90 nm while the printed minimum is r = 0.90 nm. The well sits at zero tilt and one cation.](figures/ch10_neural_marginals.png)
+![The three marginals of the fitted surface. Black is the WHAM grid, blue the network of approach A. The first panel is drawn against `z_clay_surface - r`, which is the abscissa the class uses, and the example puts the reference at zero, so the well appears there at -0.90 nm while the printed minimum is r = 0.90 nm. The well sits at zero tilt and one cation.](../figures/ch10_neural_marginals.png)
 
 > **Note:** `ClayPMFNeural.predict` warns that `theta` lies outside $[0, \pi]$ even when the
 > argument is a valid angle in degrees. The warning text describes radians, but the grid, the
@@ -13244,7 +13244,7 @@ surface, and the saddle sits at 1.3 nm and 12° where the barrier of the surface
 well. The partition-function estimate gives 0.8 kJ/mol and 1.4 M, the endpoint estimate -7.1
 kJ/mol and 56 mM: the well is narrow, and the integral sees that while the endpoint does not.
 
-![The two-dimensional free energy surface, the relaxed minimum free-energy path in white and the saddle as a star. The well runs along r = 0.9 nm at zero tilt; the path enters it from the bulk at the upper right.](figures/ch10_path_surface.png)
+![The two-dimensional free energy surface, the relaxed minimum free-energy path in white and the saddle as a star. The well runs along r = 0.9 nm at zero tilt; the path enters it from the bulk at the upper right.](../figures/ch10_path_surface.png)
 
 **Notes**
 
@@ -13395,7 +13395,7 @@ from the first bin. Read the FWHM against the bin width of your own grid: a well
 wide cannot be resolved by a 0.5 Å grid, and the integral then depends on the interpolation
 rather than on the simulation.
 
-![The known PMF of the synthetic umbrella set against distance from the surface, with the saddle marked. The Boltzmann factor on the right axis is the integrand of the partition-function estimate.](figures/ch10_kd1d_known_pmf.png)
+![The known PMF of the synthetic umbrella set against distance from the surface, with the saddle marked. The Boltzmann factor on the right axis is the integrand of the partition-function estimate.](../figures/ch10_kd1d_known_pmf.png)
 
 The surface cut-off decides where the integrals start, and the next example shows how much the
 Henry-law and partition-function results move with it on the same profile.
@@ -14411,7 +14411,7 @@ as a window this short can show. Each point of the figure averages 25 ions, so t
 smoother than the coordination number of any single ion, and the exchange of one water moves it by
 0.04. For an occupancy distribution, keep the array and histogram it rather than averaging.
 
-![Mean water coordination number of Na+ and Cl- in 1 mol/L NaCl over 100 ps.](figures/ch11_cn_time.png)
+![Mean water coordination number of Na+ and Cl- in 1 mol/L NaCl over 100 ps.](../figures/ch11_cn_time.png)
 
 ### IonAnalysis.plot_RDFs
 
@@ -14471,7 +14471,7 @@ minimum that was taken as the shell radius, and the green cross marks the peak h
 has its own vertical range because the three RDFs peak at different heights; set a shared y range
 if you compare shells.
 
-![Cation-water radial distribution function of 1 mol/L NaCl, with the shell cut-off from the first minimum.](figures/ch11_rdf_cation_water.png)
+![Cation-water radial distribution function of 1 mol/L NaCl, with the shell cut-off from the first minimum.](../figures/ch11_rdf_cation_water.png)
 
 ## 11.5 DiffusionCoefficient: a diffusion coefficient from an MSD
 
@@ -15367,7 +15367,7 @@ Production use takes the profile per frame, averages over frames, and reports th
 over frames; a single frame of a 20 ps trajectory is enough to see the layer but not to place an
 interface.
 
-![Density profile along z of the clay layer, the interlayer water and the sodium ions in the last frame of the clay trajectory.](figures/ch11_density_profile.png)
+![Density profile along z of the clay layer, the interlayer water and the sodium ions in the last frame of the clay trajectory.](../figures/ch11_density_profile.png)
 
 ### IonDynamics.rdfs_by_state
 

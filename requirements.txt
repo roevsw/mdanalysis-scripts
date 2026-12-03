@@ -1,0 +1,65 @@
+# Python packages used by my_scripts/ and the solvation_shells package.
+# Install the core set with:   pip install -r requirements.txt
+# The optional packages below are needed only by the modules named in their comments.
+
+# Core: used by most analysis and plotting classes
+numpy
+scipy
+matplotlib
+pandas
+MDAnalysis>=2.0
+tqdm
+scikit-learn
+ipython
+seaborn
+networkx
+plotly
+python-docx
+pyyaml
+psutil
+h5py
+six
+statsmodels
+lxml
+
+# Ion solvation shells: EquilibriumAnalysisOptimized, solvation_shells, ion_dynamics, solvation_shells_utils
+# 0.4.1 or later: the 0.3.x releases import scipy.signal.gaussian, which SciPy 1.13 removed
+solvation_analysis>=0.4.1
+
+# MBAR free energies: ClayMBAR, run_discrete_CN, solvation_shells_utils, solvation_shells/umbrella_analysis
+pymbar
+
+# Z-directional analysis and plotting: ZDirectionalAnalysis, ZDirectionalPlotter
+scikit-image
+ipywidgets
+
+# Neural-network PMF (PyTorch backend, optional): ClayPMFNeural
+# torch
+
+# Thermodynamic decomposition from .edr files: ClayThermo
+panedr
+
+# 3D and interactive figures: ClayOrganicIonWaterAnalysisPlotter, ClayPMFPlotter, ClayPolyhedra,
+# MolecularAnalysisPlotter, VMDMoleculeRenderer
+# pyvista
+# opensimplex
+# py3Dmol
+# pygltflib
+# kaleido
+# nglview
+# pillow
+
+# Molecule data and rendering: ClayPath, VMDMoleculeRenderer, density_scatter
+# rdkit
+# requests
+# chembl_webresource_client
+
+# Small helper scripts
+# GromacsWrapper        (imported as gromacs: plot_energies, plot_xvg)
+# natsort               (plot_energies)
+# imageio               (make_gif)
+# deeptime              (ion_dynamics, Markov state models)
+
+# Not on PyPI or with extra set-up; needed only by the named scripts:
+#   lammps, lammps_logfile (polym_analysis), openbabel and parmed (parameterize),
+#   espaloma_charge and LLC_Membranes (parameterize)

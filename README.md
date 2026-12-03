@@ -66,3 +66,17 @@ export PYTHONPATH="$(pwd)/my_scripts/:$PYTHONPATH"
 ```
 
 Or add this line to your `.bashrc`.
+
+Install the Python packages the scripts use with `pip install -r requirements.txt`; the file
+lists the core packages and, as comments, the optional ones and the modules that need them.
+
+`EquilibriumAnalysisOptimized` and `MolecularAnalysis` also use the `solvation_shells` package
+(`equilibrium_analysis`, `umbrella_analysis` and `utils`). It sits next to `my_scripts/` in this
+repository and is found automatically; keep the two folders together.
+
+## Credits
+
+The `solvation_shells` package and several scripts in `my_scripts/` come from, or are based on,
+[solvation_shells](https://github.com/schwinns/solvation_shells) by Nate Schwindt. Each such file
+starts with a comment naming its source, and [CREDITS.md](CREDITS.md) lists them all with what
+was changed here.

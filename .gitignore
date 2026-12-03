@@ -45,3 +45,11 @@ my_scripts/ClayPMF2D copy.py
 my_scripts/MolecularAnalysisPlotter.py.bak
 my_scripts/water_spatial_projection_methods.docx
 my_scripts/hydration_shells.ovito
+
+# EXAFS / X-ray scattering scripts taken from another repository; kept locally, not part of this one
+my_scripts/exafs_analysis.py
+my_scripts/scattering_factors.py
+my_scripts/pdfgetx3_utils.py
+my_scripts/weighted_pdf.py
+my_scripts/atomtype_pdf.py
+my_scripts/atomtable.dat

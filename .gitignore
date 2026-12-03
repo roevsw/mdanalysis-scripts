@@ -53,3 +53,8 @@ my_scripts/pdfgetx3_utils.py
 my_scripts/weighted_pdf.py
 my_scripts/atomtype_pdf.py
 my_scripts/atomtable.dat
+
+# Jupyter notebooks and the helpers that edit them: kept locally until they are reworked
+*.ipynb
+my_scripts/_update_notebook_methods_cells.py
+my_scripts/_add_mbar_cells.py

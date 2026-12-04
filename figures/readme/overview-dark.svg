@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 600" width="960" height="600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="overview-dark-title overview-dark-desc">
+        <title id="overview-dark-title">From GROMACS output to profiles and binding constants</title>
+        <desc id="overview-dark-desc">Architecture diagram: GROMACS trajectory and umbrella-sampling files feed three groups of analysis classes whose results are plotted into figures.</desc>
+        <defs>
+          <marker id="overview-dark-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker>
+          <marker id="overview-dark-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+          <marker id="overview-dark-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#739fdf"/></marker>
+        </defs>
+        <rect x="0" y="0" width="960" height="600" rx="0" fill="#2d3142"/>
+        <text x="40" y="44" fill="#949eb2" font-size="9.5" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" letter-spacing="0.18em">GROMACS OUTPUT</text>
+        <text x="240" y="44" fill="#949eb2" font-size="9.5" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" letter-spacing="0.18em">ANALYSIS CLASSES</text>
+        <text x="568" y="44" fill="#949eb2" font-size="9.5" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" letter-spacing="0.18em">RESULTS</text>
+        <line x1="200" y1="124" x2="240" y2="124" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <line x1="200" y1="268" x2="240" y2="268" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <path d="M 200,304 H 216 Q 224,304 224,312 V 388 Q 224,396 232,396 H 240" fill="none" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <line x1="200" y1="440" x2="240" y2="440" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <line x1="536" y1="124" x2="568" y2="124" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <line x1="536" y1="268" x2="568" y2="268" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <line x1="536" y1="412" x2="568" y2="412" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <line x1="744" y1="472" x2="744" y2="504" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#overview-dark-arrow)"/>
+        <rect x="752" y="484" width="64" height="12" rx="2" fill="#2d3142"/>
+        <text x="756" y="492" fill="#949eb2" font-size="9.5" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" letter-spacing="0.06em">TO FIGURES</text>
+        <rect x="40" y="64" width="160" height="264" rx="6" fill="#2d3142"/>
+        <rect x="40" y="64" width="160" height="264" rx="6" fill="#bfc0c0" fill-opacity="0.10" stroke="#949eb2" stroke-width="1"/>
+        <text x="56" y="186" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Trajectory files</text>
+        <text x="56" y="201" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">.tpr · .gro</text>
+        <text x="56" y="216" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">.xtc · .trr</text>
+        <rect x="40" y="352" width="160" height="120" rx="6" fill="#2d3142"/>
+        <rect x="40" y="352" width="160" height="120" rx="6" fill="#bfc0c0" fill-opacity="0.10" stroke="#949eb2" stroke-width="1"/>
+        <text x="56" y="402" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Umbrella files</text>
+        <text x="56" y="417" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">pullx / pullf .xvg</text>
+        <text x="56" y="432" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">umbrella*.edr</text>
+        <rect x="240" y="64" width="296" height="120" rx="6" fill="#2d3142"/>
+        <rect x="240" y="64" width="296" height="120" rx="6" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+        <text x="256" y="98" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Solvation and interfaces</text>
+        <text x="256" y="113" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">EquilibriumAnalysisOptimized</text>
+        <text x="256" y="128" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">ZDirectionalAnalysis</text>
+        <text x="256" y="143" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">MolecularAnalysis</text>
+        <text x="256" y="159" fill="#bfc0c0" font-size="10" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">adapted from solvation_shells</text>
+        <rect x="240" y="208" width="296" height="120" rx="6" fill="#2d3142"/>
+        <rect x="240" y="208" width="296" height="120" rx="6" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+        <text x="256" y="250" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Clay and organics</text>
+        <text x="256" y="265" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">ClayOrganicIonWaterAnalysis</text>
+        <text x="256" y="280" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">RMSDClusterAnalyzer</text>
+        <text x="256" y="296" fill="#bfc0c0" font-size="10" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">RMSD clustering reads rmsd*.xvg</text>
+        <rect x="240" y="352" width="296" height="120" rx="6" fill="#2d3142"/>
+        <rect x="240" y="352" width="296" height="120" rx="6" fill="#f08a59" fill-opacity="0.10" stroke="#f08a59" stroke-width="1.2"/>
+        <text x="256" y="394" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Free energies and binding</text>
+        <text x="256" y="409" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">ClayPMF · ClayMBAR · ClayMeanForce</text>
+        <text x="256" y="424" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">ClayPMF2D · ClayPMF3D</text>
+        <text x="256" y="439" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">ClayKd · ClayThermo</text>
+        <rect x="568" y="64" width="352" height="408" rx="6" fill="#2d3142"/>
+        <rect x="568" y="64" width="352" height="408" rx="6" fill="#f5f5f5" fill-opacity="0.05" stroke="#bfc0c0" stroke-width="1"/>
+        <line x1="584" y1="196" x2="904" y2="196" stroke="#f5f5f5" stroke-opacity="0.10" stroke-width="0.8"/>
+        <line x1="584" y1="340" x2="904" y2="340" stroke="#f5f5f5" stroke-opacity="0.10" stroke-width="0.8"/>
+        <text x="584" y="121" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">RDFs, coordination numbers and profiles</text>
+        <text x="584" y="139" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">g(r) · running CN · shell occupancy · ρ(z) · ψ(z)</text>
+        <text x="584" y="265" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Adsorption and selectivity</text>
+        <text x="584" y="283" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">adsorption · selectivity · RMSD clusters</text>
+        <text x="584" y="409" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">PMFs and binding constants</text>
+        <text x="584" y="427" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">W(r) · W(r, θ, n) · Kd</text>
+        <rect x="40" y="504" width="880" height="64" rx="6" fill="#2d3142"/>
+        <rect x="40" y="504" width="880" height="64" rx="6" fill="#f5f5f5" fill-opacity="0.03" stroke="#f5f5f5" stroke-opacity="0.30" stroke-width="1"/>
+        <text x="56" y="530" fill="#f5f5f5" font-size="13.5" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, system-ui, sans-serif" font-weight="600">Plotters and figures</text>
+        <text x="56" y="550" fill="#bfc0c0" font-size="11" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace">MolecularAnalysisPlotter · ZDirectionalPlotter · ClayOrganicIonWaterAnalysisPlotter · ClayPMFPlotter</text>
+      </svg>

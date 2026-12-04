@@ -38,7 +38,7 @@ The manual documents 1273 items: 72 classes, 959 methods, 135 functions and 98 f
   files that some classes read are in nanometres, picoseconds and kilojoules per mole, and the
   entry says where a conversion happens.
 - Every example is a `python` block whose first line is `# EX-NN-NNN  Title`. The block after it
-  is the output of that example, and the line under the output says how it ran.
+  is the output of that example.
 - A class, method, function, parameter or file name is in `backticks`.
 - Three kinds of callout are used: **Note** for something easy to miss, **Caution** for
   something that gives a wrong number silently, and **Tip** for a shorter way.
@@ -46,23 +46,17 @@ The manual documents 1273 items: 72 classes, 959 methods, 135 functions and 98 f
 
 ## The code and the test data
 
-The code is the repository above at the pinned commit, with `my_scripts/` as the import path and
+The code is the repository above at the commit given there, with `my_scripts/` as the import path and
 the `solvation_shells` package beside it. The examples run on five data sets: 1 mol/L NaCl,
 1 mol/L KCl and 0.5 mol/L CaCl2 in TIP3P water of 101 frames, a sodium montmorillonite
 interlayer with 51 frames, and thirty umbrella windows with a known free-energy profile.
 Chapter 2 describes all of them, their file names and their columns, and how to install the
-environment the examples were run in.
+environment.
 
-## How the examples were checked
+## Tested versions
 
-Every worked example in this manual, except those marked Not executed, was run in its own empty
-folder on the test data of Chapter 2, and the output printed under it is the output of that run.
-Of the 82 examples, 79 are verified and 3 were not executed: `EX-08-012` needs VMD, `EX-09-015` needs one
-biased `COLVAR` file per window, and `EX-11-011` needs a LAMMPS system. No output in this manual
-was written by hand, and the 30 figures are the ones those runs drew.
-
-The status line under each example names the versions it ran with. All examples ran on macOS with
-the versions below; examples that use random numbers fix the seed, so their output is reproducible.
+The library has been tested on macOS with the versions below. Examples that use random numbers fix
+the seed, so their output is reproducible.
 
 | Component | Version |
 |---|---|
@@ -169,9 +163,9 @@ The `solvation_shells` package, and several scripts in `my_scripts/`, come from 
 repeated wherever the manual documents one of those files. The rest of the library is the work of
 Rogers E. Swai.
 
-**The repository has no licence file.** That is a fact about the repository, not an omission in this
-manual: Appendix E says what it means and does not invent a licence. If you redistribute the code or
-a figure made with it, ask the author first.
+**The code written for the repository is under the MIT licence** (the `LICENSE` file). The code
+taken from solvation_shells and from MDAnalysis is not: it keeps its own terms. Appendix E says which
+files those are and what that means for reuse.
 
 ## 1.6 How this manual is organised
 
@@ -208,9 +202,8 @@ which versions, how to make the import work, how to check that it did, and what 
 | solvation_analysis | **0.4.1 or later** | the equilibrium-solvation layer; see Section 2.4 |
 | tidynamics | current | the FFT mean-square displacement of `DiffusionCoefficient` |
 
-The manual's examples ran on macOS 14 with Python 3.12.5, NumPy 2.5.5, SciPy 1.18, MDAnalysis 2.11.0, matplotlib 3.11.2,
-solvation_analysis 0.4.2, pymbar 4.0.3 and tidynamics 1.1.2. The version numbers are printed in the status line under
-each example, so a result can be traced to the environment that produced it.
+The library has been tested on macOS 14 with Python 3.12.5, NumPy 2.5.5, SciPy 1.18, MDAnalysis 2.11.0,
+matplotlib 3.11.2, solvation_analysis 0.4.2, pymbar 4.0.3 and tidynamics 1.1.2.
 
 `requirements.txt` sets no upper bounds, so a new environment gets the newest releases. The code
 works on both sides of two recent removals: it uses `np.trapezoid` where NumPy provides it (NumPy 2.4
@@ -268,8 +261,6 @@ MDAnalysis         2.11.0
 solvation_analysis 0.4.2
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ## 2.4 The optional packages, and the one version that matters
 
 | Package | Needed by | What it adds |
@@ -284,9 +275,8 @@ Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts comm
 | `lammps`, `lammps_logfile`, `openbabel`, `parmed`, `espaloma_charge`, `LLC_Membranes` | `polym_analysis`, `parameterize` | LAMMPS and parameterisation, part of it not on PyPI |
 
 A missing optional package fails at the import of the module that needs it, with the usual
-`ModuleNotFoundError: No module named 'pymbar'` and the line of the import that asked for it. The
-examples in this manual that need one are tagged, and the tag is printed in their status line, so a
-reader without the package is not left wondering why an example did not run.
+`ModuleNotFoundError: No module named 'pymbar'` and the line of the import that asked for it. An
+example that needs an optional package or program says so under the example.
 
 **The one version that matters is `solvation_analysis`.** Releases 0.3.x import `gaussian` from
 `scipy.signal`, which SciPy removed in 1.13, so `EquilibriumAnalysisOptimized` fails at import with
@@ -344,8 +334,6 @@ modules tried : 21
 failed        : none
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ## 2.6 The test data
 
 The manual ships five data sets, made for it and small enough to run every example on a laptop.
@@ -381,8 +369,6 @@ frames : 101
 residues: ['CL', 'NA', 'SOL']
 dt     : 1.0 ps
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ## 2.7 The files in the repository that are not code
 
@@ -470,8 +456,6 @@ Na atoms: 25 | water O: 1328
 box     : [35.0, 35.0, 35.0] Å
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ## 3.3 Frames, slicing and units
 
 A trajectory is a sequence of frames and can be sliced: `u.trajectory[10:20:2]` visits frames 10,
@@ -501,8 +485,6 @@ frames visited: 5
 times (ps)    : [10.0, 12.0, 14.0, 16.0, 18.0]
 dt (ps)       : 1.0
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ## 3.4 Caches
 
@@ -642,8 +624,6 @@ bins: 60 | first peak at 2.47 Å
 pairs in this frame: 1672
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ```python
 # EX-03-004  Coordination numbers with the same framework
 import MDAnalysis as mda
@@ -663,8 +643,6 @@ print("mean Na-O coordination within 3.2 Å:", round(float(values.mean()), 2))
 frames: 5 | Na atoms: 25
 mean Na-O coordination within 3.2 Å: 5.3
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ## 3.8 The geometry helpers
 
@@ -702,8 +680,6 @@ H-O-H angle: 104.65 degrees
 |unitize(v1)|: 1.0
 projected shape: (3, 2) | centre: [0.333, 0.333, 0.0]
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ## 3.9 Interactive selection
 
@@ -759,8 +735,6 @@ water O : 1328
 frames  : 101
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 Twenty-five sodium, twenty-five chloride and 1 328 water molecules in a 3.5 nm box: a 1 mol/L
 solution, small enough to analyse in seconds and large enough that the shell statistics are stable.
 
@@ -796,8 +770,6 @@ first peak : 2.45 Å
 peak height: 7.05
 g at 7 Å   : 0.987
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The first peak at about 2.4 Å is the Na-O contact distance and its height of about 7 is the
 first-shell structure. Beyond the first shell the curve is noisy, because 25 ions in a 3.5 nm box
@@ -846,8 +818,6 @@ bins: 200, sampled: 159
 minimum: -3.24 kT at 0.89 nm
 figure written: True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![The potential of mean force of the synthetic umbrella set against the signed pull coordinate.](../figures/ch04_tour_pmf.png)
 
@@ -1397,8 +1367,6 @@ Na-water coordination radius: 3.05 A
 Cl-water coordination radius: 3.95 A
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 `EX-05-002` compares the first hydration peak of the three cations. The three trajectories
 have the same water model and box, so the peak positions can be read against each other.
 
@@ -1439,8 +1407,6 @@ NaCl: Na-O peak at 2.41 A, g = 7.81, next minimum at 3.09 A
 KCl: K-O peak at 2.69 A, g = 6.75, next minimum at 3.59 A
 CaCl2: Ca-O peak at 2.65 A, g = 15.35, next minimum at 3.03 A
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![The first hydration peak of Na+, K+ and Ca2+ in water.](../figures/ch05_cation_water_rdf.png)
 
@@ -1599,8 +1565,6 @@ Na-O first peak: r = 2.43 A, g = 7.75
 Na-O first minimum: r = 3.18 A, g = 0.034
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ![The Na-O, Cl-O and Na-Cl radial distribution functions of 1 mol/L NaCl.](../figures/ch05_nacl_rdfs.png)
 
 `EX-05-004` uses the single-ion options on the CaCl2 solution and shows that
@@ -1642,8 +1606,6 @@ Ca-Cl:    60 bins, maximum g = 3.96
 stored keys: Ca-w, Ca-Cl
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 `EX-05-006` writes the RDFs to a plain-text file and reads the table back.
 
 ```python
@@ -1677,8 +1639,6 @@ EquilibriumAnalysisOptimized initialized with auto-tuned parameters
 # r (Angstroms), Na-w g(r), Cl-w g(r), Na-Cl g(r)
 table: 40 rows x 4 columns, first r = 0.10 A
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 **Notes**
 
@@ -1771,8 +1731,6 @@ Na-water radius from the solute: 2.95 A
 running coordination number at that radius: 5.19
 running coordination number at 3.30 A: 5.41
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![The Na-O RDF and its running coordination number.](../figures/ch05_rcn_nacl.png)
 
@@ -2163,8 +2121,6 @@ Cl shell_2: CN = 5.34 +/- 0.13
 Cl shell_3: CN = 8.32 +/- 0.10
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ### 5.5.5.1 Editing the boundaries
 
 The automatic placement is a starting point. These methods change the boundaries in place; every
@@ -2337,8 +2293,6 @@ CIP end with strict settings: 3.50 A
 cation category with extended RDFs: CIP 0.00-3.50, SIP 3.50-6.10, FI 6.10-inf
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ![The Na-Cl RDF with the ion pairing regions of the NaCl solution.](../figures/ion_pairing_cutoffs_Na_extended.png)
 
 The figure is drawn by the first call. Its file name says `standard` because of the rebinding noted
@@ -2486,8 +2440,6 @@ NA (cation):
 ================================================================================
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ### EquilibriumAnalysisOptimized.calculate_cn_conditioned_water_residence
 
 Records how long a water stays in one ion's shell, grouped by the coordination number of that ion at
@@ -2610,8 +2562,6 @@ CN 5:  228 events, median 15.0, mean 17.8 frames
 CN 6:  418 events, median 15.0, mean 17.9 frames
 CN 7:   38 events, median 5.0, mean 12.3 frames
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ### 5.5.7.1 The other residence and trajectory methods
 
@@ -2753,8 +2703,6 @@ CN 4: n =   176, mean =  37.7 deg, median =  33.0 deg
 CN 5: n =   840, mean =  36.7 deg, median =  30.1 deg
 CN 6: n =  1710, mean =  39.1 deg, median =  33.8 deg
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![The distribution of water dipole angles for each coordination number of Na.](../figures/dipole_by_coordination_Na_bins30.png)
 
@@ -2905,8 +2853,6 @@ Cl: r0 = 3.95 A, V = 201.88 +/- 85.17 A^3, A = 67.99 +/- 22.69 A^2
 figures: polyhedron_size_comparison_by_type.png
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ![Volume and cross-section of the sodium and chloride first shells.](../figures/polyhedron_size_comparison_by_type.png)
 
 ### 5.5.9.1 The other polyhedron methods
@@ -3047,8 +2993,6 @@ Cl shell_2 (3.98 to 4.78 A): P = 0.998, always 24, never  0
 Cl shell_3 (4.78 to 5.53 A): P = 1.000, always 25, never  0
 figure: shell_probabilities_by_type.png
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![The occupancy of each shell of the sodium and chloride ions against frame.](../figures/shell_probabilities_by_type.png)
 
@@ -3350,8 +3294,6 @@ most probable cation state: 0-6 (0.539)
 cation dipole angle: mean 38.9 deg, median 32.9 deg, n = 1476
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ### EquilibriumAnalysis.determine_ion_solvation_shells
 
 Places the shells of the cation group and the anion group from the minima of their water RDFs.
@@ -3502,8 +3444,6 @@ Na: areas (25, 3), all finite True
 Cl: volumes (25, 3), all finite True
 Cl: areas (25, 3), all finite True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The base class object holds `vdW_radii` from its constructor, which is the table the sampling uses.
 
@@ -3751,8 +3691,6 @@ triangle area from two edges 0.50
 rotation of x onto y sends x to [0.0, 1.0, 0.0]
 load_object: {'shell': (0.0, 3.18), 'n': 6}
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The area is computed from two edge vectors of the projection, so it is the area of the triangle they
 span and half the area of the square.
@@ -4256,8 +4194,6 @@ NaCl  Cl-O peak at 3.25 A, g = 3.49
 KCl   Cl-O peak at 3.25 A, g = 3.72
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The three exports together take a few seconds on the test data because every analysis runs on every
 tenth frame of the 100 ps trajectory, eleven frames in all; the same call without `step_frame` uses
 all 101 frames and a few seconds more. A production run analyses thousands of frames of much larger
@@ -4317,8 +4253,6 @@ for name in ('NaCl', 'KCl'):
 NaCl  mean CN = 7.02 +/- 0.50
 KCl   mean CN = 6.58 +/- 0.06
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![First-shell coordination number of chloride in 1 mol/L NaCl and KCl.](../figures/ch06_cl_cn_histogram.png)
 
@@ -4531,8 +4465,6 @@ NA-Ow  peak 2.43 A, g = 8.32, CN(4.0 A) = 7.77
 COM    peak 0.53 A, g = 16.94, CN(4.0 A) = 9.07
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The last line is the warning. For a 35 Å box with 1 328 water molecules the bulk number density is
 0.0334 Å$^{-3}$, and a sphere of 4 Å radius holds 8.96 of them. The centre-of-mass curve returns 9.07
 because it is measuring the water density around a single point in the box, not the coordination of
@@ -4580,8 +4512,6 @@ CL-Ow peak 1: r = 3.275 A, g = 3.62, area = 1.720
 CL-Ow peak 2: r = 3.675 A, g = 1.07, area = 0.278
 CL-Ow peak 3: r = 4.075 A, g = 0.88, area = 0.108
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 On a trajectory this short the RDF is noisy and every small bump between the shells counts as a
 peak; a production run, a coarser bin or a larger `min_prominence` leaves the two shell maxima. The
@@ -4711,8 +4641,6 @@ NA-Ow  plotted peak at 2.43 A, g = 8.32
 CL-Ow  plotted peak at 3.28 A, g = 3.62
 curves: 2 legend entries: 2
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![Sodium-water and chloride-water RDFs of the 1 mol/L NaCl run, drawn by plot_multiple_rdfs.](../figures/ch06_plotter_rdfs.png)
 
@@ -5050,8 +4978,6 @@ largest combined cation density: 0.0098
 ion types: ['Na']
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The run analysed all 51 frames in 60 bins of 0.83 Å over a symmetric range of ±24.81 Å, which is half the mean box height over the ten sampled frames plus 5 % of that half height. Water peaks at 0.160 atoms/Å³, which is 0.053 molecules/Å³, at z = −9.51 Å inside a water film; the sodium peak of 0.0098 ions/Å³ sits at −7.86 Å in the same film. The `ion types` line shows that the per-type keys keep the residue name of the topology (`Na`). The combined `cation_density` matches the sodium profile, because `run` compares the residue names with its lists of cation and anion names without regard to case. The `default selections` line shows what the class defaults return on this data set: 2 160 water atoms, 0 cations and 0 anions, because the residue is called `Na` and the system contains no chloride.
 
 ### ZDirectionalAnalysis.run
@@ -5149,8 +5075,6 @@ cache file: ['z_analysis_cache_48bins_centered.pkl']
 check_cache_status: True
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The first call wrote `z_analysis_cache_48bins_centered.pkl`, the second printed `Found existing cache` and reloaded it, and the two profiles agree to the last bit (`profiles identical: True`), so the reload is exact. `check_cache_status()` returns `True` for the same file. Change `n_bins`, `step` above 1 or `center_box` and the name changes with them, which is what keeps two grids from sharing one cache.
 
 On this data set the loop over 51 frames of 5 088 atoms takes well under a second, so the cache matters for production trajectories of millions of frames rather than for this one. Two properties of the loop are worth knowing before reading a profile. No frame is translated: the centring statements assign to the copy that `AtomGroup.positions` returns, so the water, the ions and the clay framework all stay where the trajectory put them, and a system whose water drifts relative to the clay shows a moving interface on the centred grid. And the profiles that `_setup_results_storage` (line 443) and `_conclude` (line 663) define for the inherited frame loop, namely `water_counts`, `cation_counts`, `anion_counts`, `total_counts`, `total_density` and `coordination_vs_z`, are never filled by this `run`. Anything that reads them raises `AttributeError` on the `Results` object; `export_results` stops on `total_density` (line 6519), `symmetrize_profiles` on `water_counts` (line 7168) and `ZDirectionalPlotter.plot_density_profiles` on `water_counts` (line 320) before it writes its PNG. Fill them from the densities and the bin volume before calling those methods, as the last example of this chapter does.
@@ -5236,8 +5160,6 @@ density_threshold: 8 interfaces
 clay slab boundaries returned: False
 figure written: True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The three criteria disagree, and the disagreement is the point. `density_gradient` finds eight steep edges, four pairs at ±5.38, ±10.34, ±21.09 and ±23.57 Å, which mark the rims of the water films. `water_depletion` finds three water-free regions centred at −15.71, 0.00 and 15.71 Å, the centres of the three clay slabs. `density_threshold` finds eight crossings, the inner pair at ±4.13 Å and the outer pair at ±23.98 Å. On a three-slab stack the depletion criterion is the one that returns the clay slabs, and the three centres are symmetric about zero, as the stack is.
 
@@ -5332,8 +5254,6 @@ print(f"bins: {psi.size}, potential: {float(psi.min()):.2f} to {float(psi.max())
 bins: 60, potential: -14.47 to 7.44 kT/e
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ```python
 # EX-07-005  Charge density and electrostatic potential across the interlayer
 import matplotlib.pyplot as plt
@@ -5372,8 +5292,6 @@ potential: -1.08 to 1.63 kT/e
 field: max 0.52 kT/(e·Å)
 figure written: True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![Charge density and electrostatic potential along z for the clay interlayer; the potential is built from the sodium profile alone.](../figures/ch07_edl_potential.png)
 
@@ -5698,8 +5616,6 @@ bin volume: 918.2 Å³
 mean bin volume: 942.1 Å³, count peak there: 150.4 atoms/bin
 figure written: True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![Water and sodium density profiles along z for the clay interlayer. The left panel also shows the summed cation density, which here is the sodium profile. The y axis label is the plotter's; the plotted values are atoms/Å³, three per molecule, so divide by 3 for the molecular density.](../figures/ch07_density_profiles.png)
 
@@ -6163,8 +6079,6 @@ hydroxyl O  CIP 0.00 SIP 2.62 DSIP 45.38
 cache: ['competitive_adsorption_ions_51996b28.npz']
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The constructor accepts the MINFF residue names as plain selections, and the two surface oxygen
 families come back from `get_selections` with 864 and 192 atoms. The printed counts are ions per
 frame whose nearest target atom lies in each range: about one sodium ion sits in direct contact
@@ -6215,8 +6129,6 @@ selectivity pairs: 0
 ions: {'Na': 48}, water molecules: 240, frames: 51
 key findings: {'most_adsorbed_ion': 'Na', 'most_adsorbed_organic': None, 'highest_selectivity': None}
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The system has one ion species and no organic solute, so there is no pair to form a selectivity
 coefficient and the dictionary is empty; with two ion types, or an ion and an organic solute, each
@@ -6419,8 +6331,6 @@ box volume: first frame 52000 A^3, mean 53890 A^3
 cache: ['rdf_cache_5e5e9ffe.npz', 'rdf_cache_add7840c.npz']
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The water shell of the ion is the same shell on both routes: the first peak is at 2.45 Å and the
 running coordination number below 3.4 Å and below 6.0 Å agrees to the second decimal, and only
 five of the 120 bins differ in their raw counts, all of them beyond 11 Å where the periodic
@@ -6546,8 +6456,6 @@ z  +13.00 A  rings 35  mean occupancy 0.33  occupied fraction 0.32
 z  +18.37 A  rings 30  mean occupancy 0.00  occupied fraction 0.00
 panels: 2 for 2 occupied slices
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The six sheets come from the trajectory itself: sorting the silicon z coordinates and starting a
 new plane whenever the gap exceeds 2 Å gives six planes of 96 atoms each, and subtracting half the
@@ -7353,8 +7261,6 @@ frame counts: -1=121, 0=240, 1=239
 axis labels: RMSD open (nm) and RMSD closed (nm)
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ![Density scatter of two RMSD series with the two clusters found by peak detection.](../figures/ch08_rmsd_density.png)
 
 The two states appear as two dense regions: the centre of the first cluster is at 0.552 nm
@@ -7473,8 +7379,6 @@ labels: X and Y
 title: Density Scatter Plot
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The five return values are the smoothed map, the two bin-centre arrays and the plotting objects. The
 peak is exactly 50.0 because `target_max` is the scaling value and not a measured count, and the
 labels are the fixed `X` and `Y` of this function: it is the quick route from two arrays to a
@@ -7560,8 +7464,6 @@ pairs: ['open_vs_closed', 'open_vs_side', 'side_vs_closed']
   side_vs_closed: 2 clusters, labels [-1, 0, 1]
 summary files: 3
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ### A two-state series with the structural analyses
 Three pairs give three directories, each with the frame and time files of both clusters and a
@@ -7653,8 +7555,6 @@ clusters: 2
 figure panels: 2
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The synthetic series has 51 frames to match the clay trajectory, and the two states give clusters of
 18 and 30 frames; the three frames whose density falls below the cut-off stay noise and are not
 visited. Inside a cluster the analyses read only its frames, which is the point of the exercise. The
@@ -7707,8 +7607,6 @@ fig.savefig("ch08_rmsd_combined.png", dpi=150)
 axes: 6
 panel titles: ['Density Scatter', 'Heatmap', 'Contour Map']
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 Six axes: three panels and the three colour bars beside them. The titles are the three panel names,
 and the colour bars repeat the same density scale, so the three views can be compared directly. The
@@ -7765,8 +7663,6 @@ plot_contact_analysis: Contact data not found: resname Na__resname MIN and name 
 returned keys: [0, 1] | stored keys: [0, 1]
 plot_hydrogen_bond_analysis: drawn
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 `find_clusters` accepts `method='peaks'` only and raises for anything else. `plot_contact_analysis`
 reads `analyzer.contact_data`, a dictionary that no method of `RMSDClusterAnalyzer` creates, so a
@@ -7953,7 +7849,7 @@ print("dimensions:", {k: round(float(v), 2) for k, v in dims.items()})
 print("error:", err)
 ```
 
-Not executed: requires VMD
+This example requires VMD.
 
 The example is the whole render path in four lines: the method writes the Tcl script, runs VMD with
 `-dispdev none`, renders the Tachyon file to PPM, converts it with Pillow and crops the empty border
@@ -8015,8 +7911,6 @@ Sit polyhedra    vertices  2304 faces  2304
 traces: 10
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The figure contains 864 polyhedra and 4 608 triangular faces: 576 `Sit` tetrahedra, 240 `Alo`
 octahedra and 48 `Mgo` octahedra, which is exactly the 576, 240 and 48 centre atoms of the two
 sheets. The 48 sodium ions are drawn as an extra scatter trace, and the ring analysis finds 288
@@ -8054,8 +7948,6 @@ mol commands: 6
 bounding box drawn: True
 rendered with Tachyon: True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The renderer finds no molecule files because the test data do not follow the replicate layout,
 so the example generates the script for one structure by hand. The script has 69 lines and six
@@ -8134,8 +8026,6 @@ bins: 200, sampled: 159
 minimum: -3.24 kT at 0.89 nm
 known minimum: -3.23 kT at 0.90 nm
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The folded profile has 200 bins, 159 of them sampled, and its minimum is -3.24 kT at 0.89 nm
 against -3.23 kT at 0.90 nm for the known curve. The 30 windows therefore recover the depth of
@@ -8397,8 +8287,6 @@ block mean -7.72, block std 1.15 kJ/mol
 largest drift between first and last checkpoint: 1.86 kJ/mol
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The cumulative series approaches the full result as the data grow: the first third of each window
 already gives a well of 6.48 kJ/mol, the first two thirds give 7.35, and the full set gives 7.77,
 against the -8 kJ/mol of the analytic profile. The three blocks, each covering 600 ps of every
@@ -8538,8 +8426,6 @@ sigma at the well bin: 0.05 kJ/mol
 dG_ads, default regions: -0.12 +/- 2.88 kJ/mol
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The object read 30 files and built 60 pseudo-windows, one for each pulled molecule. `k='auto'`
 found a single spring constant of 1000 kJ/mol/nm², and 1801 frames per window survived the 200 ps
 cut. The folded grid has 150 bins from 0.010 to 2.668 nm, 0.018 nm wide; 119 bins contain samples,
@@ -8664,8 +8550,6 @@ at 1.25 nm: WHAM +2.74, known +2.95 kJ/mol
 at 2.00 nm: WHAM -0.04, known +0.00 kJ/mol
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The returned pair has 239 points on the signed grid and 120 on the folded one, and the positive
 half of the signed array equals the folded array exactly, which the mirror check reports as zero.
 Of the 120 bins, 96 contain samples. Relative to the plateau, the RMS deviation from the known
@@ -8768,8 +8652,6 @@ RFD  min  -7.75 at 0.90 nm, rms 0.88, max 1.67 kJ/mol
 RBF  min  -5.57 at 0.88 nm, rms 1.15, max 2.44 kJ/mol
 GPR  min  -7.87 at 0.90 nm, rms 0.75, max 1.25 kJ/mol
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![WHAM, MBAR and umbrella-integration profiles against the known PMF.](../figures/ch09_estimators.png)
 
@@ -8909,8 +8791,6 @@ adsorption_energy: -8.13 kJ/mol at 0.91 nm
 overlap matrix: (60, 60), adjacent pairs: mean 0.15, min 0.11
 save and load: 30 windows, profile identical: True
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ### ClayMBAR.run_mbar
 
@@ -9088,8 +8968,6 @@ print(f"panels: {len(np.ravel(axes))}")
 MBAR against WHAM on 0.6 to 2.0 nm: rms 0.38, max 0.62 kJ/mol
 panels: 2
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The MBAR map holds 21 660 weighted counts on the same 40 × 12 grid, because the stride of five
 thins the samples before the reweighting, and its distance marginal agrees with the WHAM marginal
@@ -9413,8 +9291,6 @@ the same comparison on 0.6 to 1.9 nm only: rms 0.75
 save and load: 200 grid points, identical: True
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ### ClayMeanForce.load_forces
 
 Read every `pullf{i}.xvg`, drop the equilibration part and block-average the force.
@@ -9686,8 +9562,6 @@ reloaded block scatter: 0.80 kJ/mol
 reloaded cumulative profiles identical: True
 reloaded master object: None
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ### ClayConvergence.run_full_wham
 
@@ -9986,8 +9860,6 @@ bootstrap: largest 2D sigma 3.05, largest W(r) sigma 2.77 kJ/mol
 saved: pmf2d_demo.npz
 overview panels: 4
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ### ClayPMF2D.run_wham_2d
 
@@ -10528,8 +10400,6 @@ print_results lines: 42
 marginal panels: 3
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ![The three marginal profiles of the synthetic 3D analysis: distance, tilt angle and cation coordination.](../figures/ch09_3d_marginals.png)
 
 ### ClayPMF3D.run_wham_3d
@@ -11069,8 +10939,6 @@ reloaded dH identical: True, folder kept: True
 print_summary lines: 39
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ### ClayThermo.load_energies
 
 Read every energy file and block-average each term.
@@ -11367,8 +11235,6 @@ points: 199, z range: -2.66 to 2.66 nm
 left well at -0.90 nm: -7.77 kJ/mol
 largest bootstrap sigma: 3.12 kJ/mol
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ![PMF(z) from the synthetic umbrella set, with the bootstrap band and the known profile.](../figures/ch09_pmf_signed.png)
 
@@ -12069,8 +11935,6 @@ all OW and MW within 3.0 A of one Na: mean 5.38
 first and last frame: 3, 6
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The column of the file is the coordination number and the test data hold no `COLVAR`, so the
 example writes one: a sinusoid of amplitude 0.5 around six with a harmonic bias of 100 kJ/mol/CN²,
 which is the size of the restraints in that kind of run. The trajectory is the NaCl set, whose
@@ -12251,7 +12115,7 @@ mu, sigma = ua.average_coordination_number()
 print(f"mean coordination number: {mu:.2f} +/- {sigma:.2f}")
 ```
 
-Not executed: needs one biased COLVAR file per window, none in the test data
+This example needs one biased COLVAR file per window, none in the test data.
 
 ### UmbrellaAnalysis.create_Universe
 
@@ -12980,8 +12844,6 @@ marginal minima: r = 0.90 nm, theta = 0 deg, n_cat = 1
 W_NN(0.90 nm, 0 deg, 1) = -8.01 kJ/mol
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The grid stands in for `ClayPMF3D.run_wham_3d` output, which the test data cannot provide: the
 synthetic set of Chapter 9 has one coordinate, not three. A production surface would come from a
 3D umbrella campaign with a few thousand frames per window and a grid of 60 to 100 distance bins.
@@ -13230,8 +13092,6 @@ endpoint: dG = -7.15 kJ/mol, Kd = 56 mM
 images: 7 bound, 34 bulk, bulk shift 0.00 kJ/mol
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The surface is analytic because the test set has no two-coordinate umbrella sampling: it holds
 the same well, barrier and tilt term as the synthetic 1D set of Chapter 9, with the orientational
 term switched off beyond about 1.5 nm so that the bulk plateau is flat. A production run would
@@ -13377,8 +13237,6 @@ Henry law: H_A 38.718 A, Kd 2.90 cm3/g
 negative basin: KA 46.019 A, dG -2.53 kJ/mol
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The profile is the exact PMF of the synthetic set, so every number can be checked against the
 formula in `umbrella_1d/README.txt`. The minimum is -8.00 kJ/mol at 9.00 Å and the well is 2.48 Å
 wide at half maximum. The dividing surface, which the class reports as `d_saddle_A` and the output
@@ -13418,8 +13276,6 @@ surf_cut 2.5 A: H_A 38.718 A, I_bound 47.419 A, Kd 2.90 cm3/g
 surf_cut 4.0 A: H_A 38.718 A, I_bound 45.919 A, Kd 2.90 cm3/g
 surf_cut 6.0 A: H_A 38.698 A, I_bound 43.898 A, Kd 2.90 cm3/g
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The known profile is exactly zero over its first ångströms, so the Henry-law integrand,
 $e^{-W/RT} - 1$, vanishes there and `H_A` (and with it the Henry-law $K_d$) barely moves, while
@@ -13600,8 +13456,6 @@ aspirin: logP_ow = -2.28 +/- 0.09
 PMF table: 25 points, z from -24.0 to 0.0 A
 PMF minimum after bulk referencing: -8.00 kJ/mol
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The FEP table comes back with two compounds and the five environments named in the file. Water
 gives -55.00 kJ/mol with an error of 0.35, which is
@@ -14220,8 +14074,6 @@ Na-O first peak: 2.425 Å, shell cut-off: 3.175 Å
 Cl-O first peak: 3.275 Å, shell cut-off: 3.975 Å
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The two peaks are where a Na+ and a Cl- sit relative to a water oxygen; the cut-offs are the first
 minima after them and are what the coordination numbers use. Every fifth frame is used here;
 `step=1` uses all 101 frames, which is the production setting, with `njobs` set to the number of
@@ -14310,8 +14162,6 @@ print(f"table shape: {np.loadtxt('rdfs.dat').shape}")
 # r (Angstroms), cation-water g(r), anion-water g(r), cation-anion g(r)
 table shape: (200, 4)
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 **Notes**
 
@@ -14403,8 +14253,6 @@ frame 1: Na-O 3.84, Cl-O 6.80
 later frames: Na-O 5.48 to 5.88, Cl-O 7.20 to 8.28
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The first analysed frame is an outlier for both ions; after it the shell of Na+ holds between 5.5
 and 5.9 waters and that of Cl- between 7.2 and 8.3, with no trend over the 100 ps, which is as much
 as a window this short can show. Each point of the figure averages 25 ions, so the curve is
@@ -14463,8 +14311,6 @@ panels: 3, files removed: 3
 cation-water g(r): max 8.12 at 2.425 Å
 cut-off drawn at 3.175 Å
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The panel is the `ci-w` RDF: the first peak sits at the Na-O distance, the dashed line is the
 minimum that was taken as the shell radius, and the green cross marks the peak height. Each panel
@@ -14645,8 +14491,6 @@ atoms: 4034, water atoms selected: 3984
 lags: 101, last lag 0.100 ns, MSD there 2.885 nm^2
 D = 4.74 nm^2/ns, standard error of the slope 0.0032
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 **Notes**
 
@@ -14959,8 +14803,6 @@ net charge: 1.0000 e
 system: 'two waters and one sodium ion'
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 The topology has two molecule types, three atom types, seven atoms in total
 and a net charge of 1 e, which is the sodium ion. Both lines of the `[ settles ]` block are stored,
 the last directive of the molecule type included.
@@ -15011,8 +14853,6 @@ written, atoms before: 1
 atoms after: 1, system: 'water'
 include lines in the written file: 0
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 ### GromacsTopology.read_defaults
 
@@ -15348,8 +15188,6 @@ clay: 57 of 93 bins empty, at most 176 atoms in one bin
 mean z: sodium 22.71 Å, water O 23.70 Å
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 **Notes**
 
 The clay and the water alternate along z: 57 of the 93 bins hold no clay and the rest hold up to
@@ -15616,8 +15454,6 @@ Na 2.27, Cl 1.75 Å
 elements on the 2.00 Å placeholder: 25
 ```
 
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
-
 ### EquilibriumAnalysis in brief
 
 The unbiased solvation-shell analysis: RDFs, coordination numbers, shell occupancies, dipole
@@ -15813,9 +15649,9 @@ pa.insert_ions(96, "Cl", -1, 96, "Na", 1, top="membrane.top")
 pa.write_GROMACS("membrane")
 ```
 
-Not executed: needs a LAMMPS data file and log, which the test data do not contain
+This example needs a LAMMPS data file and log, which the test data do not contain.
 
-The example is not executed because the test data contain no LAMMPS data file, trajectory or log;
+The test data contain no LAMMPS data file, trajectory or log, so the example needs your own system;
 the sequence is the one the scripts `add_ions.py` and `convert_to_gromacs.py` follow.
 
 ### Settings
@@ -16006,8 +15842,6 @@ tpr: nvt.tpr
 packmol settings: seed 123456, tolerance 2.0, filetype pdb
 structures to pack: 3
 ```
-
-Verified: Python 3.12.5, NumPy 2.5.5, MDAnalysis 2.11.0, mdanalysis-scripts commit 732eeb2
 
 The wrapper adds every entry of `flags` as `-<key> <value>`, turns `output` into `-deffnm`, and
 returns the tpr name so the next call can use it. `write_packmol` writes the file and returns its
@@ -16295,8 +16129,8 @@ other way round.
 
 `ClayPMF2D`, `ClayPMF3D` and `ClayThermo` read per-window trajectories or energy files (`md.tpr`,
 `Umbrella/traj{i}.xtc`, `*.edr`), and the drug-data classes read CSV or Excel tables. The test data
-do not contain them. The examples either build a small synthetic input in the example itself or are
-marked as not executed with the reason, and the text describes the expected input precisely.
+do not contain them. The examples either build a small synthetic input in the example itself or say what input
+they need, and the text describes the expected input precisely.
 
 ### C.1.8 A file name with a space
 
@@ -17665,16 +17499,24 @@ what it borrows, and what to cite.
 
 ## E.1 The licence
 
-**The repository has no licence file.** There is no `LICENSE`, no `COPYING` and no `CITATION.cff` at
-the pinned commit `732eeb2`, and none in the history that leads to it.
+**The code written for this repository by Rogers E. Swai is released under the MIT licence**, in the
+`LICENSE` file at the repository root. You may use it for any purpose, including commercial work, and
+change and redistribute it, as long as the copyright notice and the licence text go with it. It comes
+with no warranty: the author is not liable for errors in the code, for the results it produces, or for
+any cost that follows from using it.
 
-That is a statement of fact, not an omission in this manual, and it has the usual consequence:
-without a licence the default copyright applies. You may read the code, run it on your own data, and
-publish figures made with it. If you want to redistribute the code, ship a modified version, or
-include it in another package, ask the author first and get the answer in writing.
+The licence does not cover two kinds of code in the repository, and `LICENSE` says so:
 
-If a licence is added later, it governs the version it is attached to. This manual describes the
-commit above and cannot grant anything on the author's behalf.
+- **The code taken from solvation_shells by Nate Schwindt** (Section E.2): the `solvation_shells/`
+  package and the copied or adapted parts of the `my_scripts/` files that `CREDITS.md` lists. The
+  upstream repository has no licence, so that code remains its author's copyright and is included
+  with credit, not under MIT. Ask him before reusing it on its own.
+- **The code copied from MDAnalysis 1.1.1** in `my_scripts/ParallelMDAnalysis.py` and
+  `solvation_shells/utils/ParallelMDAnalysis.py`. It stays under the GNU General Public Licence,
+  version 2 or later, as the header of each file states.
+
+A licence governs the version it is attached to. Commit `732eeb2`, which this manual documents, has
+no `LICENSE` file; the licence applies from the commit that adds it, and the code is the same.
 
 ## E.2 Credits: solvation_shells
 
@@ -17703,8 +17545,9 @@ are based on **solvation_shells** by **Nate Schwindt**:
 | `my_scripts/introduce_bias.py` | `examples/generate_initial_configs/` | contains adapted code |
 
 Each of those files begins with a comment naming its source. **The upstream repository has no
-licence file either**, so the reuse here is with credit to its author rather than under a licence;
-if you redistribute the combined code, that is a question for both authors.
+licence file**, so the reuse here is with credit to its author rather than under a licence, and the
+MIT licence of this repository does not extend to these files (Section E.1). If you redistribute
+them, that is a question for their author.
 
 `my_scripts/ParallelMDAnalysis.py` carries a second layer of credit in its header: it is adapted from
 MDAnalysis' own `AnalysisBase`, `InterRDF` and related classes (MDAnalysis 1.1.1, Copyright the
@@ -17739,8 +17582,9 @@ each should be cited as its authors ask:
 | panedr | `.edr` files | LGPL-2.1 |
 | torch, pyvista, rdkit, py3Dmol and the other optional packages | the neural, three-dimensional and molecule-rendering parts | each its own |
 
-Because MDAnalysis is GPL-2.0-or-later and is imported rather than copied, the usual reading is that
-the licence covers MDAnalysis itself and not the module that imports it. If you redistribute a
+MDAnalysis is GPL-2.0-or-later. Apart from the two `ParallelMDAnalysis.py` files (Section E.1), it is
+imported rather than copied, and the usual reading is that its licence then covers MDAnalysis itself
+and not the module that imports it. If you redistribute a
 combined work, check that reading against the licence text before you rely on it.
 
 ## E.4 How to cite
